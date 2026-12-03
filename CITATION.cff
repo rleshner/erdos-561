@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this formal proof, please cite the repository and identify the release or commit you verified."
+type: software
+license: MIT
+title: "Erdős Problem 561: Size Ramsey Numbers of Star Forests"
+authors:
+  - family-names: Leshner
+    given-names: Robert
+repository-code: "https://github.com/rleshner/erdos-561"
+abstract: "A Lean 4 proof of the exact size Ramsey number of two nonempty star forests, formalizing Erdős Problem 561."
+keywords:
+  - Lean
+  - formal verification
+  - Ramsey theory
+  - graph theory

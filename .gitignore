@@ -1,0 +1,22 @@
+# Lean 4 / Lake build artifacts and caches
+.lake/
+lake-packages/
+build/
+*.olean
+*.ilean
+*.trace
+
+# Local exploration & scratch tooling (not needed for the verified Lean 4 proof)
+/tools/*
+!/tools/gen_api_index.py
+explore.py
+__pycache__/
+*.py[cod]
+
+# OS & editor files
+.DS_Store
+._*
+.vscode/
+.idea/
+*.swp
+*~
