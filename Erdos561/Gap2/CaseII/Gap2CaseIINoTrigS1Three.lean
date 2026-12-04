@@ -80,8 +80,8 @@ private lemma noTrig_s1_3_s2_5_yle_q4 {w₁ b₁ x₂ y₂ y₄ G_R G_B : ℕ}
       (fun h2 => ⟨h2R h2, by have := h2R h2; linarith⟩)
 
 set_option maxHeartbeats 600000 in
-/-- Variant of `noTrig_s1_3_s2_5_trig_q4` allowing `G_t` (from `witness_cross_trig_*`) to be
-independent of `(G_R, G_B)` (from `witness_multi_smart_full`). -/
+/-- At heights three and five, the trigger gain `G_t` can be bounded independently
+of the red and blue gains `G_R` and `G_B`. -/
 private lemma noTrig_s1_3_s2_5_trig_q4_sepG {w₁ b₁ x₂ y₂ y₄ w₂ b₂ G_R G_B G_t bon : ℕ}
     (hw₁ : 3 ≤ w₁) (hw₂ : 3 ≤ w₂)
     (hb₁ : 3 * b₁ < 2 * w₁) (hb₁₂ : 3 * b₁ < 2 * w₂) (hb₂₁ : 3 * b₂ < 2 * w₁) (hb₂ : 3 * b₂ < 2 * w₂)

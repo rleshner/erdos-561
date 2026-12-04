@@ -12,10 +12,6 @@ namespace Erdos561
 
 open scoped Classical
 
-private lemma D5_of_b1_sf {D x y : ℕ} (hD : 3 ≤ D) (hsum : x + y = D + 2)
-    (hx : 3 ≤ x) (hy : 3 ≤ y) (hnot4 : D ≠ 4) : 5 ≤ D := by
-  omega
-
 /-- Pure `k = 0` Step 3 dispatcher on `shiftFam n m d S 0` (`D ≥ 3, Δ ≤ D, ν ≤ len - 1`). -/
 theorem shiftFam_step3_k0
     {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)}
@@ -36,7 +32,7 @@ theorem shiftFam_step3_k0
       no_b1_D3_D4_of_arrows_fam (Or.inr h4) hG hdeg (a_top, b_top) hmem
         (isValidSeq_length_pos (hF_val _ hmem).1)
         (isValidSeq_length_pos (hF_val _ hmem).2) hsum ha3
-    have hD5 : 5 ≤ D := D5_of_b1_sf hD hsum ha3.1 ha3.2 hDne4
+    have hD5 : 5 ≤ D := by omega
     exact pureBranchI_residual_shift hD5 hdeg hn hm hS hG hell hnu hIH a_top b_top hmem
       ha3.1 ha3.2 hsum hW_tau
   · by_cases hb_eq2 : b_top[0]'(isValidSeq_length_pos (hF_val _ hmem).2) = 2
@@ -75,30 +71,6 @@ theorem shiftFam_step3_k0
       rw [shiftFam_swap hS, targetLFam_image_swap] at hres
       exact hres
 
-/-- Existence of a finite host graph on `Fin N` arrowing `(starForest s n, starForest t m)`. -/
-private lemma exists_arrows_starForest_k0 {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
-    {n : Fin s → ℕ} {m : Fin t → ℕ} (hn : Antitone n) (hm : Antitone m) :
-    ∃ (N : ℕ) (H : SimpleGraph (Fin N)), Arrows H (starForest s n) (starForest t m) := by
-  let K := s + t - 1
-  let L : Fin K → ℕ := fun idx => ell s t n m (idx.val + 2)
-  let H0 := starForest K L
-  let V0 := Σ idx : Fin K, Fin (L idx + 1)
-  let N := Fintype.card V0
-  let e : V0 ≃ Fin N := Fintype.equivFin V0
-  let H : SimpleGraph (Fin N) := H0.comap e.symm
-  refine ⟨N, H, ?_⟩
-  intro R hRH
-  let R0 : SimpleGraph V0 := R.comap e
-  have hR0 : R0 ≤ H0 := fun u v huv => by simpa [H] using hRH huv
-  rcases starForest_arrows_host s t hs ht n m hn hm R0 hR0 with h1 | h2
-  · left; obtain ⟨c⟩ := h1
-    let f : R0.Copy R := ⟨⟨e, fun {u v} h => h⟩, e.injective⟩
-    exact ⟨f.comp c⟩
-  · right; obtain ⟨c⟩ := h2
-    let f : (H0 \ R0).Copy (H \ R) :=
-      ⟨⟨e, fun {u v} h => ⟨by simpa [H] using h.1, h.2⟩⟩, e.injective⟩
-    exact ⟨f.comp c⟩
-
 /-- **Erdős Problem #561 (`Erdos561.erdos_561`)**:
 Matches `Erdos561.erdos_561` in `FormalConjectures/ErdosProblems/561.lean` verbatim. -/
 theorem erdos_561 :
@@ -117,25 +89,14 @@ theorem erdos_561 :
             (fun p ↦ (p.1.val + 1) + (p.2.val + 1) = k)).sup
               (fun p ↦ n p.1 + m p.2 - 1) := by
   intro s t hs ht n m hn hm hn1 hm1
-  change sizeRamsey (starForest s n) (starForest t m) = targetL s t n m 0
-  apply le_antisymm
-  · exact erdos_561_upper_bound s t hs ht n m hn hm
-  · refine le_sizeRamsey_of_forall_arrows (exists_arrows_starForest_k0 hs ht hn hm) ?_
-    intro N F hF
-    have hvn := isValidSeq_ofFn hs hn hn1
-    have hvm := isValidSeq_ofFn ht hm hm1
-    have hArrFam : ArrowsFam F (shiftFam (List.ofFn n) (List.ofFn m) 0 (Finset.range (0 + 1)) 0) := by
-      rw [shiftFam_range_eq_dkFam]
-      intro p hp
-      rw [dkFam_zero_zero hvn hvm, Finset.mem_singleton] at hp
-      rw [hp]
-      exact arrows_starForestL_of_starForest hF
-    have hbound := shiftFam_k0_edge_lower_bound_of_step3
-      (fun L_bound hIH {N D} hD {G n' m'} hn' hm' {d S} hS hG hell hL hdeg hnu => by
-        subst hL
-        exact shiftFam_step3_k0 hD hn' hm' hS hG hell hdeg hnu hIH)
-      hvn hvm (fun x hx => by have := Finset.mem_range.mp hx; omega) hArrFam
-    rw [shiftFam_range_eq_dkFam, targetLFam_dkFam_zero_zero_eq_targetL hs ht hn hm hn1 hm1] at hbound
-    exact hbound
+  apply sizeRamsey_eq_of_dkFam_zero hs ht hn hm hn1 hm1
+  intro N G hArr
+  rw [← shiftFam_range_eq_dkFam] at hArr ⊢
+  exact shiftFam_k0_edge_lower_bound_of_step3
+    (fun _ hIH {N D} hD {G n' m'} hn' hm' {d S} hS hG hell hL hdeg hnu => by
+      subst hL
+      exact shiftFam_step3_k0 hD hn' hm' hS hG hell hdeg hnu hIH)
+    (isValidSeq_ofFn hs hn hn1) (isValidSeq_ofFn ht hm hm1)
+    (fun x hx => Nat.lt_succ_iff.mp (Finset.mem_range.mp hx)) hArr
 
 end Erdos561

@@ -1,7 +1,6 @@
 module
 
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenBudgetExtract
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenBudgetRight
 
 public section
 
@@ -10,62 +9,6 @@ open SimpleGraph Finset
 namespace Erdos561
 
 open scoped Classical
-
-/-- Keeping the exact red remnant of one other component adds its degree-two
-gain to the blue star packing obstruction on the distinguished component. -/
-theorem fitBdry_budget_red_two_pack {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    {K : Finset (Fin ctx.N)} (hK : K ∈ w.Ks₁) (hx : 1 ≤ countGe w.a' 2)
-    (hbad : w.K_star.card < 2*w.b'.length+excessSum w.b') :
-    countGe w.a' 2 + (K.card/2-(K.card+bdryDef ctx.G ctx.D K)/3) + w.b'.length ≤
-      starPackCap w.b' w.K_star.card+1+tauAB ctx.H 0 1 := by
-  obtain ⟨G,A,hA,arr,hdel,_,hgain⟩ := fitBdry_budget_red_extraction w hK hx
-  have hxA := hx.trans ((Nat.le_add_right ..).trans hgain)
-  have hm : w.K_star ∈ [w.K_star] := List.mem_singleton_self _
-  have he : [w.K_star].toFinset.erase w.K_star=∅ := Finset.erase_singleton _
-  have hτ := u43_m_obstruction_right hA w.hb' arr hm (Finset.empty_subset _) (X := ∅)
-    (by decide : 2 ≤ 2) (by simpa only [Finset.sum_empty,List.drop_zero] using hxA)
-    (by simpa only [he,Finset.sdiff_empty,Finset.sum_empty,Finset.card_empty,Nat.add_zero,List.drop_zero,
-      Nat.add_comm (excessSum w.b')] using hbad)
-  dsimp only at hτ
-  rw [he,Finset.sdiff_empty,Finset.sum_empty,Finset.card_empty,Nat.add_zero,List.drop_zero,
-    deleteVertsEdges_empty] at hτ
-  change countGe A 2+w.b'.length ≤ starPackCap w.b' w.K_star.card+1+tauAB (delIntEdges G w.K_star) 1 0 at hτ
-  rw [hdel,tauAB_swap] at hτ
-  exact (Nat.add_le_add_right hgain w.b'.length).trans hτ
-
-/-- If the first blue column does not dominate layer two, that layer keeps
-both the unused blue packing capacity and the exact red component gain. -/
-theorem fitBdry_budget_red_two_surplus {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀) {K : Finset (Fin ctx.N)} (hK : K ∈ w.Ks₁)
-    (hx : 1 ≤ countGe w.a' 2) (hbad : w.K_star.card < 2*w.b'.length+excessSum w.b')
-    (hns : ¬ layerW ctx.F 2+w.w_star ≤ ctx.Δ+(w.a'.length+countGe w.b' 2-1)) :
-    layerW ctx.F 2+
-      (w.w_star-starPackCap w.b' w.K_star.card + (K.card/2-(K.card+bdryDef ctx.G ctx.D K)/3)) ≤
-        ctx.Δ+tauAB ctx.H 0 1 := by
-  have hw : w.w_star ≤ ctx.Δ := by
-    have h := w.hsumΔ
-    change w.W₁+w.w_star+w.W₂+ctx.X.card=ctx.Δ at h
-    linarith only [h,Nat.zero_le w.W₁,Nat.zero_le w.W₂,Nat.zero_le ctx.X.card]
-  have hp : 1 ≤ layerW ctx.F 2 := by
-    by_contra hn
-    have hz := Nat.eq_zero_of_not_pos hn
-    apply hns
-    rw [hz,Nat.zero_add]
-    exact hw.trans (Nat.le_add_right ..)
-  obtain ⟨u,v,hu,hv,huv,hW⟩ := fitBdry_k0_UV_le w htop.hk0 (by decide : 1 ≤ 2) hp
-  by_cases hu1 : u=1
-  · have hv2 : v=2 := by linarith only [hu1,huv]
-    rw [hu1,hv2,countGe_one_eq_length w.ha'] at hW
-    exact (hns hW).elim
-  · have hu2 : u=2 := by omega
-    have hv1 : v=1 := by linarith only [hu2,huv]
-    rw [hu2,hv1,countGe_one_eq_length w.hb'] at hW
-    have hτ := fitBdry_budget_red_two_pack w hK hx hbad
-    have hcap : starPackCap w.b' w.K_star.card ≤ w.w_star := by
-      rw [w.hK_card]
-      exact starPackCap_le_half w.hb' _
-    have hxy : 1 ≤ countGe w.a' 2+w.b'.length := hx.trans (Nat.le_add_right ..)
-    linarith only [hW,hτ,Nat.sub_add_cancel hcap,Nat.sub_add_cancel hxy]
 
 /-- Reduce the available internal vertices until the red forest no longer fits.
 The vertices removed from K, together with a minimum cover of the remaining

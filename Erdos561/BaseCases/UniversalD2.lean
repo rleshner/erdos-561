@@ -1,5 +1,7 @@
 module
 
+public import Mathlib.Combinatorics.SimpleGraph.CycleGraph
+public import Mathlib.Order.Interval.Finset.Fin
 public import Erdos561.BaseCases.GeneralLovaszPeel
 public import Erdos561.BaseCases.StarsVsOne
 
@@ -45,64 +47,25 @@ open Classical
 
 /-! ### Part 1: Exact Closed Form for `targetL` when `n 0 = 2, m 0 = 2` -/
 
-private lemma sizeRamsey_symm_gen {s t : ℕ} (a : Fin s → ℕ) (b : Fin t → ℕ) :
-    sizeRamsey (starForest s a) (starForest t b) = sizeRamsey (starForest t b) (starForest s a) := by
-  unfold sizeRamsey; congr 1; ext e; simp only [Set.mem_ofPred_eq]
-  exact ⟨fun ⟨N, F, h1, h2⟩ => ⟨N, F, h1, arrows_symm h2⟩, fun ⟨N, F, h1, h2⟩ => ⟨N, F, h1, arrows_symm h2⟩⟩
-
-private lemma targetL_symm_gen {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t) (a : Fin s → ℕ) (b : Fin t → ℕ) :
-    targetL s t a b 0 = targetL t s b a 0 := by
-  unfold targetL
-  have hcomm : s + t = t + s := add_comm s t
-  rw [hcomm]
-  refine Finset.sum_congr rfl (fun k hk => ?_); rw [Finset.mem_Icc] at hk
-  apply le_antisymm
-  · obtain ⟨i, j, hij, heq⟩ := ell_achieved hs ht (n := a) (m := b) (k := k) hk.1 (by omega)
-    rw [heq]; have := le_ell_of_add (s := t) (t := s) (n := b) (m := a) (k := k) j i (by omega); omega
-  · obtain ⟨j, i, hij, heq⟩ := ell_achieved ht hs (n := b) (m := a) (k := k) hk.1 hk.2
-    rw [heq]; have := le_ell_of_add (s := s) (t := t) (n := a) (m := b) (k := k) i j (by omega); omega
-
 private lemma antitone_two_iff_lt {s : ℕ} {n : Fin s → ℕ} (hn : Antitone n)
-    (hn1 : ∀ i, 1 ≤ n i) (hn2 : ∀ i, n i ≤ 2) :
+    (hn2 : ∀ i, n i ≤ 2) :
     let p := (Finset.univ.filter (fun i : Fin s => n i = 2)).card
     ∀ i : Fin s, n i = 2 ↔ i.val < p := by
-  intro p
-  have hprefix : Finset.univ.filter (fun i : Fin s => n i = 2) =
-      Finset.univ.filter (fun i : Fin s => i.val < p) := by
-    by_cases hp0 : p = 0
-    · ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, hp0, Nat.not_lt_zero, iff_false]
-      intro h
-      have hpos : 0 < p := Finset.card_pos.mpr ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩⟩
-      omega
-    · have hlt : ∀ i : Fin s, i.val < p → n i = 2 := by
-        intro i hi
-        by_contra hne
-        have hsub : Finset.univ.filter (fun j : Fin s => n j = 2) ⊆ Finset.univ.filter (fun j : Fin s => j.val < i.val) := by
-          intro j hj; simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
-          by_contra hge; push Not at hge
-          have := hn (show i ≤ j from hge); have := hn1 i; have := hn2 i; omega
-        have hcard := Finset.card_le_card hsub
-        have hlt_card : (Finset.univ.filter (fun j : Fin s => j.val < i.val)).card = i.val := by
-          have him : (Finset.univ.filter (fun j : Fin s => j.val < i.val)).image Fin.val = Finset.range i.val := by
-            ext x; simp only [Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_range]
-            exact ⟨fun ⟨j, hj, hjeq⟩ => hjeq ▸ hj, fun hx => ⟨⟨x, by omega⟩, hx, rfl⟩⟩
-          rw [← Finset.card_image_of_injective _ Fin.val_injective, him, Finset.card_range]
-        change p ≤ _ at hcard; omega
-      have hcard_eq : (Finset.univ.filter (fun i : Fin s => i.val < p)).card = p := by
-        have hp_le : p ≤ s := by
-          calc p ≤ (Finset.univ : Finset (Fin s)).card := Finset.card_le_card (Finset.subset_univ _)
-            _ = s := by simp
-        have him : (Finset.univ.filter (fun i : Fin s => i.val < p)).image Fin.val = Finset.range p := by
-          ext x; simp only [Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_range]
-          exact ⟨fun ⟨j, hj, hjeq⟩ => hjeq ▸ hj, fun hx => ⟨⟨x, by omega⟩, hx, rfl⟩⟩
-        rw [← Finset.card_image_of_injective _ Fin.val_injective, him, Finset.card_range]
-      symm
-      exact Finset.eq_of_subset_of_card_le
-        (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, hlt i (Finset.mem_filter.mp hi).2⟩)
-        (by rw [hcard_eq])
-  intro i
-  have := Finset.ext_iff.mp hprefix i
-  simpa only [Finset.mem_filter, Finset.mem_univ, true_and] using this
+  intro p i
+  by_cases eq : n i = 2
+  · have sub : Finset.Iic i ⊆ Finset.univ.filter (fun j => n j = 2) := by
+      intro j hj
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_antisymm (hn2 j) (eq ▸ hn (Finset.mem_Iic.mp hj))⟩
+    have count := Finset.card_le_card sub
+    rw [Fin.card_Iic] at count
+    exact iff_of_true eq count
+  · have sub : Finset.univ.filter (fun j => n j = 2) ⊆ Finset.Iio i := by
+      intro j hj
+      refine Finset.mem_Iio.mpr (lt_of_not_ge fun le => eq ?_)
+      exact le_antisymm (hn2 i) ((Finset.mem_filter.mp hj).2 ▸ hn le)
+    have count := Finset.card_le_card sub
+    rw [Fin.card_Iio] at count
+    exact iff_of_false eq (Nat.not_lt_of_ge count)
 
 /-- **Exact Closed Form for $D = 2$**:
 For all $s, t \ge 1$ and antitone $n, m$ with values in $\{1, 2\}$ and $n_0 = m_0 = 2$,
@@ -117,8 +80,8 @@ theorem targetL_D2_formula {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
   intro p q
   have hn2 : ∀ i, n i ≤ 2 := fun i => le_trans (hn (show (⟨0, hs⟩ : Fin s) ≤ i from Nat.zero_le _)) (le_of_eq hn0)
   have hm2 : ∀ j, m j ≤ 2 := fun j => le_trans (hm (show (⟨0, ht⟩ : Fin t) ≤ j from Nat.zero_le _)) (le_of_eq hm0)
-  have hp_iff := antitone_two_iff_lt hn hn1 hn2
-  have hq_iff := antitone_two_iff_lt hm hm1 hm2
+  have hp_iff := antitone_two_iff_lt hn hn2
+  have hq_iff := antitone_two_iff_lt hm hm2
   have hp1 : 1 ≤ p := Finset.card_pos.mpr ⟨⟨0, hs⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hn0⟩⟩
   have hq1 : 1 ≤ q := Finset.card_pos.mpr ⟨⟨0, ht⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hm0⟩⟩
   have hp_le : p ≤ s := le_trans (Finset.card_le_card (Finset.subset_univ _)) (by simp)
@@ -487,64 +450,37 @@ lemma compEdgeFinset_card_of_path {N : ℕ} (G : SimpleGraph (Fin N)) [Decidable
         exact ⟨hj, hi⟩
   rw [← him, Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin]
 
+/-- A cycle component has every vertex of degree 2. -/
+lemma cycle_comp_deg_two {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
+    (C : G.ConnectedComponent) (hC : IsCycleComp G C) :
+    ∀ v ∈ C.supp, G.degree v = 2 := by
+  obtain ⟨hk, f, adj⟩ := hC
+  let k := C.supp.ncard
+  obtain ⟨t, size⟩ : ∃ t, k = t + 3 := ⟨k - 3, by change 3 ≤ k at hk; omega⟩
+  let e : Fin (t + 3) ≃ C.supp := (finCongr size.symm).trans f
+  let iso : cycleGraph (t + 3) ≃g G.induce C.supp :=
+    { toEquiv := e
+      map_rel_iff' := by
+        intro i j
+        change G.Adj (f _) (f _) ↔ _
+        rw [adj, cycleGraph_adj, sub_eq_iff_eq_add, sub_eq_iff_eq_add]
+        simp only [Fin.ext_iff, Fin.val_add, Fin.val_one]
+        change ((i.val + 1) % k = j.val ∨ (j.val + 1) % k = i.val) ↔ _
+        rw [size, Nat.add_comm 1 j.val, Nat.add_comm 1 i.val]
+        exact or_comm.trans (or_congr eq_comm eq_comm) }
+  intro v hv
+  let i := e.symm ⟨v, hv⟩
+  have eq : iso i = ⟨v, hv⟩ := e.apply_symm_apply _
+  have deg := iso.degree_eq i
+  rw [eq, degree_induce_component] at deg
+  exact deg.trans cycleGraph_degree_three_le
+
 /-- Exact edge count of a cycle component `C`: `e(C) = |C|`. -/
 lemma compEdgeFinset_card_of_cycle {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
     (C : G.ConnectedComponent) (hC : IsCycleComp G C) :
     (compEdgeFinset G C).card = C.supp.ncard := by
-  obtain ⟨hk3, f, hf⟩ := hC
-  let k := C.supp.ncard
-  let edgeOf : Fin k → Sym2 (Fin N) := fun i => s((f i).1, (f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1)
-  have hinj : Function.Injective edgeOf := by
-    intro i j h; simp only [edgeOf, Sym2.eq_iff] at h
-    rcases h with ⟨h1, _⟩ | ⟨h1, h2⟩
-    · exact f.injective (Subtype.ext h1)
-    · have h1' := congrArg Fin.val (f.injective (Subtype.ext h1))
-      have h2' := congrArg Fin.val (f.injective (Subtype.ext h2))
-      simp at h1' h2'
-      have : (i.val + 2) % k = i.val := by
-        calc (i.val + 2) % k = ((i.val + 1) % k + 1) % k := by rw [Nat.mod_add_mod]
-          _ = (j.val + 1) % k := by rw [← h2']
-          _ = i.val := h1'.symm
-      by_cases hi : i.val + 2 < k
-      · rw [Nat.mod_eq_of_lt hi] at this; omega
-      · have : (i.val + 2) % k = i.val + 2 - k := by
-          have h1'' : i.val + 2 - k < k := by omega
-          rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt h1'']
-        omega
-  have him : (Finset.univ : Finset (Fin k)).image edgeOf = compEdgeFinset G C := by
-    ext e; induction e using Sym2.ind with | _ u v =>
-    simp only [Finset.mem_image, Finset.mem_univ, true_and, compEdgeFinset, Finset.mem_filter, mem_edgeFinset, mem_edgeSet]
-    constructor
-    · rintro ⟨i, heq⟩
-      have hadj : G.Adj (f i).1 (f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1 := (hf _ _).mpr (Or.inl rfl)
-      simp only [edgeOf, Sym2.eq_iff] at heq
-      rcases heq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact ⟨hadj, _, (f _).2, Sym2.mem_mk_left _ _⟩
-      · exact ⟨hadj.symm, _, (f _).2, Sym2.mem_mk_right _ _⟩
-    · rintro ⟨hadj, w, hwC, hwmem⟩
-      rw [Sym2.mem_iff] at hwmem
-      have ⟨huC, hvC⟩ : u ∈ C.supp ∧ v ∈ C.supp := by
-        rcases hwmem with rfl | rfl
-        · exact ⟨hwC, by rw [ConnectedComponent.mem_supp_iff] at hwC ⊢; exact (ConnectedComponent.eq.mpr hadj.reachable.symm).trans hwC⟩
-        · exact ⟨by rw [ConnectedComponent.mem_supp_iff] at hwC ⊢; exact (ConnectedComponent.eq.mpr hadj.reachable).trans hwC, hwC⟩
-      let i := f.symm ⟨u, huC⟩; let j := f.symm ⟨v, hvC⟩
-      have hadj' : G.Adj (f i).1 (f j).1 := by simp [i, j, hadj]
-      rcases (hf i j).mp hadj' with h1 | h2
-      · refine ⟨i, ?_⟩
-        simp only [edgeOf, Sym2.eq_iff]; left
-        have hi : (f i).1 = u := congrArg Subtype.val (f.apply_symm_apply ⟨u, huC⟩)
-        have hj : (f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1 = v := by
-          have : (⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩ : Fin k) = j := Fin.ext h1
-          rw [this]; exact congrArg Subtype.val (f.apply_symm_apply ⟨v, hvC⟩)
-        exact ⟨hi, hj⟩
-      · refine ⟨j, ?_⟩
-        simp only [edgeOf, Sym2.eq_iff]; right
-        have hj : (f j).1 = v := congrArg Subtype.val (f.apply_symm_apply ⟨v, hvC⟩)
-        have hi : (f ⟨(j.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1 = u := by
-          have : (⟨(j.val + 1) % k, Nat.mod_lt _ (by omega)⟩ : Fin k) = i := Fin.ext h2
-          rw [this]; exact congrArg Subtype.val (f.apply_symm_apply ⟨u, huC⟩)
-        exact ⟨hj, hi⟩
-  rw [← him, Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin]
+  have count := compEdgeFinset_twice_card_of_regular G 2 C (cycle_comp_deg_two G C hC)
+  omega
 
 /-- A path and a cycle are mutually exclusive (`e(C) = k - 1` vs `e(C) = k` with `k ≥ 3`). -/
 lemma not_path_and_cycle {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
@@ -552,56 +488,6 @@ lemma not_path_and_cycle {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj
   have h1 := compEdgeFinset_card_of_path G C hP
   have h2 := compEdgeFinset_card_of_cycle G C hC
   have := hC.1; omega
-
-/-- A cycle component has every vertex of degree 2. -/
-lemma cycle_comp_deg_two {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
-    (C : G.ConnectedComponent) (hC : IsCycleComp G C) :
-    ∀ v ∈ C.supp, G.degree v = 2 := by
-  obtain ⟨hk3, f, hf⟩ := hC
-  let k := C.supp.ncard
-  intro v hv
-  let i := f.symm ⟨v, hv⟩
-  have hvi : (f i).1 = v := congrArg Subtype.val (f.apply_symm_apply ⟨v, hv⟩)
-  let j1 : Fin k := ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩
-  let j2 : Fin k := ⟨(i.val + k - 1) % k, Nat.mod_lt _ (by omega)⟩
-  have hj2_next : (j2.val + 1) % k = i.val := by
-    dsimp [j2]; rw [Nat.mod_add_mod]
-    have h1 : i.val + k - 1 + 1 = i.val + k := by omega
-    rw [h1, Nat.add_mod_right, Nat.mod_eq_of_lt i.isLt]
-  have hne : (f j1).1 ≠ (f j2).1 := fun h => by
-    have h1 := congrArg Fin.val (f.injective (Subtype.ext h))
-    have h2 : (j1.val + 1) % k = (j2.val + 1) % k := by rw [h1]
-    rw [hj2_next] at h2; dsimp [j1] at h2; rw [Nat.mod_add_mod] at h2
-    by_cases hi : i.val + 2 < k
-    · rw [Nat.mod_eq_of_lt hi] at h2; omega
-    · have hmod : (i.val + 2) % k = i.val + 2 - k := by
-        rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
-      rw [hmod] at h2; have := i.isLt; omega
-  have hnb : G.neighborFinset v = {(f j1).1, (f j2).1} := by
-    ext w; simp only [mem_neighborFinset, Finset.mem_insert, Finset.mem_singleton]
-    constructor
-    · intro hadj
-      have hwC : w ∈ C.supp := by
-        rw [ConnectedComponent.mem_supp_iff] at hv ⊢
-        exact (ConnectedComponent.eq.mpr hadj.reachable.symm).trans hv
-      let j := f.symm ⟨w, hwC⟩
-      have hwj : (f j).1 = w := congrArg Subtype.val (f.apply_symm_apply ⟨w, hwC⟩)
-      rw [← hvi, ← hwj] at hadj
-      rcases (hf i j).mp hadj with h1 | h2
-      · left; rw [← hwj]; congr 1; exact congrArg f (Fin.ext h1.symm)
-      · right; rw [← hwj]; congr 1; apply congrArg f; apply Fin.ext
-        dsimp [j2]
-        by_cases hj0 : j.val + 1 < k
-        · rw [Nat.mod_eq_of_lt hj0] at h2
-          have : i.val + k - 1 = j.val + k := by omega
-          rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt j.isLt]
-        · have hj' : j.val = k - 1 := by omega
-          have hmod : (j.val + 1) % k = 0 := by rw [hj', show k - 1 + 1 = k by omega, Nat.mod_self]
-          rw [hmod] at h2; rw [← h2, zero_add, Nat.mod_eq_of_lt (by omega), hj']
-    · rintro (rfl | rfl)
-      · rw [← hvi]; exact (hf i j1).mpr (Or.inl rfl)
-      · rw [← hvi]; exact (hf i j2).mpr (Or.inr hj2_next)
-  rw [← G.card_neighborFinset_eq_degree, hnb, Finset.card_insert_of_notMem (by simp [hne]), Finset.card_singleton]
 
 /-- Characterization: `IsOddDRegComp G 2 C ↔ IsCycleComp G C ∧ Odd C.supp.ncard`. -/
 lemma isOddDRegComp_two_iff {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
@@ -2002,7 +1888,7 @@ theorem erdos_561_universal_D2_deg_le_two {N s t : ℕ} (hs : 1 ≤ s) (ht : 1 �
     by_cases hle : (Finset.univ.filter (fun i : Fin s => n i = 2)).card + t ≤
         (Finset.univ.filter (fun j : Fin t => m j = 2)).card + s
     · exact hWLOG hs ht n m hn hm hn1 hm1 hn0 hm0 hle hArr
-    · rw [targetL_symm_gen hs ht n m]
+    · rw [targetL_zero_swap hs ht n m]
       exact hWLOG ht hs m n hm hn hm1 hn1 hm0 hn0 (by omega) (arrows_symm hArr)
   intro s' t' hs' ht' n' m' hn' hm' hn1' hm1' hn0' hm0' hbal hArr'
   rw [targetL_D2_formula hs' ht' n' m' hn' hm' hn1' hm1' hn0' hm0']
@@ -2063,6 +1949,89 @@ theorem erdos_561_universal_D2_deg_le_two {N s t : ℕ} (hs : 1 ≤ s) (ht : 1 �
     have hq_le : q ≤ t' := le_trans (Finset.card_le_card (Finset.subset_univ _)) (by simp)
     omega
 
+/-- Deleting a vertex on the left costs at most three target edges when two left stars have
+size two, or when the unique size-two stars are tied and the left forest is the longer one. -/
+private lemma d2_delete_left {N s t : ℕ} (hs2 : 2 ≤ s) (ht2 : 2 ≤ t)
+    (F : SimpleGraph (Fin N)) (v : Fin N) (hv : 3 ≤ F.degree v)
+    (n : Fin s → ℕ) (m : Fin t → ℕ) (hn : Antitone n) (hm : Antitone m)
+    (hn1 : ∀ i, 1 ≤ n i) (hm1 : ∀ j, 1 ≤ m j)
+    (hn0 : n ⟨0, by omega⟩ = 2) (hm0 : m ⟨0, by omega⟩ = 2)
+    (arr : Arrows F (starForest s n) (starForest t m))
+    (ih : tailSeq n 1 ⟨0, by omega⟩ = 2 →
+      sizeRamsey (starForest (s-1) (tailSeq n 1)) (starForest t m) = targetL (s-1) t (tailSeq n 1) m 0)
+    (orientation : 2 ≤ (Finset.univ.filter (fun i => n i = 2)).card ∨
+      ((Finset.univ.filter (fun i => n i = 2)).card = 1 ∧
+       (Finset.univ.filter (fun j => m j = 2)).card = 1 ∧ t ≤ s)) :
+    targetL s t n m 0 ≤ F.edgeSet.ncard := by
+  let p := (Finset.univ.filter (fun i : Fin s => n i = 2)).card
+  let q := (Finset.univ.filter (fun j : Fin t => m j = 2)).card
+  have hs : 1 ≤ s := by omega
+  have ht : 1 ≤ t := by omega
+  have hn2 (i : Fin s) : n i ≤ 2 := (hn (show (⟨0, hs⟩ : Fin s) ≤ i from Nat.zero_le _)).trans hn0.le
+  have hp_iff := antitone_two_iff_lt hn hn2
+  have hdel := edgeSet_ncard_eq_degree_add_deleteVertexEdges F v
+  have hArr' := arrows_deleteVertexEdges_left hs2 hn arr v
+  rw [targetL_D2_formula hs ht n m hn hm hn1 hm1 hn0 hm0]
+  change s+t+p+q+max (p+t) (q+s)-3 ≤ F.edgeSet.ncard
+  rcases orientation with hp2 | ⟨hp_eq, hq_eq, hst⟩
+  · have hn0' : tailSeq n 1 ⟨0, by omega⟩ = 2 := (hp_iff ⟨1, by omega⟩).mpr hp2
+    have hlb : targetL (s - 1) t (tailSeq n 1) m 0 ≤ (deleteVertexEdges F v).edgeSet.ncard := by
+      rw [← ih hn0']; exact sizeRamsey_le_of_arrows _ hArr'
+    have hp' : (Finset.univ.filter (fun i : Fin (s - 1) => tailSeq n 1 i = 2)).card = p - 1 := by
+      have him : (Finset.univ.filter (fun i : Fin (s - 1) => tailSeq n 1 i = 2)).image (fun i : Fin (s - 1) => (⟨i.val + 1, by omega⟩ : Fin s)) =
+          (Finset.univ.filter (fun i : Fin s => n i = 2)).erase ⟨0, hs⟩ := by
+        ext i
+        simp only [Finset.mem_image, Finset.mem_erase, Finset.mem_filter, Finset.mem_univ, true_and]
+        constructor
+        · rintro ⟨j, hj, rfl⟩; exact ⟨by intro h; have := congrArg Fin.val h; simp at this, hj⟩
+        · rintro ⟨hne, hi⟩
+          have hiLt := i.isLt
+          have hi0 : 1 ≤ i.val := by by_contra h; exact hne (Fin.ext (by dsimp; omega))
+          have hi_eq : (⟨i.val - 1 + 1, by omega⟩ : Fin s) = i := Fin.ext (by dsimp; omega)
+          exact ⟨⟨i.val - 1, by omega⟩, by change n ⟨i.val - 1 + 1, by omega⟩ = 2; rw [hi_eq]; exact hi, hi_eq⟩
+      have hinj : Function.Injective (fun i : Fin (s - 1) => (⟨i.val + 1, by omega⟩ : Fin s)) :=
+        fun a b h => Fin.ext (by have := congrArg Fin.val h; simp at this; exact this)
+      have hmem0 : (⟨0, hs⟩ : Fin s) ∈ Finset.univ.filter (fun i : Fin s => n i = 2) :=
+        Finset.mem_filter.mpr ⟨Finset.mem_univ _, hn0⟩
+      rw [← Finset.card_image_of_injective _ hinj, him, Finset.card_erase_of_mem hmem0]
+    rw [targetL_D2_formula (by omega) ht (tailSeq n 1) m (tailSeq_antitone hn 1) hm
+      (tailSeq_pos hn1 1) hm1 hn0' hm0, hp'] at hlb
+    change s-1+t+(p-1)+q+max (p-1+t) (q+(s-1))-3 ≤ _ at hlb
+    omega
+  · change p = 1 at hp_eq
+    change q = 1 at hq_eq
+    have hall1 : ∀ i : Fin (s - 1), tailSeq n 1 i = 1 := fun i => by
+      have hnot2 : n ⟨i.val + 1, by omega⟩ ≠ 2 := fun h => by
+        have hlt := (hp_iff ⟨i.val + 1, by omega⟩).mp h; change i.val + 1 < p at hlt; omega
+      have h1 := hn1 ⟨i.val + 1, by omega⟩; have h2 := hn2 ⟨i.val + 1, by omega⟩
+      change n ⟨i.val + 1, by omega⟩ = 1; omega
+    have hmatch := erdos_561_matching_left (s - 1) t (by omega) ht (tailSeq n 1) m
+      (tailSeq_antitone hn 1) hm hall1 hm1
+    have hlb : targetL (s - 1) t (tailSeq n 1) m 0 ≤ (deleteVertexEdges F v).edgeSet.ncard := by
+      rw [← hmatch]; exact sizeRamsey_le_of_arrows _ hArr'
+    -- Compute `targetL (s - 1) t (1^{s-1}) m 0 = 2 * s + t - 3` (since `q = 1`):
+    have hmatch_val : 2 * s + t - 3 ≤ targetL (s - 1) t (tailSeq n 1) m 0 := by
+      unfold targetL
+      have hterm : ∀ k ∈ Finset.Icc 2 (s - 1 + t),
+          (if k ≤ s then 2 else 1) ≤ ell (s - 1) t (tailSeq n 1) m k := by
+        intro k hk; rw [Finset.mem_Icc] at hk
+        split_ifs with hks
+        · have hle := le_ell_of_add (s := s - 1) (t := t) (n := tailSeq n 1) (m := m) (k := k)
+            ⟨k - 2, by omega⟩ ⟨0, ht⟩ (by dsimp; omega)
+          rw [hall1, hm0] at hle; omega
+        · obtain ⟨i, j, hij, heq⟩ := ell_achieved (by omega) ht (n := tailSeq n 1) (m := m) hk.1 hk.2
+          rw [heq]; have := hall1 i; have := hm1 j; omega
+      have hsum := Finset.sum_le_sum hterm
+      have hcalc : ∑ k ∈ Finset.Icc 2 (s - 1 + t), (if k ≤ s then 2 else 1) = 2 * s + t - 3 := by
+        have hsplit : ∀ k, (if k ≤ s then 2 else 1) = 1 + (if k ≤ s then 1 else 0) := fun k => by split_ifs <;> omega
+        simp_rw [hsplit]; rw [Finset.sum_add_distrib, Finset.sum_boole]
+        have h1 : ∑ _k ∈ Finset.Icc 2 (s - 1 + t), 1 = s - 1 + t - 1 := by simp [Nat.card_Icc]
+        have h2 : (Finset.Icc 2 (s - 1 + t)).filter (fun k => k ≤ s) = Finset.Icc 2 s := by
+          ext k; simp only [Finset.mem_filter, Finset.mem_Icc]; omega
+        rw [h1, h2]; simp [Nat.card_Icc]; omega
+      rw [hcalc] at hsum; exact hsum
+    omega
+
 /-- **Complete Unconditional Universal $D = 2$ Theorem for Erdős Problem #561 (ALL $s, t \ge 1$)**:
 For ALL $s, t \ge 1$ and ALL antitone positive $n : \mathrm{Fin}\, s \to \mathbb{N}$,
 $m : \mathrm{Fin}\, t \to \mathbb{N}$ with $n_0 = 2$ and $m_0 = 2$,
@@ -2085,9 +2054,7 @@ theorem erdos_561_universal_D2 {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
     by_cases hs1 : s = 1
     · subst hs1; exact erdos_561_one_vs_stars t ht n m hm hn1 hm1
     by_cases ht1 : t = 1
-    · subst ht1
-      rw [sizeRamsey_symm_gen n m, targetL_symm_gen hs ht n m]
-      exact erdos_561_one_vs_stars s hs m n hn hm1 hn1
+    · subst ht1; exact erdos_561_stars_vs_one s hs n m hn hn1 hm1
     have hs2 : 2 ≤ s := by omega
     have ht2 : 2 ≤ t := by omega
     apply le_antisymm (erdos_561_upper_bound s t hs ht n m hn hm)
@@ -2095,144 +2062,21 @@ theorem erdos_561_universal_D2 {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
     intro N F hArr
     by_cases hbig : ∃ v : Fin N, 3 ≤ F.degree v
     · obtain ⟨v, hv⟩ := hbig
-      have hdel := edgeSet_ncard_eq_degree_add_deleteVertexEdges F v
-      have hn2 : ∀ i, n i ≤ 2 := fun i => le_trans (hn (show (⟨0, hs⟩ : Fin s) ≤ i from Nat.zero_le _)) (le_of_eq hn0)
-      have hm2 : ∀ j, m j ≤ 2 := fun j => le_trans (hm (show (⟨0, ht⟩ : Fin t) ≤ j from Nat.zero_le _)) (le_of_eq hm0)
       let p := (Finset.univ.filter (fun i : Fin s => n i = 2)).card
       let q := (Finset.univ.filter (fun j : Fin t => m j = 2)).card
-      have hp_iff := antitone_two_iff_lt hn hn1 hn2
-      have hq_iff := antitone_two_iff_lt hm hm1 hm2
       have hp1 : 1 ≤ p := Finset.card_pos.mpr ⟨⟨0, hs⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hn0⟩⟩
       have hq1 : 1 ≤ q := Finset.card_pos.mpr ⟨⟨0, ht⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hm0⟩⟩
-      by_cases hp2 : 2 ≤ p
-      · -- Delete `v` on the Left: `tailSeq n 1` still has `n' 0 = 2` and `p' = p - 1`!
-        have hArr' := arrows_deleteVertexEdges_left hs2 hn hArr v
-        have hn0' : tailSeq n 1 ⟨0, by omega⟩ = 2 := (hp_iff ⟨1, by omega⟩).mpr (by dsimp; omega)
-        have hih := ih (S - 1) (by omega) (by omega) ht (tailSeq n 1) m (by omega)
-          (tailSeq_antitone hn 1) hm (tailSeq_pos hn1 1) hm1 hn0' hm0
-        have hlb : targetL (s - 1) t (tailSeq n 1) m 0 ≤ (deleteVertexEdges F v).edgeSet.ncard := by
-          rw [← hih]; exact sizeRamsey_le_of_arrows _ hArr'
-        have hp' : (Finset.univ.filter (fun i : Fin (s - 1) => tailSeq n 1 i = 2)).card = p - 1 := by
-          have him : (Finset.univ.filter (fun i : Fin (s - 1) => tailSeq n 1 i = 2)).image (fun i : Fin (s - 1) => (⟨i.val + 1, by omega⟩ : Fin s)) =
-              (Finset.univ.filter (fun i : Fin s => n i = 2)).erase ⟨0, hs⟩ := by
-            ext i
-            simp only [Finset.mem_image, Finset.mem_erase, Finset.mem_filter, Finset.mem_univ, true_and]
-            constructor
-            · rintro ⟨j, hj, rfl⟩; exact ⟨by intro h; have := congrArg Fin.val h; simp at this, hj⟩
-            · rintro ⟨hne, hi⟩
-              have hiLt := i.isLt
-              have hi0 : 1 ≤ i.val := by by_contra h; exact hne (Fin.ext (by dsimp; omega))
-              have hi_eq : (⟨i.val - 1 + 1, by omega⟩ : Fin s) = i := Fin.ext (by dsimp; omega)
-              exact ⟨⟨i.val - 1, by omega⟩, by change n ⟨i.val - 1 + 1, by omega⟩ = 2; rw [hi_eq]; exact hi, hi_eq⟩
-          have hinj : Function.Injective (fun i : Fin (s - 1) => (⟨i.val + 1, by omega⟩ : Fin s)) :=
-            fun a b h => Fin.ext (by have := congrArg Fin.val h; simp at this; exact this)
-          have hmem0 : (⟨0, hs⟩ : Fin s) ∈ Finset.univ.filter (fun i : Fin s => n i = 2) :=
-            Finset.mem_filter.mpr ⟨Finset.mem_univ _, hn0⟩
-          rw [← Finset.card_image_of_injective _ hinj, him, Finset.card_erase_of_mem hmem0]
-        rw [targetL_D2_formula hs ht n m hn hm hn1 hm1 hn0 hm0]
-        rw [targetL_D2_formula (by omega) ht (tailSeq n 1) m (tailSeq_antitone hn 1) hm (tailSeq_pos hn1 1) hm1 hn0' hm0, hp'] at hlb
-        omega
-      · by_cases hq2 : 2 ≤ q
-        · -- Delete `v` on the Right: `tailSeq m 1` still has `m' 0 = 2` and `q' = q - 1`!
-          have hArr' := arrows_deleteVertexEdges_right ht2 hm hArr v
-          have hm0' : tailSeq m 1 ⟨0, by omega⟩ = 2 := (hq_iff ⟨1, by omega⟩).mpr (by dsimp; omega)
-          have hih := ih (S - 1) (by omega) hs (by omega) n (tailSeq m 1) (by omega)
-            hn (tailSeq_antitone hm 1) hn1 (tailSeq_pos hm1 1) hn0 hm0'
-          have hlb : targetL s (t - 1) n (tailSeq m 1) 0 ≤ (deleteVertexEdges F v).edgeSet.ncard := by
-            rw [← hih]; exact sizeRamsey_le_of_arrows _ hArr'
-          have hq' : (Finset.univ.filter (fun j : Fin (t - 1) => tailSeq m 1 j = 2)).card = q - 1 := by
-            have him : (Finset.univ.filter (fun j : Fin (t - 1) => tailSeq m 1 j = 2)).image (fun j : Fin (t - 1) => (⟨j.val + 1, by omega⟩ : Fin t)) =
-                (Finset.univ.filter (fun j : Fin t => m j = 2)).erase ⟨0, ht⟩ := by
-              ext j
-              simp only [Finset.mem_image, Finset.mem_erase, Finset.mem_filter, Finset.mem_univ, true_and]
-              constructor
-              · rintro ⟨i, hi, rfl⟩; exact ⟨by intro h; have := congrArg Fin.val h; simp at this, hi⟩
-              · rintro ⟨hne, hj⟩
-                have hjLt := j.isLt
-                have hj0 : 1 ≤ j.val := by by_contra h; exact hne (Fin.ext (by dsimp; omega))
-                have hj_eq : (⟨j.val - 1 + 1, by omega⟩ : Fin t) = j := Fin.ext (by dsimp; omega)
-                exact ⟨⟨j.val - 1, by omega⟩, by change m ⟨j.val - 1 + 1, by omega⟩ = 2; rw [hj_eq]; exact hj, hj_eq⟩
-            have hinj : Function.Injective (fun j : Fin (t - 1) => (⟨j.val + 1, by omega⟩ : Fin t)) :=
-              fun a b h => Fin.ext (by have := congrArg Fin.val h; simp at this; exact this)
-            have hmem0 : (⟨0, ht⟩ : Fin t) ∈ Finset.univ.filter (fun j : Fin t => m j = 2) :=
-              Finset.mem_filter.mpr ⟨Finset.mem_univ _, hm0⟩
-            rw [← Finset.card_image_of_injective _ hinj, him, Finset.card_erase_of_mem hmem0]
-          rw [targetL_D2_formula hs ht n m hn hm hn1 hm1 hn0 hm0]
-          rw [targetL_D2_formula hs (by omega) n (tailSeq m 1) hn (tailSeq_antitone hm 1) hn1 (tailSeq_pos hm1 1) hn0 hm0', hq'] at hlb
+      by_cases left : 2 ≤ p ∨ (p = 1 ∧ q = 1 ∧ t ≤ s)
+      · refine d2_delete_left hs2 ht2 F v hv n m hn hm hn1 hm1 hn0 hm0 hArr (fun head => ?_) left
+        exact ih (S-1) (by omega) (by omega) ht _ _ (by omega) (tailSeq_antitone hn 1) hm
+          (tailSeq_pos hn1 1) hm1 head hm0
+      · rw [targetL_zero_swap hs ht n m]
+        apply d2_delete_left ht2 hs2 F v hv m n hm hn hm1 hn1 hm0 hn0 (arrows_symm hArr)
+        · intro head
+          exact ih (S-1) (by omega) (by omega) hs _ _ (by omega) (tailSeq_antitone hm 1) hn
+            (tailSeq_pos hm1 1) hn1 head hn0
+        · change 2 ≤ q ∨ (q = 1 ∧ p = 1 ∧ s ≤ t)
           omega
-        · -- `p = 1 ∧ q = 1`: delete `v` on the Left -> `tailSeq n 1 = 1^{s-1}` closed by `erdos_561_matching_left`!
-          have hp_eq : p = 1 := by omega
-          have hq_eq : q = 1 := by omega
-          have hArr' := arrows_deleteVertexEdges_left hs2 hn hArr v
-          have hall1 : ∀ i : Fin (s - 1), tailSeq n 1 i = 1 := fun i => by
-            have hnot2 : n ⟨i.val + 1, by omega⟩ ≠ 2 := fun h => by
-              have hlt := (hp_iff ⟨i.val + 1, by omega⟩).mp h; change i.val + 1 < p at hlt; omega
-            have h1 := hn1 ⟨i.val + 1, by omega⟩; have h2 := hn2 ⟨i.val + 1, by omega⟩
-            change n ⟨i.val + 1, by omega⟩ = 1; omega
-          have hmatch := erdos_561_matching_left (s - 1) t (by omega) ht (tailSeq n 1) m
-            (tailSeq_antitone hn 1) hm hall1 hm1
-          have hlb : targetL (s - 1) t (tailSeq n 1) m 0 ≤ (deleteVertexEdges F v).edgeSet.ncard := by
-            rw [← hmatch]; exact sizeRamsey_le_of_arrows _ hArr'
-          -- Compute `targetL (s - 1) t (1^{s-1}) m 0 = 2 * s + t - 3` (since `q = 1`):
-          have hmatch_val : 2 * s + t - 3 ≤ targetL (s - 1) t (tailSeq n 1) m 0 := by
-            unfold targetL
-            have hterm : ∀ k ∈ Finset.Icc 2 (s - 1 + t),
-                (if k ≤ s then 2 else 1) ≤ ell (s - 1) t (tailSeq n 1) m k := by
-              intro k hk; rw [Finset.mem_Icc] at hk
-              split_ifs with hks
-              · have hle := le_ell_of_add (s := s - 1) (t := t) (n := tailSeq n 1) (m := m) (k := k)
-                  ⟨k - 2, by omega⟩ ⟨0, ht⟩ (by dsimp; omega)
-                rw [hall1, hm0] at hle; omega
-              · obtain ⟨i, j, hij, heq⟩ := ell_achieved (by omega) ht (n := tailSeq n 1) (m := m) hk.1 hk.2
-                rw [heq]; have := hall1 i; have := hm1 j; omega
-            have hsum := Finset.sum_le_sum hterm
-            have hcalc : ∑ k ∈ Finset.Icc 2 (s - 1 + t), (if k ≤ s then 2 else 1) = 2 * s + t - 3 := by
-              have hsplit : ∀ k, (if k ≤ s then 2 else 1) = 1 + (if k ≤ s then 1 else 0) := fun k => by split_ifs <;> omega
-              simp_rw [hsplit]; rw [Finset.sum_add_distrib, Finset.sum_boole]
-              have h1 : ∑ _k ∈ Finset.Icc 2 (s - 1 + t), 1 = s - 1 + t - 1 := by simp [Nat.card_Icc]
-              have h2 : (Finset.Icc 2 (s - 1 + t)).filter (fun k => k ≤ s) = Finset.Icc 2 s := by
-                ext k; simp only [Finset.mem_filter, Finset.mem_Icc]; omega
-              rw [h1, h2]; simp [Nat.card_Icc]; omega
-            rw [hcalc] at hsum; exact hsum
-          -- Wait: if `s < t`, `L_0(s,1;t,1) = s + 2t - 1`, so delete on the RIGHT instead!
-          by_cases hst : t ≤ s
-          · rw [targetL_D2_formula hs ht n m hn hm hn1 hm1 hn0 hm0]
-            have hmax : max (p + t) (q + s) = q + s := by omega
-            rw [hmax]; omega
-          · -- `s < t`: delete on the Right -> `tailSeq m 1 = 1^{t-1}` closed by `erdos_561_matching_right`!
-            have hArrR := arrows_deleteVertexEdges_right ht2 hm hArr v
-            have hall1R : ∀ j : Fin (t - 1), tailSeq m 1 j = 1 := fun j => by
-              have hnot2 : m ⟨j.val + 1, by omega⟩ ≠ 2 := fun h => by
-                have hlt := (hq_iff ⟨j.val + 1, by omega⟩).mp h; change j.val + 1 < q at hlt; omega
-              have h1 := hm1 ⟨j.val + 1, by omega⟩; have h2 := hm2 ⟨j.val + 1, by omega⟩
-              change m ⟨j.val + 1, by omega⟩ = 1; omega
-            have hmatchR := erdos_561_matching_right s (t - 1) hs (by omega) n (tailSeq m 1)
-              hn (tailSeq_antitone hm 1) hn1 hall1R
-            have hlbR : targetL s (t - 1) n (tailSeq m 1) 0 ≤ (deleteVertexEdges F v).edgeSet.ncard := by
-              rw [← hmatchR]; exact sizeRamsey_le_of_arrows _ hArrR
-            have hmatch_valR : 2 * t + s - 3 ≤ targetL s (t - 1) n (tailSeq m 1) 0 := by
-              unfold targetL
-              have hterm : ∀ k ∈ Finset.Icc 2 (s + (t - 1)),
-                  (if k ≤ t then 2 else 1) ≤ ell s (t - 1) n (tailSeq m 1) k := by
-                intro k hk; rw [Finset.mem_Icc] at hk
-                split_ifs with hkt
-                · have hle := le_ell_of_add (s := s) (t := t - 1) (n := n) (m := tailSeq m 1) (k := k)
-                    ⟨0, hs⟩ ⟨k - 2, by omega⟩ (by dsimp; omega)
-                  rw [hn0, hall1R] at hle; omega
-                · obtain ⟨i, j, hij, heq⟩ := ell_achieved hs (by omega) (n := n) (m := tailSeq m 1) hk.1 hk.2
-                  rw [heq]; have := hn1 i; have := hall1R j; omega
-              have hsum := Finset.sum_le_sum hterm
-              have hcalc : ∑ k ∈ Finset.Icc 2 (s + (t - 1)), (if k ≤ t then 2 else 1) = 2 * t + s - 3 := by
-                have hsplit : ∀ k, (if k ≤ t then 2 else 1) = 1 + (if k ≤ t then 1 else 0) := fun k => by split_ifs <;> omega
-                simp_rw [hsplit]; rw [Finset.sum_add_distrib, Finset.sum_boole]
-                have h1 : ∑ _k ∈ Finset.Icc 2 (s + (t - 1)), 1 = s + (t - 1) - 1 := by simp [Nat.card_Icc]
-                have h2 : (Finset.Icc 2 (s + (t - 1))).filter (fun k => k ≤ t) = Finset.Icc 2 t := by
-                  ext k; simp only [Finset.mem_filter, Finset.mem_Icc]; omega
-                rw [h1, h2]; simp [Nat.card_Icc]; omega
-              rw [hcalc] at hsum; exact hsum
-            rw [targetL_D2_formula hs ht n m hn hm hn1 hm1 hn0 hm0]
-            have hmax : max (p + t) (q + s) = p + t := by omega
-            rw [hmax]; omega
     · push Not at hbig
       exact erdos_561_universal_D2_deg_le_two hs ht F n m hn hm hn1 hm1 hn0 hm0
         (fun v => by have := hbig v; omega) hArr

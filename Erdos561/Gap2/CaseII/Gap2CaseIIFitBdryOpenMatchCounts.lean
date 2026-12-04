@@ -118,21 +118,6 @@ private lemma same_ones {n a b : List ℕ} (hn : IsValidSeq n) {i j : ℕ}
   have hj := Nat.le_of_lt (Nat.sub_pos_iff_lt.mp hb)
   linarith only [Nat.sub_add_cancel hi,Nat.sub_add_cancel hj,Nat.sub_add_cancel (hi.trans c2),Nat.sub_add_cancel (hj.trans c2)]
 
-private theorem interior_size {c : CaseIICtx} {j h : ℕ} (v : TrappedWitness c j)
-    (z : FitBdryViolatingSlice v h) (v2 : 2 ≤ z.V) :
-    v.w_star+2 ≤ countGe v.a' 2+countGe v.b' 2 := by
-  have hd : c.Δ < layerW c.F h := Nat.lt_of_not_ge (fun q =>
-    z.hnotZO ⟨0,h-1,Nat.zero_add _,Or.inl rfl,q.trans (Nat.le_add_right ..)⟩)
-  have hu := (countGe_antitone_nat v.a' z.hU)
-  have hv := (countGe_antitone_nat v.b' v2)
-  have hp : 1 ≤ countGe v.a' z.U+countGe v.b' z.V := by
-    by_contra hn
-    have hzero := Nat.eq_zero_of_not_pos hn
-    have hh := z.hbound
-    rw [hzero,Nat.zero_sub,Nat.add_zero] at hh
-    linarith only [hd,hh,Nat.zero_le v.w_star]
-  linarith only [z.hbound,hd,Nat.sub_add_cancel hp,hu,hv]
-
 private theorem ratio_at {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
     (v : TrappedWitness c j) (o : FitBdryOneFitOverflow v)
     {n a : List ℕ} (hn : IsValidSeq n) {i k : ℕ} (ea : a=n.drop i) (eb : v.b=n.drop k)
@@ -188,19 +173,6 @@ private theorem opposite_ratios {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData
     refine ⟨az,Nat.eq_zero_of_not_pos (fun bp => ?_)⟩
     have low := lo z2 bp
     linarith only [low,az,bp,Nat.zero_le (w.W₂+c.X.card)]
-
-/-- The two numerical comparisons specialized to selected violating slices. -/
-theorem fitBdry_match_opposite_counts {c : CaseIICtx} {j k h r : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (z : FitBdryViolatingSlice w h) (y : FitBdryViolatingSlice v r)
-    (ww : w.W₁≤w.W₂+c.X.card+2) (vw : v.W₁≤v.W₂+c.X.card+2) :
-    (2 ≤ z.V → 1 ≤ countGe v.a' 2 → 2*countGe v.a' 2+4+(w.W₂+c.X.card) ≤ countGe w.a' 2) ∧
-    (2 ≤ y.V → 1 ≤ countGe w.a' 2 → 2*countGe w.a' 2+4+(v.W₂+c.X.card) ≤ countGe v.a' 2) ∧
-    (2 ≤ z.V → 2 ≤ y.V → countGe w.a' 2=0 ∧ countGe v.a' 2=0) := by
-  obtain ⟨left,right,none⟩ := opposite_ratios top w v o p ww vw
-  exact ⟨fun h => left (interior_size w z h),fun h => right (interior_size v y h),
-    fun a b => none (interior_size w z a) (interior_size v y b)⟩
 
 private theorem interior_long {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
     (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (size : w.w_star+2≤countGe w.a' 2+countGe w.b' 2)
@@ -264,20 +236,6 @@ theorem fitBdry_match_opposite_small {c : CaseIICtx} {j k : ℕ} (top : CaseIITo
   change 2*k≤c.D at cb
   linarith only [la,lb,ca,cb,sum]
 
-/-- At least one of the two violating slices attains its blue endpoint. -/
-theorem fitBdry_match_opposite_endpoint {c : CaseIICtx} {j k h r : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (z : FitBdryViolatingSlice w h) (y : FitBdryViolatingSlice v r)
-    (single : c.Ks.length=1) : z.V=1 ∨ y.V=1 := by
-  rcases fitBdry_match_opposite_small top w v o p single with small | small
-  · left
-    by_contra hn
-    exact (Nat.not_lt.mpr small) (interior_size w z (lt_of_le_of_ne z.hV (Ne.symm hn)))
-  · right
-    by_contra hn
-    exact (Nat.not_lt.mpr small) (interior_size v y (lt_of_le_of_ne y.hV (Ne.symm hn)))
-
 private lemma sub_add_bound (a b : ℕ) : a≤a-b+b := by omega
 
 theorem fitBdry_realized_width {c : CaseIICtx} {j : ℕ} (hk : c.k=0)
@@ -319,18 +277,6 @@ theorem fitBdry_anchor_mixed_third {c : CaseIICtx} {j h U V : ℕ}
   have a := countGe_antitone_nat w.a' hu
   have b := countGe_antitone_nat w.b' hv
   omega
-
-/-- An interior width above baseline forces a large two-star count after the
-chosen components have been removed. -/
-theorem fitBdry_mixed_count_bounds {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w)
-    (big : c.d+c.Δ+1 < countGe c.n 2+countGe c.m 2) :
-    w.a'.length+countGe w.a' 2 ≤ w.w_star ∧
-      w.w_star+2 ≤ countGe w.a' 2+countGe w.b' 2 := by
-  let H := countGe c.n 2+countGe c.m 2-(c.d+1)
-  have eq : H+c.d+1=countGe c.n 2+countGe c.m 2 := by dsimp only [H]; omega
-  have bound := fitBdry_realized_width top.hk0 w eq
-  exact ⟨fit_two w o,by omega⟩
 
 /-- For one component, no interior pair of original degrees can give a layer
 width above the component baseline, even at a covered height. -/
@@ -420,31 +366,5 @@ theorem fitBdry_match_opposite_cover {c : CaseIICtx} {j k h : ℕ} (top : CaseII
     ((Nat.le_add_right _ _).trans (fit_two v p)) hh1
     (.inr ((Nat.add_comm (countGe c.m 2) (countGe c.n 2)).le.trans cap)) right
   exact (Nat.not_lt_of_ge left.le) rev
-
-/-- Opposite violations force opposite strict orders of the original low-degree counts. -/
-theorem fitBdry_match_opposite_crossing {c : CaseIICtx} {j k h r : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (z : FitBdryViolatingSlice w h) (y : FitBdryViolatingSlice v r)
-    (single : c.Ks.length=1) :
-    c.n.length-countGe c.n h < c.m.length-countGe c.m h ∧
-      c.m.length-countGe c.m r < c.n.length-countGe c.n r := by
-  have cap := fitBdry_match_opposite_original top w v o p single
-  have get {t : CaseIICtx} {J H} (ht : CaseIITopData t) (f : TrappedWitness t J)
-      (x : FitBdryOneFitOverflow f) (d : FitBdryViolatingSlice f H)
-      (small : countGe t.n 2+countGe t.m 2 ≤ t.d+t.Δ+1) :=
-    fitBdry_match_violation_low_counts ht.hk0 f ((Nat.le_add_right _ _).trans (fit_two f x))
-      ((by decide : 1≤2).trans (mem_Icc.mp d.hh).1) (.inr small) d.hgt
-  exact ⟨get top w o z cap,get top.swap v p y ((Nat.add_comm ..).le.trans cap)⟩
-
-/-- Opposite violations belong to different heights in the one-component case. -/
-theorem fitBdry_match_opposite_heights {c : CaseIICtx} {j k h r : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (z : FitBdryViolatingSlice w h) (y : FitBdryViolatingSlice v r)
-    (single : c.Ks.length=1) : h ≠ r := by
-  rintro rfl
-  obtain ⟨left,right⟩ := fitBdry_match_opposite_crossing top w v o p z y single
-  exact (Nat.lt_asymm left right)
 
 end Erdos561

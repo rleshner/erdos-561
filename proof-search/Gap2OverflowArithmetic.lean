@@ -8,7 +8,7 @@ It constructs two actual lists of star degrees and computes all ten maximizing
 widths. It checks the opposite fit, overflow, EB1, SI-B, MEGA-2, the displayed
 MIRACLE with its overflow term, and failure of the proposed final sum bound.
 The last guard records a source matching constraint that this isolated pair fails.
-No graph, arrowing, shifted family, or FitBdryRemaining witness is assumed.
+The example uses only the two lists and their numerical parameters.
 -/
 
 namespace FitArithmetic

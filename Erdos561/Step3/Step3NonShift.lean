@@ -1,6 +1,7 @@
 module
 
 public import Erdos561.Step3.Step3Closure
+public import Erdos561.Step3.ComponentBounds
 
 @[expose] public section
 
@@ -235,43 +236,16 @@ theorem ns_arrowsFam_dkFam_comp_split {N D α β : ℕ} {G : SimpleGraph (Fin N)
     ArrowsFam (delIntEdgesList G Ks)
       (dkFam (n.drop (∑ K ∈ Ks_R, K.card / 2))
              (m.drop (∑ K ∈ Ks.toFinset \ Ks_R, K.card / 2)) d k) := by
-  set wR := ∑ K ∈ Ks_R, K.card / 2
-  set wB := ∑ K ∈ Ks.toFinset \ Ks_R, K.card / 2
-  set G_rem := delIntEdgesList G Ks
-  intro p hp
-  rcases mem_dkFam_iff.mp hp with ⟨⟨hp1_ne, hp2_ne⟩, x, c, hxd, hck, hp1_eq, hp2_eq⟩
-  have ha_eq : p.1 = (dropSeqIter (n.drop x) c).drop wR := by
-    rw [hp1_eq, List.drop_drop, add_comm wR x, ← List.drop_drop, dropSeqIter_drop_comm hn.2.2.drop]
-  have hb_eq : p.2 = (dropSeqIter (m.drop (d - x)) (k - c)).drop wB := by
-    rw [hp2_eq, List.drop_drop, add_comm wB (d - x), ← List.drop_drop, dropSeqIter_drop_comm hm.2.2.drop]
-  set a := dropSeqIter (n.drop x) c
-  set b := dropSeqIter (m.drop (d - x)) (k - c)
-  have ha_ne : a ≠ [] := by intro h; rw [h, List.drop_nil] at ha_eq; exact hp1_ne ha_eq
-  have hb_ne : b ≠ [] := by intro h; rw [h, List.drop_nil] at hb_eq; exact hp2_ne hb_eq
-  have hab_mem : (a, b) ∈ dkFam n m d k :=
-    mem_dkFam_iff.mpr ⟨⟨ha_ne, hb_ne⟩, x, c, hxd, hck, rfl, rfl⟩
-  have hArr_ab : Arrows G (starForestL a) (starForestL b) := hG (a, b) hab_mem
-  have hval := isValidFam_dkFam hn hm d k (a, b) hab_mem
-  have ha_len : wR < a.length := by
-    by_contra hge; push Not at hge
-    exact hp1_ne (ha_eq.trans (List.drop_eq_nil_iff.mpr (by omega)))
-  have hb_len : wB < b.length := by
-    by_contra hge; push Not at hge
-    exact hp2_ne (hb_eq.trans (List.drop_eq_nil_iff.mpr (by omega)))
-  -- Apply `arrows_of_comp_bipartition` with `X = ∅`!
-  have hcb := arrows_of_comp_bipartition hval.1 hval.2 hArr_ab Ks hdisj ∅ Ks_R hKsR ∅ Subset.rfl
-    (by simp; exact ha_len) (by simp; exact hb_len)
-  have hdel0 : deleteVertsEdges (delIntEdgesList G Ks) ∅ = delIntEdgesList G Ks := by
-    ext u v; simp [deleteVertsEdges]
-  have h1eq : a.drop ((∑ K ∈ Ks_R, K.card / 2) + (∅ : Finset (Fin N)).card) = p.1 := by
-    simpa [wR] using ha_eq.symm
-  have h2eq : b.drop ((∑ K ∈ Ks.toFinset \ Ks_R, K.card / 2) + ((∅ : Finset (Fin N)) \ ∅).card) = p.2 := by
-    simpa [wB] using hb_eq.symm
-  rw [hdel0] at hcb
-  rcases p with ⟨p1, p2⟩
-  dsimp only at h1eq h2eq ⊢
-  subst h1eq; subst h2eq
-  exact hcb
+  have hhalf (T : Finset (Finset (Fin N))) (hT : T ⊆ Ks.toFinset) :
+      (∑ K ∈ T, (K.card - 1) / 2) = ∑ K ∈ T, K.card / 2 := by
+    refine Finset.sum_congr rfl (fun K hK => ?_)
+    have := lovaszComp_card_eq (_hcomp K (List.mem_toFinset.mp (hT hK)))
+    omega
+  have hempty : deleteVertsEdges (delIntEdgesList G Ks) ∅ = delIntEdgesList G Ks := by
+    ext u v
+    simp [deleteVertsEdges]
+  simpa only [hempty, hhalf _ hKsR, hhalf _ Finset.sdiff_subset, Nat.add_zero] using
+    arrowsFam_dkFam_comp_split hn hm hG Ks hdisj _hcomp Ks_R hKsR ∅ 0 0 rfl
 
 /-- Strict `targetLFam` drop when dropping `wR` from `n` and `wB` from `m` (with `1 ≤ wR + wB`,
 `n.drop wR ≠ []`, `m.drop wB ≠ []`) and optionally shifting `d ↦ d + r`! -/
@@ -280,95 +254,7 @@ lemma ns_targetLFam_dkFam_drop_lt {n m : List ℕ} (hn : IsValidSeq n) (hm : IsV
     (hw : 1 ≤ wR + wB)
     (_hn' : n.drop wR ≠ []) (_hm' : m.drop wB ≠ []) :
     targetLFam (dkFam (n.drop wR) (m.drop wB) (d + r) k) < targetLFam (dkFam n m d k) := by
-  set F := dkFam n m d k
-  set F' := dkFam (n.drop wR) (m.drop wB) (d + r) k
-  have hF := isValidFam_dkFam hn hm d k
-  have hdrop_mem : ∀ q ∈ F', ∃ (a b : List ℕ) (da db : ℕ),
-      (a, b) ∈ F ∧ 1 ≤ da + db ∧ q.1 = a.drop da ∧ q.2 = b.drop db := by
-    intro q hq
-    rcases mem_dkFam_iff.mp hq with ⟨⟨hq1_ne, hq2_ne⟩, x, c, hxd, hck, hq1_eq, hq2_eq⟩
-    set x₀ := min x d
-    set da := wR + (x - x₀)
-    set db := wB + ((d + r - x) - (d - x₀))
-    set a := dropSeqIter (n.drop x₀) c
-    set b := dropSeqIter (m.drop (d - x₀)) (k - c)
-    have hq1_a : q.1 = a.drop da := by
-      rw [hq1_eq, List.drop_drop]
-      have h1 : wR + x = x₀ + da := by dsimp only [x₀, da]; omega
-      rw [h1, ← List.drop_drop, dropSeqIter_drop_comm hn.2.2.drop]
-    have hq2_b : q.2 = b.drop db := by
-      rw [hq2_eq, List.drop_drop]
-      have h2 : wB + (d + r - x) = (d - x₀) + db := by dsimp only [x₀, db]; omega
-      rw [h2, ← List.drop_drop, dropSeqIter_drop_comm hm.2.2.drop]
-    have ha_ne : a ≠ [] := by intro h; rw [h, List.drop_nil] at hq1_a; exact hq1_ne hq1_a
-    have hb_ne : b ≠ [] := by intro h; rw [h, List.drop_nil] at hq2_b; exact hq2_ne hq2_b
-    exact ⟨a, b, da, db, mem_dkFam_iff.mpr ⟨⟨ha_ne, hb_ne⟩, x₀, c, Nat.min_le_right x d, hck, rfl, rfl⟩,
-      by dsimp only [da, db]; omega, hq1_a, hq2_b⟩
-  have hlen_lt : ∀ q ∈ F', q.1.length + q.2.length - 1 < lenFam F := by
-    intro q hq
-    obtain ⟨a, b, da, db, hp_mem, hpos_d, hq1_a, hq2_b⟩ := hdrop_mem q hq
-    have hlen_p : a.length + b.length - 1 ≤ lenFam F :=
-      Finset.le_sup (f := fun p : List ℕ × List ℕ => p.1.length + p.2.length - 1) hp_mem
-    have hq1_len : q.1.length = a.length - da := by rw [hq1_a, List.length_drop]
-    have hq2_len : q.2.length = b.length - db := by rw [hq2_b, List.length_drop]
-    have hq1_pos : 1 ≤ q.1.length := List.length_pos_iff.mpr (mem_dkFam_iff.mp hq).1.1
-    have hq2_pos : 1 ≤ q.2.length := List.length_pos_iff.mpr (mem_dkFam_iff.mp hq).1.2
-    omega
-  have hell_le : ∀ t, ellFam F' t ≤ ellFam F t := by
-    intro t
-    unfold ellFam
-    refine Finset.sup_le (fun q hq => ?_)
-    obtain ⟨a, b, da, db, hp_mem, _, hq1_a, hq2_b⟩ := hdrop_mem q hq
-    have hval := hF (a, b) hp_mem
-    have hle_ab : ellPair q.1 q.2 t ≤ ellPair a b t := by
-      unfold ellPair ell
-      refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-      have hlen1 : q.1.length = a.length - da := by rw [hq1_a, List.length_drop]
-      have hlen2 : q.2.length = b.length - db := by rw [hq2_b, List.length_drop]
-      have hi_lt : i.val < a.length := by have := i.isLt; omega
-      have hj_lt : j.val < b.length := by have := j.isLt; omega
-      have hmem : ((⟨i.val, hi_lt⟩ : Fin a.length), (⟨j.val, hj_lt⟩ : Fin b.length)) ∈
-          Finset.univ.filter (fun ij : Fin a.length × Fin b.length => ij.1.val + 1 + (ij.2.val + 1) = t) :=
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hij).2⟩
-      have hsup := Finset.le_sup (f := fun ij : Fin a.length × Fin b.length => a[ij.1] + b[ij.2] - 1) hmem
-      have hqa : q.1[i.val] ≤ a[i.val]'hi_lt := by
-        have hdrop_elem : (a.drop da)[i.val]'(by rw [← hq1_a]; exact i.isLt) =
-            a[da + i.val]'(by have := i.isLt; omega) := List.getElem_drop
-        have hq1_i : q.1[i.val] = a[da + i.val]'(by have := i.isLt; omega) := by
-          simp [hq1_a]
-        rw [hq1_i]
-        exact isValidSeq_antitone hval.1
-          (show (⟨i.val, hi_lt⟩ : Fin a.length) ≤ ⟨da + i.val, by have := i.isLt; omega⟩ from Fin.mk_le_mk.mpr (by omega))
-      have hqb : q.2[j.val] ≤ b[j.val]'hj_lt := by
-        have hdrop_elem : (b.drop db)[j.val]'(by rw [← hq2_b]; exact j.isLt) =
-            b[db + j.val]'(by have := j.isLt; omega) := List.getElem_drop
-        have hq2_j : q.2[j.val] = b[db + j.val]'(by have := j.isLt; omega) := by
-          simp [hq2_b]
-        rw [hq2_j]
-        exact isValidSeq_antitone hval.2
-          (show (⟨j.val, hj_lt⟩ : Fin b.length) ≤ ⟨db + j.val, by have := j.isLt; omega⟩ from Fin.mk_le_mk.mpr (by omega))
-      simp only [Fin.getElem_fin] at hsup ⊢; omega
-    have hsupF : ellPair a b t ≤ F.sup (fun p : List ℕ × List ℕ => ellPair p.1 p.2 t) :=
-      Finset.le_sup (f := fun p : List ℕ × List ℕ => ellPair p.1 p.2 t) hp_mem
-    exact le_trans hle_ab hsupF
-  have hlenF_pos : 1 ≤ lenFam F := by
-    obtain ⟨p, hp⟩ := hne_F
-    have h1 := isValidSeq_length_pos (hF p hp).1; have h2 := isValidSeq_length_pos (hF p hp).2
-    have := Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp
-    change p.1.length + p.2.length - 1 ≤ lenFam F at this; omega
-  have hlenF'_lt : lenFam F' < lenFam F := by
-    by_cases hemp : F' = ∅
-    · have h0 : lenFam (∅ : Finset (List ℕ × List ℕ)) = 0 := rfl
-      rw [hemp, h0]; omega
-    · obtain ⟨q, hq, hqmax⟩ := Finset.exists_mem_eq_sup F' (Finset.nonempty_iff_ne_empty.mpr hemp)
-        (fun p : List ℕ × List ℕ => p.1.length + p.2.length - 1)
-      change lenFam F' = q.1.length + q.2.length - 1 at hqmax
-      rw [hqmax]; exact hlen_lt q hq
-  rw [targetLFam_eq_sum_of_ge (M := lenFam F + 1) (by omega),
-      targetLFam_eq_sum_of_ge (M := lenFam F + 1) le_rfl]
-  refine Finset.sum_lt_sum (fun t _ => hell_le t) ⟨lenFam F + 1, Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩, ?_⟩
-  rw [ellFam_eq_zero_of_gt (by omega)]
-  exact ellFam_pos_of_mem_Icc hF hne_F (by omega) le_rfl
+  exact targetLFam_dkFam_drop_add_lt hn hm hne_F hw
 
 /-- Family-level IH wrapper for `dkFam` Comp-Split (both `r = 0` on `G_rem` and `+ D * r` on `H`)! -/
 theorem dkFam_comp_split_ih {N D α β : ℕ} {G : SimpleGraph (Fin N)}
@@ -509,6 +395,34 @@ lemma sim_tau_H_edge_bound {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)}
   dsimp only [H] at hst ⊢
   omega
 
+private lemma countGe_exactRemSeq_le (a : List ℕ) (v c t h : ℕ) {x : ℕ} (hx : 1 ≤ x) :
+    countGe (exactRemSeq a v c t h) x ≤ countGe a x := by
+  rw [countGe_exactRemSeq _ _ _ _ _ hx]
+  unfold remCountAt
+  refine Finset.sup_le (fun u hu => ?_)
+  have hux : x ≤ u := (Finset.mem_Icc.mp hu).1
+  have hmono : countGe a u ≤ countGe a x := by
+    rw [countGe_eq_card_fin, countGe_eq_card_fin]
+    exact Finset.card_le_card (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hux (Finset.mem_filter.mp hi).2⟩)
+  omega
+
+private lemma residual_pair_ih_bounds {N : ℕ} {H : SimpleGraph (Fin N)}
+    {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (hIH : IH_dk (targetLFam F))
+    {a b a' b' : List ℕ} (hab : (a, b) ∈ F) (ha' : IsValidSeq a') (hb' : IsValidSeq b')
+    (hArr : Arrows H (starForestL a') (starForestL b')) (X : Finset (Fin N))
+    (hca : ∀ x, 1 ≤ x → countGe a' x ≤ countGe a x)
+    (hcb : ∀ x, 1 ≤ x → countGe b' x ≤ countGe b x)
+    (hstrict : a'.length + b'.length < a.length + b.length) :
+    targetLFam {(a', b')} ≤ H.edgeSet.ncard ∧
+    targetLFam (dkFam a' b' X.card 0) ≤ (deleteVertsEdges H X).edgeSet.ncard := by
+  have hlt0 : targetLFam ({(a', b')} : Finset (List ℕ × List ℕ)) < targetLFam F := by
+    rw [← dkFam_zero_zero ha' hb']
+    exact targetLFam_dkFam_lt_of_countGe_le hF hab ha' hb' 0 hca hcb (Or.inl hstrict)
+  have hltX : targetLFam (dkFam a' b' X.card 0) < targetLFam F :=
+    targetLFam_dkFam_lt_of_countGe_le hF hab ha' hb' X.card hca hcb (Or.inl hstrict)
+  exact ⟨single_pair_ih_bound hIH ha' hb' hArr hlt0,
+    hIH ha' hb' (arrowsFam_deleteVertsEdges_pair ha' hb' hArr X) hltX⟩
+
 /-- Single-pair `exactRemSeq` IH wrapper for `arrows_comp_split_exact` (gives BOTH `G_rem` and `H` shifted by `X.card`!). -/
 lemma single_pair_comp_split_ih {N D α β : ℕ} {G : SimpleGraph (Fin N)}
     {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F)
@@ -544,32 +458,9 @@ lemma single_pair_comp_split_ih {N D α β : ℕ} {G : SimpleGraph (Fin N)}
   have hb' : IsValidSeq b' := isValidSeq_exactRemSeq b _ _ D 0 hposB
   have hArr_rem : Arrows (delIntEdgesList G Ks) (starForestL a') (starForestL b') :=
     arrows_comp_split_exact ha hb hArr Ks hdisj hcomp Ks_R hKsR hposA hposB
-  have hca : ∀ x, 1 ≤ x → countGe a' x ≤ countGe a x := fun x hx => by
-    rw [countGe_exactRemSeq _ _ _ _ _ hx]
-    unfold remCountAt
-    refine Finset.sup_le (fun u hu => ?_)
-    have hux : x ≤ u := (Finset.mem_Icc.mp hu).1
-    have hmono : countGe a u ≤ countGe a x := by
-      rw [countGe_eq_card_fin, countGe_eq_card_fin]
-      exact Finset.card_le_card (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hux (Finset.mem_filter.mp hi).2⟩)
-    omega
-  have hcb : ∀ x, 1 ≤ x → countGe b' x ≤ countGe b x := fun x hx => by
-    rw [countGe_exactRemSeq _ _ _ _ _ hx]
-    unfold remCountAt
-    refine Finset.sup_le (fun u hu => ?_)
-    have hux : x ≤ u := (Finset.mem_Icc.mp hu).1
-    have hmono : countGe b u ≤ countGe b x := by
-      rw [countGe_eq_card_fin, countGe_eq_card_fin]
-      exact Finset.card_le_card (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hux (Finset.mem_filter.mp hi).2⟩)
-    omega
-  have hlt0 : targetLFam ({(a', b')} : Finset (List ℕ × List ℕ)) < targetLFam F := by
-    rw [← dkFam_zero_zero ha' hb']
-    exact targetLFam_dkFam_lt_of_countGe_le hF hab ha' hb' 0 hca hcb (Or.inl hstrict)
-  have hltX : targetLFam (dkFam a' b' X.card 0) < targetLFam F :=
-    targetLFam_dkFam_lt_of_countGe_le hF hab ha' hb' X.card hca hcb (Or.inl hstrict)
-  have hlb0 := single_pair_ih_bound hIH ha' hb' hArr_rem hlt0
-  have hArrH := arrowsFam_deleteVertsEdges_pair ha' hb' hArr_rem X
-  have hlbX := hIH ha' hb' hArrH hltX
+  obtain ⟨hlb0, hlbX⟩ := residual_pair_ih_bounds hF hIH hab ha' hb' hArr_rem X
+    (fun _ hx => countGe_exactRemSeq_le a _ _ _ _ hx)
+    (fun _ hx => countGe_exactRemSeq_le b _ _ _ _ hx) hstrict
   exact ⟨by omega, by omega⟩
 
 /-- Single-pair `exactRemSeq` IH wrapper for `arrows_subset_peel_exact` (Global Subset-Peel & Interval-Split!). -/
@@ -622,188 +513,22 @@ lemma single_pair_subset_peel_ih {N D α β : ℕ} {G : SimpleGraph (Fin N)}
   have hb' : IsValidSeq b' := isValidSeq_exactRemSeq b _ _ D 0 hposB
   have hArr_rem : Arrows (delIntEdgesList G Ks) (starForestL a') (starForestL b') :=
     arrows_subset_peel_exact ha hb hArr Ks hdisj hcomp Ks_S Ks_R_ex hKsS hKsR hj hposA hposB
-  have hca : ∀ x, 1 ≤ x → countGe a' x ≤ countGe a x := fun x hx => by
-    rw [countGe_exactRemSeq _ _ _ _ _ hx]
-    unfold remCountAt
-    refine Finset.sup_le (fun u hu => ?_)
-    have hux : x ≤ u := (Finset.mem_Icc.mp hu).1
-    have hmono : countGe a u ≤ countGe a x := by
-      rw [countGe_eq_card_fin, countGe_eq_card_fin]
-      exact Finset.card_le_card (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hux (Finset.mem_filter.mp hi).2⟩)
-    omega
-  have hcb : ∀ x, 1 ≤ x → countGe b' x ≤ countGe b x := fun x hx => by
-    rw [countGe_exactRemSeq _ _ _ _ _ hx]
-    unfold remCountAt
-    refine Finset.sup_le (fun u hu => ?_)
-    have hux : x ≤ u := (Finset.mem_Icc.mp hu).1
-    have hmono : countGe b u ≤ countGe b x := by
-      rw [countGe_eq_card_fin, countGe_eq_card_fin]
-      exact Finset.card_le_card (fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hux (Finset.mem_filter.mp hi).2⟩)
-    omega
-  have hlt0 : targetLFam ({(a', b')} : Finset (List ℕ × List ℕ)) < targetLFam F := by
-    rw [← dkFam_zero_zero ha' hb']
-    exact targetLFam_dkFam_lt_of_countGe_le hF hab ha' hb' 0 hca hcb (Or.inl hstrict)
-  have hltX : targetLFam (dkFam a' b' X.card 0) < targetLFam F :=
-    targetLFam_dkFam_lt_of_countGe_le hF hab ha' hb' X.card hca hcb (Or.inl hstrict)
-  have hlb0 := single_pair_ih_bound hIH ha' hb' hArr_rem hlt0
-  have hArrH := arrowsFam_deleteVertsEdges_pair ha' hb' hArr_rem X
-  have hlbX := hIH ha' hb' hArrH hltX
+  obtain ⟨hlb0, hlbX⟩ := residual_pair_ih_bounds hF hIH hab ha' hb' hArr_rem X
+    (fun _ hx => countGe_exactRemSeq_le a _ _ _ _ hx)
+    (fun _ hx => countGe_exactRemSeq_le b _ _ _ _ hx) hstrict
   exact ⟨by omega, by omega⟩
 
 /-- From `hcol_rem : HasABColoring (delIntEdgesList G Ks) 1 (D - 1)`, deleting 1 vertex from each
 `b = 0` component and all boundary vertices (`degIn < D`, at most `b_K`) from each `b ≥ 1` component
 yields a `(1, D - 1)`-coloring of `G`, so `tauAB G 1 (D - 1) ≤ ∑ K ∈ Ks, max 1 (bdryDef G D K)`! -/
-theorem ns_tauAB_le_sum_max_one_bdry {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)}
-    (Ks : List (Finset (Fin N))) (hnd : Ks.Nodup) (hdisj : Ks.Pairwise Disjoint)
-    (hcomp : ∀ K ∈ Ks, LovaszComp G D 1 (D - 1) K)
-    (hcol_rem : HasABColoring (delIntEdgesList G Ks) 1 (D - 1)) :
+theorem ns_tauAB_le_sum_max_one_bdry {N D : ℕ} :
+    (hD : 3 ≤ D) → {G : SimpleGraph (Fin N)} →
+    (Ks : List (Finset (Fin N))) → (hnd : Ks.Nodup) → (hdisj : Ks.Pairwise Disjoint) →
+    (hcomp : ∀ K ∈ Ks, LovaszComp G D 1 (D - 1) K) →
+    (hcol_rem : HasABColoring (delIntEdgesList G Ks) 1 (D - 1)) →
     tauAB G 1 (D - 1) ≤ (Ks.map (fun K => max 1 (bdryDef G D K))).sum := by
-  set G_rem := delIntEdgesList G Ks
-  -- For each `K ∈ Ks`, pick `U_K ⊆ K` of size `≤ max 1 (bdryDef G D K)` containing all vertices with `degIn < D`,
-  -- AND a `(1, D - 1)`-coloring `R_K` of `deleteVertsEdges (inducedOn G K) U_K`!
-  have hex_K : ∀ K : {K // K ∈ Ks}, ∃ (U_K : Finset (Fin N)) (R_K : SimpleGraph (Fin N)),
-      U_K ⊆ K.1 ∧ U_K.card ≤ max 1 (bdryDef G D K.1) ∧
-      (∀ v ∈ K.1, degIn G K.1 v < D → v ∈ U_K) ∧
-      R_K ≤ deleteVertsEdges (inducedOn G K.1) U_K ∧
-      (∀ v : Fin N, R_K.degree v ≤ 1) ∧
-      (∀ v : Fin N, (deleteVertsEdges (inducedOn G K.1) U_K \ R_K).degree v ≤ D - 1) := by
-    rintro ⟨K, hK⟩
-    have hKc := hcomp K hK
-    by_cases hb0 : bdryDef G D K = 0
-    · have hne : K.Nonempty := Finset.card_pos.mp (by have := hKc.hge; omega)
-      obtain ⟨v₀, hv₀⟩ := hne
-      obtain ⟨R_K, hRle, hRdeg, hBdeg⟩ := hKc.hcol_b0 hb0 v₀ hv₀
-      refine ⟨{v₀}, R_K, Finset.singleton_subset_iff.mpr hv₀, by simp, ?_, hRle, hRdeg, hBdeg⟩
-      intro v hv hlt
-      have h0 : D - degIn G K v ≤ bdryDef G D K :=
-        Finset.single_le_sum (f := fun x => D - degIn G K x) (fun _ _ => Nat.zero_le _) hv
-      dsimp only at hlt; omega
-    · set U_K := K.filter (fun v => degIn G K v < D)
-      have hUcard : U_K.card ≤ bdryDef G D K := by
-        calc U_K.card = ∑ _v ∈ U_K, 1 := by simp
-          _ ≤ ∑ v ∈ U_K, (D - degIn G K v) := Finset.sum_le_sum (fun v hv => by
-                have := (Finset.mem_filter.mp hv).2; omega)
-          _ ≤ ∑ v ∈ K, (D - degIn G K v) := Finset.sum_le_sum_of_subset (Finset.filter_subset _ _)
-      obtain ⟨R_K, hRle, hRdeg, hBdeg⟩ := hasABColoring_mono (deleteVertsEdges_le (inducedOn G K) U_K)
-        (hKc.hcol_bpos (by omega))
-      exact ⟨U_K, R_K, Finset.filter_subset _ _, le_trans hUcard (le_max_right _ _),
-        fun v hv hlt => Finset.mem_filter.mpr ⟨hv, hlt⟩, hRle, hRdeg, hBdeg⟩
-  choose fU fR hfU_sub hfU_card hfU_bdry hfR_le hfR_deg hfB_deg using hex_K
-  obtain ⟨R_rem, hRrem_le, hRrem_deg, hBrem_deg⟩ := hcol_rem
-  let U : Finset (Fin N) := Ks.toFinset.attach.biUnion (fun K => fU ⟨K.1, List.mem_toFinset.mp K.2⟩)
-  have hU_card : U.card ≤ (Ks.map (fun K => max 1 (bdryDef G D K))).sum := by
-    calc U.card ≤ ∑ K ∈ Ks.toFinset.attach, (fU ⟨K.1, List.mem_toFinset.mp K.2⟩).card := Finset.card_biUnion_le
-      _ ≤ ∑ K ∈ Ks.toFinset.attach, max 1 (bdryDef G D K.1) := Finset.sum_le_sum (fun K _ => hfU_card _)
-      _ = ∑ K ∈ Ks.toFinset, max 1 (bdryDef G D K) :=
-          Finset.sum_attach Ks.toFinset (fun K => max 1 (bdryDef G D K))
-      _ = (Ks.map (fun K => max 1 (bdryDef G D K))).sum := List.sum_toFinset _ hnd
-  -- Pairwise disjointness helper for `Ks`
-  have hpw : ∀ K₁ ∈ Ks, ∀ K₂ ∈ Ks, K₁ ≠ K₂ → Disjoint K₁ K₂ := by
-    have haux : ∀ L : List (Finset (Fin N)), L.Pairwise Disjoint →
-        ∀ K₁ ∈ L, ∀ K₂ ∈ L, K₁ ≠ K₂ → Disjoint K₁ K₂ := by
-      intro L; induction L with
-      | nil => intro _ _ h; simp at h
-      | cons A L' ih =>
-        intro hP K₁ h₁ K₂ h₂ hne
-        rcases List.pairwise_cons.mp hP with ⟨hA, hL'⟩
-        rcases List.mem_cons.mp h₁ with rfl | h₁' <;> rcases List.mem_cons.mp h₂ with rfl | h₂'
-        · exact absurd rfl hne
-        · exact hA K₂ h₂'
-        · exact (hA K₁ h₁').symm
-        · exact ih hL' K₁ h₁' K₂ h₂' hne
-    exact haux Ks hdisj
-  -- Key separation: NO edge of `deleteVertsEdges G_rem U` touches ANY `K ∈ Ks`!
-  have hGremU_disj : ∀ K ∈ Ks, ∀ v ∈ K, ∀ w, ¬ (deleteVertsEdges G_rem U).Adj v w := by
-    intro K hK v hv w hadj
-    have hrem : G_rem.Adj v w := hadj.1
-    have hvnotU : v ∉ U := hadj.2.1
-    have hpos : 0 < G_rem.degree v := by
-      rw [← G_rem.card_neighborFinset_eq_degree]
-      exact Finset.card_pos.mpr ⟨w, (mem_neighborFinset _ _ _).mpr hrem⟩
-    have hdeg_le : G_rem.degree v ≤ D - degIn G K v := by
-      have hsp := delIntEdges_degree_inside G K v hv
-      rw [(hcomp K hK).hdeg_G v hv] at hsp
-      have hsub : G_rem.neighborFinset v ⊆ (delIntEdges G K).neighborFinset v := fun u hu => by
-        rw [mem_neighborFinset] at hu ⊢
-        refine ⟨delIntEdgesList_le G Ks hu, fun ⟨_, huK, _⟩ => ?_⟩
-        have haux : ∀ L : List (Finset (Fin N)), K ∈ L → ∀ (H : SimpleGraph (Fin N)), ¬ (delIntEdgesList H L).Adj v u := by
-          intro L hKL; induction L with
-          | nil => simp at hKL
-          | cons K' L' ihL =>
-            intro H; rcases List.mem_cons.mp hKL with rfl | hmem
-            · intro h1; exact ((delIntEdges_adj H K v u).mp (delIntEdgesList_le (delIntEdges H K) L' h1)).2 ⟨hv, huK⟩
-            · exact ihL hmem (delIntEdges H K')
-        exact haux Ks hK G hu
-      have hc := Finset.card_le_card hsub
-      rw [G_rem.card_neighborFinset_eq_degree, (delIntEdges G K).card_neighborFinset_eq_degree] at hc
-      omega
-    have hlt : degIn G K v < D := by omega
-    have hvUK : v ∈ fU ⟨K, hK⟩ := hfU_bdry ⟨K, hK⟩ v hv hlt
-    exact hvnotU (Finset.mem_biUnion.mpr ⟨⟨K, List.mem_toFinset.mpr hK⟩, Finset.mem_attach _ _, hvUK⟩)
-  -- Define `R` on `G' := deleteVertsEdges G U` as disjoint union of `fR K` (restricted to `G'`) and `R_rem ⊓ deleteVertsEdges G_rem U`!
-  set G' := deleteVertsEdges G U
-  let R : SimpleGraph (Fin N) :=
-    { Adj := fun x y => (G'.Adj x y ∧ (∃ K : {K // K ∈ Ks}, (fR K).Adj x y)) ∨
-        ((deleteVertsEdges G_rem U).Adj x y ∧ R_rem.Adj x y)
-      symm := ⟨fun _ _ h => h.elim (fun ⟨h1, K, h2⟩ => Or.inl ⟨h1.symm, K, h2.symm⟩)
-        (fun ⟨h1, h2⟩ => Or.inr ⟨h1.symm, h2.symm⟩)⟩
-      loopless := ⟨fun x h => h.elim (fun ⟨h1, _⟩ => G'.loopless.irrefl x h1) (fun ⟨h1, _⟩ => (deleteVertsEdges G_rem U).loopless.irrefl x h1)⟩ }
-  have hR_le : R ≤ G' := fun x y h => h.elim (fun h1 => h1.1) (fun ⟨h1, _⟩ => ⟨delIntEdgesList_le G Ks h1.1, h1.2⟩)
-  have hR_deg : ∀ v : Fin N, R.degree v ≤ 1 := by
-    intro v
-    by_cases hvK : ∃ K ∈ Ks, v ∈ K
-    · obtain ⟨K, hK, hvK⟩ := hvK
-      have hsub : R.neighborFinset v ⊆ (fR ⟨K, hK⟩).neighborFinset v := fun w hw => by
-        rw [mem_neighborFinset] at hw ⊢
-        rcases hw with ⟨_, ⟨K', hK'⟩, hRK'⟩ | ⟨hremU, _⟩
-        · have hvK' : v ∈ K' := (hfR_le ⟨K', hK'⟩ hRK').1.1
-          have hEq : K' = K := by
-            by_contra hne; exact Finset.disjoint_left.mp (hpw K' hK' K hK hne) hvK' hvK
-          subst hEq; exact hRK'
-        · exact absurd hremU (hGremU_disj K hK v hvK w)
-      have hc := Finset.card_le_card hsub
-      rw [R.card_neighborFinset_eq_degree, (fR ⟨K, hK⟩).card_neighborFinset_eq_degree] at hc
-      exact le_trans hc (hfR_deg ⟨K, hK⟩ v)
-    · push Not at hvK
-      have hsub : R.neighborFinset v ⊆ R_rem.neighborFinset v := fun w hw => by
-        rw [mem_neighborFinset] at hw ⊢
-        rcases hw with ⟨_, ⟨K', hK'⟩, hRK'⟩ | ⟨_, hRr⟩
-        · exact absurd (hfR_le ⟨K', hK'⟩ hRK').1.1 (hvK K' hK')
-        · exact hRr
-      have hc := Finset.card_le_card hsub
-      rw [R.card_neighborFinset_eq_degree, R_rem.card_neighborFinset_eq_degree] at hc
-      exact le_trans hc (hRrem_deg v)
-  have hB_deg : ∀ v : Fin N, (G' \ R).degree v ≤ D - 1 := by
-    intro v
-    by_cases hvK : ∃ K ∈ Ks, v ∈ K
-    · obtain ⟨K, hK, hvK⟩ := hvK
-      have hsub : (G' \ R).neighborFinset v ⊆ (deleteVertsEdges (inducedOn G K) (fU ⟨K, hK⟩) \ fR ⟨K, hK⟩).neighborFinset v := fun w hw => by
-        rw [mem_neighborFinset] at hw ⊢
-        rcases hw with ⟨hG'vw, hnotR⟩
-        have hnot_rem : ¬ G_rem.Adj v w := fun hrem => hGremU_disj K hK v hvK w ⟨hrem, hG'vw.2⟩
-        obtain ⟨_, K', hK', hvK', hwK'⟩ := adj_sdiff_delIntEdgesList ⟨hG'vw.1, hnot_rem⟩
-        have hEq : K' = K := by
-          by_contra hne; exact Finset.disjoint_left.mp (hpw K' hK' K hK hne) hvK' hvK
-        subst hEq
-        have hvnotUK : v ∉ fU ⟨K', hK'⟩ := fun h => hG'vw.2.1 (Finset.mem_biUnion.mpr ⟨⟨K', List.mem_toFinset.mpr hK'⟩, Finset.mem_attach _ _, h⟩)
-        have hwnotUK : w ∉ fU ⟨K', hK'⟩ := fun h => hG'vw.2.2 (Finset.mem_biUnion.mpr ⟨⟨K', List.mem_toFinset.mpr hK'⟩, Finset.mem_attach _ _, h⟩)
-        exact ⟨⟨⟨hvK, hwK', hG'vw.1⟩, hvnotUK, hwnotUK⟩, fun hRK => hnotR (Or.inl ⟨hG'vw, ⟨K', hK'⟩, hRK⟩)⟩
-      have hc := Finset.card_le_card hsub
-      rw [(G' \ R).card_neighborFinset_eq_degree, (deleteVertsEdges (inducedOn G K) (fU ⟨K, hK⟩) \ fR ⟨K, hK⟩).card_neighborFinset_eq_degree] at hc
-      exact le_trans hc (hfB_deg ⟨K, hK⟩ v)
-    · push Not at hvK
-      have hsub : (G' \ R).neighborFinset v ⊆ (G_rem \ R_rem).neighborFinset v := fun w hw => by
-        rw [mem_neighborFinset] at hw ⊢
-        rcases hw with ⟨hG'vw, hnotR⟩
-        have hrem : G_rem.Adj v w := by
-          by_contra hnot
-          obtain ⟨_, K', hK', hvK', _⟩ := adj_sdiff_delIntEdgesList ⟨hG'vw.1, hnot⟩
-          exact hvK K' hK' hvK'
-        exact ⟨hrem, fun hRr => hnotR (Or.inr ⟨⟨hrem, hG'vw.2⟩, hRr⟩)⟩
-      have hc := Finset.card_le_card hsub
-      rw [(G' \ R).card_neighborFinset_eq_degree, (G_rem \ R_rem).card_neighborFinset_eq_degree] at hc
-      exact le_trans hc (hBrem_deg v)
-  exact le_trans (tauAB_le_of_coloring ⟨R, hR_le, fun v => by convert hR_deg v, fun v => by convert hB_deg v⟩) hU_card
+  intro _ G Ks _ hdisj hcomp hcol_rem
+  exact tauAB_le_sum_max_one_bdry Ks hdisj hcomp hcol_rem
 
 /-! ### Part 3: CPW Linear Corollaries & `k = 0` Multi-Pair `dkFam` Structure -/
 
@@ -1468,35 +1193,37 @@ and `(W_D ≤ r + γ_tot ∨ D = 4)`: closed in 15 lines by `allRed_X_closed_bou
 lemma box1_allRed_close {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin N)}
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d : ℕ}
     (hG : ArrowsFam G (dkFam n m d 0))
-    (hell : ellFam (dkFam n m d 0) 2 = D + 1)
-    (hdeg : ∀ v : Fin N, G.degree v ≤ D)
-    (hnu : matchingNum G ≤ lenFam (dkFam n m d 0) - 1)
+    (hell : ellFam (dkFam n m d 0) 2 = D + 1) :
+    (hdeg : ∀ v : Fin N, G.degree v ≤ D) →
+    (hnu : matchingNum G ≤ lenFam (dkFam n m d 0) - 1) →
     (hno_b1 : ∀ p ∈ dkFam n m d 0, ∀ (h1 : 0 < p.1.length) (h2 : 0 < p.2.length),
-      p.1[0]'h1 + p.2[0]'h2 = D + 2 → ¬ (3 ≤ p.1[0]'h1 ∧ 3 ≤ p.2[0]'h2))
-    (hIH : IH_dk (targetLFam (dkFam n m d 0)))
-    (a_star b_star : List ℕ) (hmem_star : (a_star, b_star) ∈ dkFam n m d 0)
-    (ha_star2 : a_star[0]'(isValidSeq_length_pos (isValidFam_dkFam hn hm d 0 _ hmem_star).1) = 2)
-    (hb_starD : b_star[0]'(isValidSeq_length_pos (isValidFam_dkFam hn hm d 0 _ hmem_star).2) = D)
-    (Ks : List (Finset (Fin N))) (hnd : Ks.Nodup) (hdisj : Ks.Pairwise Disjoint)
-    (hKne : Ks ≠ []) (hcomp : ∀ K ∈ Ks, LovaszComp G D 1 (D - 1) K)
+      p.1[0]'h1 + p.2[0]'h2 = D + 2 → ¬ (3 ≤ p.1[0]'h1 ∧ 3 ≤ p.2[0]'h2)) →
+    (hIH : IH_dk (targetLFam (dkFam n m d 0))) →
+    (a_star b_star : List ℕ) → (hmem_star : (a_star, b_star) ∈ dkFam n m d 0) →
+    (ha_star2 : a_star[0]'(isValidSeq_length_pos (isValidFam_dkFam hn hm d 0 _ hmem_star).1) = 2) →
+    (hb_starD : b_star[0]'(isValidSeq_length_pos (isValidFam_dkFam hn hm d 0 _ hmem_star).2) = D) →
+    (Ks : List (Finset (Fin N))) → (hnd : Ks.Nodup) → (hdisj : Ks.Pairwise Disjoint) →
+    (hKne : Ks ≠ []) → (hcomp : ∀ K ∈ Ks, LovaszComp G D 1 (D - 1) K) →
     (he_del : G.edgeSet.ncard = D * (Ks.map (fun K => (K.card - 1) / 2)).sum +
-      (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum + (delIntEdgesList G Ks).edgeSet.ncard)
+      (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum + (delIntEdgesList G Ks).edgeSet.ncard) →
     (husd : tauAB G 1 (D - 1) + 1 ≤ (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum +
-      ((Ks.map (fun K => (K.card - 1) / 2)).sum - (Ks.map (domNumOn G)).sum))
+      ((Ks.map (fun K => (K.card - 1) / 2)).sum - (Ks.map (domNumOn G)).sum)) →
     (hD4_usd : D = 4 → tauAB G 1 3 ≤ (Ks.map (fun K => (K.card - 1) / 2)).sum - (Ks.map (domNumOn G)).sum ∧
       5 * (Ks.map (domNumOn G)).sum ≤ 2 * (2 * (Ks.map (fun K => (K.card - 1) / 2)).sum + Ks.length) +
-        (Ks.map (bdryDef G 4)).sum)
-    (hcol_rem : HasABColoring (delIntEdgesList G Ks) 1 (D - 1))
-    (X : Finset (Fin N))
-    (hHdeg : ∀ v : Fin N, (deleteVertsEdges (delIntEdgesList G Ks) X).degree v ≤ D - 1)
+        (Ks.map (bdryDef G 4)).sum) →
+    (hcol_rem : HasABColoring (delIntEdgesList G Ks) 1 (D - 1)) →
+    (X : Finset (Fin N)) →
+    (hHdeg : ∀ v : Fin N, (deleteVertsEdges (delIntEdgesList G Ks) X).degree v ≤ D - 1) →
     (he_X : D * X.card + (deleteVertsEdges (delIntEdgesList G Ks) X).edgeSet.ncard ≤
-      (delIntEdgesList G Ks).edgeSet.ncard)
-    (ht_le_w : b_star.length ≤ (Ks.map (fun K => (K.card - 1) / 2)).sum)
-    (hw_lt_s : (Ks.map (fun K => (K.card - 1) / 2)).sum < a_star.length)
+      (delIntEdgesList G Ks).edgeSet.ncard) →
+    (ht_le_w : b_star.length ≤ (Ks.map (fun K => (K.card - 1) / 2)).sum) →
+    (hw_lt_s : (Ks.map (fun K => (K.card - 1) / 2)).sum < a_star.length) →
     (hcond : countGe a_star 2 + b_star.length - 1 ≤ (Ks.map (fun K => (K.card - 1) / 2)).sum + X.card ∧
       (layerW (dkFam n m d 0) D + layerW (dkFam n m d 0) (D + 1) ≤
-        (Ks.map (fun K => (K.card - 1) / 2)).sum + X.card + (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum)) :
+        (Ks.map (fun K => (K.card - 1) / 2)).sum + X.card + (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum)) →
     targetLFam (dkFam n m d 0) ≤ G.edgeSet.ncard := by
+  intro _ _ _ hIH a_star b_star hmem_star ha_star2 hb_starD Ks hnd hdisj hKne hcomp he_del
+    _ _ _ X _ he_X ht_le_w hw_lt_s hcond
   set F := dkFam n m d 0
   set w_tot := (Ks.map (fun K => (K.card - 1) / 2)).sum
   set e_const := (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum

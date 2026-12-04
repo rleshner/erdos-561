@@ -515,8 +515,8 @@ lemma bounded_skip_payment_ge6 {ctx : CaseIICtx} (htop : CaseIITopData ctx) {M :
     · have hs := hBlue t ht1 ht2 ht3; omega
 
 
-/-- `noTrig_close_ge6_at_M1` for `M ≥ 5` (`h_min ≥ 6`) with a known non-ZO layer `s₂ ≥ M + 2`,
-taking `¬ (Even (w.u - 1) ∧ Even (w.v - 1))` directly. -/
+/-- For `M ≥ 5`, closes a bounded witness at `M + 1` when one shifted coordinate is odd
+and all layers strictly between `M + 1` and `s₂` are zero-offset covered. -/
 lemma noTrig_close_ge6_at_M1_noEE (ctx : CaseIICtx) (htop : CaseIITopData ctx)
     (hnoFB : ¬ HasFitBdry ctx) {M s₂ : ℕ}
     (hM5 : 5 ≤ M) (hs₂_lo : M + 2 ≤ s₂) (hs₂_D : s₂ ≤ ctx.D)
@@ -545,19 +545,4 @@ lemma noTrig_close_ge6_at_M1_noEE (ctx : CaseIICtx) (htop : CaseIITopData ctx)
       (by omega) hlow hzo_mid (fun _ => 0) hhi_tau ?_
     simp only [Finset.sum_const_zero, add_zero]
     omega
-theorem noTrig_close_ge6_at_M1 (ctx : CaseIICtx) (htop : CaseIITopData ctx)
-    (hnoFB : ¬ HasFitBdry ctx) {M : ℕ}
-    (hM5 : 5 ≤ M) (hMD : M + 1 ≤ ctx.D)
-    (hlow : ∀ h ∈ Finset.Icc 1 M, layerW ctx.F h ≤ ctx.Δ + layerW ctx.F' h)
-    (w : TrappedWitness ctx (M + 1)) (hNT : IsNoTrigBounded w)
-    (hnotZO : ¬ IsZOCovered ctx (M + 1)) : ctx.Goal := by
-  by_cases hall : ∀ h ∈ Finset.Icc (M + 2) ctx.D, IsZOCovered ctx h
-  · exact noTrig_close_single_M1 ctx htop (by omega) hMD hlow hall w hNT hnotZO
-  obtain ⟨s, hs, _, hmid⟩ := first_not_isZOCovered (by omega) hall
-  refine noTrig_close_ge6_at_M1_noEE ctx htop hnoFB hM5 (Finset.mem_Icc.mp hs).1
-    (Finset.mem_Icc.mp hs).2 hlow hmid w hNT ?_
-  intro hEE
-  exact hnotZO ⟨_, _, by have := w.huv; have := hNT.1; have := hNT.2.1; omega,
-    Or.inr (Or.inr hEE), noTrig_layerW_le_add_tauAB ctx w.hhT w hNT.1 hNT.2.1⟩
-
 end Erdos561

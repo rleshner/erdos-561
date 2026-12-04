@@ -328,34 +328,6 @@ private lemma selective_sum {c : CaseIICtx} {j r : ℕ} (top : CaseIITopData c)
   change _ ≤ c.D*k+_
   omega
 
-/-- Erase a second component and retain the high mixed source in both
-monochromatic remainders. Its saved width pays the extra first-row loss. -/
-theorem fitBdry_blue_selective_close {c : CaseIICtx} {j r : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (z : FitBdryViolatingSlice w r)
-    (hno : ∀ h∈c.T, ¬IsZOCovered c h → ∀ v : TrappedWitness c h, v.v≠1)
-    (j3 : 3≤j) (big : w.w_star+2≤countGe w.b' 2)
-    (pack : j*countGe w.b' j≤w.w_star) (x2 : countGe w.a' 2+2≤countGe w.b' j)
-    (trigger : gap2Q w.w_star w.b_star 2<countGe w.b' 2)
-    {K : Finset (Fin c.N)} (mem : K∈c.Ks) (distinct : K≠w.K_star)
-    (topfund : c.need≤(c.D-bdryDef c.G c.D K)/2) : c.Goal := by
-  have mass : K.card/2+w.w_star ≤ c.Δ := by
-    have sub : ({K,w.K_star} : Finset _) ⊆ c.Ks.toFinset :=
-      insert_subset (List.mem_toFinset.mpr mem) (singleton_subset_iff.mpr (List.mem_toFinset.mpr w.hK))
-    have le := sum_le_sum_of_subset_of_nonneg (f:=fun i : Finset (Fin c.N) => i.card/2)
-      sub (fun _ _ _ => Nat.zero_le _)
-    rw [sum_insert (by simpa using distinct),sum_singleton,List.sum_toFinset _ c.hnd] at le
-    exact le.trans (Nat.le_add_right ..)
-  have small : K.card/2≤w.w_star := Nat.div_le_div_right (o.hK_max _ mem)
-  by_cases paid : w.w_star ≤ 2*(c.Bonus+(c.Δ+tauAB c.H 0 1-layerW c.F 2)+
-      (∑ h ∈ Icc 3 c.D, fitBdrySplitSlack c h)+1)
-  · exact fitBdry_blue_split_budget top w o hno trigger paid
-  let p := gap2Q (K.card/2) (bdryDef c.G c.D K) 2
-  have kp := (c.hK_bounds mem).2.2.1
-  have hp : 1≤p := by unfold p gap2Q; omega
-  apply fitBdry_selective_mixed_close top mem hp topfund
-  exact selective_sum top w o z hno mem mass small j3 big pack x2 paid
-    (fun _ ep le eq lo hi => selected_two top w big lo small ep le eq hi)
-
 
 @[expose] noncomputable def fitBdrySelectedAfter {c : CaseIICtx} (K : Finset (Fin c.N)) (p : ℕ)
     (P : List (Finset (Fin c.N))) :=

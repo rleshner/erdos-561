@@ -611,9 +611,8 @@ theorem ellFam_le_step2Fam_add_one {F : Finset (List ℕ × List ℕ)} (hF : IsV
         have hi1 := isValidSeq_pos h1 i; have hj1 := isValidSeq_pos h2 j
         omega
 
-/-- Every entry `ellFam (step2Fam F) k ≤ ellFam F k`, and strictly drops at `k = 2` whenever `ℓ₂(F) ≥ 2`! -/
-lemma ellFam_step2Fam_le {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (k : ℕ) :
-    ellFam (step2Fam F) k ≤ ellFam F k := by
+private lemma ellFam_step2Fam_le_sub_one {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (k : ℕ) :
+    ellFam (step2Fam F) k ≤ ellFam F k - 1 := by
   unfold ellFam
   refine Finset.sup_le (fun q hq => ?_)
   rw [step2Fam, Finset.mem_union] at hq
@@ -621,112 +620,81 @@ lemma ellFam_step2Fam_le {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F)
   · rcases Finset.mem_image.mp hL with ⟨p, hp, rfl⟩
     rcases Finset.mem_filter.mp hp with ⟨hpF, _⟩
     have h1 := (hF p hpF).1
-    have hle : ellPair (dropSeq p.1) p.2 k ≤ ellPair p.1 p.2 k := by
+    have hle : ellPair (dropSeq p.1) p.2 k ≤ ellPair p.1 p.2 k - 1 := by
       unfold ellPair ell
       refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-      have hget := (dropSeq_getElem_eq h1.2.2 i.val i.isLt).1
+      obtain ⟨hget, hpos⟩ := dropSeq_getElem_eq h1.2.2 i.val i.isLt
       have hsum := (Finset.mem_filter.mp hij).2
       have hi_lt : i.val < p.1.length := lt_of_lt_of_le i.isLt (dropSeq_length_le p.1)
       have hle' := le_ell_of_add (n := fun r => p.1[r]) (m := fun r => p.2[r]) ⟨i.val, hi_lt⟩ j hsum
       have hget' : (dropSeq p.1)[i] = p.1[(⟨i.val, hi_lt⟩ : Fin p.1.length)] - 1 := hget
-      change (dropSeq p.1)[i] + p.2[j] - 1 ≤ ell p.1.length p.2.length (fun r => p.1[r]) (fun r => p.2[r]) k
-      rw [hget']; omega
-    exact le_trans hle (Finset.le_sup (f := fun r : List ℕ × List ℕ => ellPair r.1 r.2 k) hpF)
+      change (dropSeq p.1)[i] + p.2[j] - 1 ≤ ell p.1.length p.2.length (fun r => p.1[r]) (fun r => p.2[r]) k - 1
+      calc _ = (p.1[(⟨i.val, hi_lt⟩ : Fin p.1.length)] + p.2[j] - 1) - 1 := by
+              rw [hget']
+              have positive : 2 ≤ p.1[(⟨i.val, hi_lt⟩ : Fin p.1.length)] := hpos
+              omega
+        _ ≤ _ := Nat.sub_le_sub_right hle' 1
+    exact hle.trans (Nat.sub_le_sub_right (Finset.le_sup (f := fun r : List ℕ × List ℕ => ellPair r.1 r.2 k) hpF) 1)
   · rcases Finset.mem_image.mp hR with ⟨p, hp, rfl⟩
     rcases Finset.mem_filter.mp hp with ⟨hpF, _⟩
     have h2 := (hF p hpF).2
-    have hle : ellPair p.1 (dropSeq p.2) k ≤ ellPair p.1 p.2 k := by
+    have hle : ellPair p.1 (dropSeq p.2) k ≤ ellPair p.1 p.2 k - 1 := by
       unfold ellPair ell
       refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-      have hget := (dropSeq_getElem_eq h2.2.2 j.val j.isLt).1
+      obtain ⟨hget, hpos⟩ := dropSeq_getElem_eq h2.2.2 j.val j.isLt
       have hsum := (Finset.mem_filter.mp hij).2
       have hj_lt : j.val < p.2.length := lt_of_lt_of_le j.isLt (dropSeq_length_le p.2)
       have hle' := le_ell_of_add (n := fun r => p.1[r]) (m := fun r => p.2[r]) i ⟨j.val, hj_lt⟩ hsum
       have hget' : (dropSeq p.2)[j] = p.2[(⟨j.val, hj_lt⟩ : Fin p.2.length)] - 1 := hget
-      change p.1[i] + (dropSeq p.2)[j] - 1 ≤ ell p.1.length p.2.length (fun r => p.1[r]) (fun r => p.2[r]) k
-      rw [hget']; omega
-    exact le_trans hle (Finset.le_sup (f := fun r : List ℕ × List ℕ => ellPair r.1 r.2 k) hpF)
+      change p.1[i] + (dropSeq p.2)[j] - 1 ≤ ell p.1.length p.2.length (fun r => p.1[r]) (fun r => p.2[r]) k - 1
+      calc _ = (p.1[i] + p.2[(⟨j.val, hj_lt⟩ : Fin p.2.length)] - 1) - 1 := by
+              rw [hget']
+              have positive : 2 ≤ p.2[(⟨j.val, hj_lt⟩ : Fin p.2.length)] := hpos
+              omega
+        _ ≤ _ := Nat.sub_le_sub_right hle' 1
+    exact hle.trans (Nat.sub_le_sub_right (Finset.le_sup (f := fun r : List ℕ × List ℕ => ellPair r.1 r.2 k) hpF) 1)
+
+/-- A matching deletion lowers each row by exactly one, down to zero. -/
+theorem ellFam_step2Fam_eq_sub_one {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F)
+    {k : ℕ} (hk : 2 ≤ k) : ellFam (step2Fam F) k = ellFam F k - 1 := by
+  have upper := ellFam_step2Fam_le_sub_one hF k
+  have lower := ellFam_le_step2Fam_add_one hF hk
+  omega
+
+lemma ellFam_step2Fam_le {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (k : ℕ) :
+    ellFam (step2Fam F) k ≤ ellFam F k :=
+  (ellFam_step2Fam_le_sub_one hF k).trans (Nat.sub_le _ _)
 
 lemma ellFam_step2Fam_two_lt {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F)
-    (h2 : 1 ≤ ellFam F 2) :
-    ellFam (step2Fam F) 2 < ellFam F 2 := by
-  -- Every pair in `step2Fam F` has `ellPair q.1 q.2 2 = q.1[0] + q.2[0] - 1 ≤ p.1[0] + p.2[0] - 2 < ellFam F 2`!
-  unfold ellFam
-  by_cases hempty : step2Fam F = ∅
-  · rw [hempty, Finset.sup_empty]; exact h2
-  · have hne : (step2Fam F).Nonempty := Finset.nonempty_iff_ne_empty.mpr hempty
-    obtain ⟨q, hq, hqmax⟩ := Finset.exists_mem_eq_sup (step2Fam F) hne (fun r => ellPair r.1 r.2 2)
-    rw [hqmax]
-    rw [step2Fam, Finset.mem_union] at hq
-    rcases hq with hL | hR
-    · rcases Finset.mem_image.mp hL with ⟨p, hp, rfl⟩
-      rcases Finset.mem_filter.mp hp with ⟨hpF, hpne⟩
-      have h1 := (hF p hpF).1; have h2' := (hF p hpF).2
-      have h0d : 0 < (dropSeq p.1).length := List.length_pos_iff.mpr hpne
-      have h0p : 0 < p.1.length := isValidSeq_length_pos h1
-      have h0q : 0 < p.2.length := isValidSeq_length_pos h2'
-      obtain ⟨hget, hge2⟩ := dropSeq_getElem_eq h1.2.2 0 h0d
-      have hle_p : ellPair p.1 p.2 2 ≤ F.sup (fun r => ellPair r.1 r.2 2) :=
-        Finset.le_sup (f := fun r : List ℕ × List ℕ => ellPair r.1 r.2 2) hpF
-      have hval_p : p.1[0] + p.2[0] - 1 ≤ ellPair p.1 p.2 2 :=
-        le_ell_of_add (n := fun r => p.1[r]) (m := fun r => p.2[r]) ⟨0, h0p⟩ ⟨0, h0q⟩ rfl
-      have hval_d : ellPair (dropSeq p.1) p.2 2 ≤ (dropSeq p.1)[0] + p.2[0] - 1 := by
-        unfold ellPair ell
-        refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-        have hsum : (i.val + 1) + (j.val + 1) = 2 := (Finset.mem_filter.mp hij).2
-        have hi_eq : i = ⟨0, h0d⟩ := Fin.ext (show i.val = 0 by omega)
-        have hj_eq : j = ⟨0, h0q⟩ := Fin.ext (show j.val = 0 by omega)
-        subst hi_eq; subst hj_eq; exact le_rfl
-      have hj1 : 1 ≤ p.2[0]'h0q := isValidSeq_pos h2' ⟨0, h0q⟩
-      change ellPair (dropSeq p.1) p.2 2 < _
-      omega
-    · rcases Finset.mem_image.mp hR with ⟨p, hp, rfl⟩
-      rcases Finset.mem_filter.mp hp with ⟨hpF, hpne⟩
-      have h1 := (hF p hpF).1; have h2' := (hF p hpF).2
-      have h0d : 0 < (dropSeq p.2).length := List.length_pos_iff.mpr hpne
-      have h0p : 0 < p.1.length := isValidSeq_length_pos h1
-      have h0q : 0 < p.2.length := isValidSeq_length_pos h2'
-      obtain ⟨hget, hge2⟩ := dropSeq_getElem_eq h2'.2.2 0 h0d
-      have hle_p : ellPair p.1 p.2 2 ≤ F.sup (fun r => ellPair r.1 r.2 2) :=
-        Finset.le_sup (f := fun r : List ℕ × List ℕ => ellPair r.1 r.2 2) hpF
-      have hval_p : p.1[0] + p.2[0] - 1 ≤ ellPair p.1 p.2 2 :=
-        le_ell_of_add (n := fun r => p.1[r]) (m := fun r => p.2[r]) ⟨0, h0p⟩ ⟨0, h0q⟩ rfl
-      have hval_d : ellPair p.1 (dropSeq p.2) 2 ≤ p.1[0] + (dropSeq p.2)[0] - 1 := by
-        unfold ellPair ell
-        refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-        have hsum : (i.val + 1) + (j.val + 1) = 2 := (Finset.mem_filter.mp hij).2
-        have hi_eq : i = ⟨0, h0p⟩ := Fin.ext (show i.val = 0 by omega)
-        have hj_eq : j = ⟨0, h0d⟩ := Fin.ext (show j.val = 0 by omega)
-        subst hi_eq; subst hj_eq; exact le_rfl
-      have hi1 : 1 ≤ p.1[0]'h0p := isValidSeq_pos h1 ⟨0, h0p⟩
-      change ellPair p.1 (dropSeq p.2) 2 < _
-      omega
+    (h2 : 1 ≤ ellFam F 2) : ellFam (step2Fam F) 2 < ellFam F 2 := by
+  rw [ellFam_step2Fam_eq_sub_one hF le_rfl]
+  omega
 
-/-- **Step 2 Target Bound**: `targetLFam F ≤ lenFam F + targetLFam (step2Fam F)` and `targetLFam (step2Fam F) < targetLFam F`! -/
+/-- The total loss from a matching deletion is the number of occupied rows. -/
+theorem targetLFam_step2Fam_exact {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) :
+    targetLFam (step2Fam F) + lenFam F = targetLFam F := by
+  by_cases hne : F.Nonempty
+  · have len := lenFam_step2Fam_le F
+    rw [targetLFam_eq_sum_of_ge (M := lenFam F + 1) (by omega)]
+    have card : ∑ _i ∈ Finset.Icc 2 (lenFam F + 1), (1 : ℕ) = lenFam F := by simp [Nat.card_Icc]
+    refine (congrArg (_ + ·) card.symm).trans ?_
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i hi
+    obtain ⟨lo, up⟩ := Finset.mem_Icc.mp hi
+    rw [ellFam_step2Fam_eq_sub_one hF lo, Nat.sub_add_cancel (ellFam_pos_of_mem_Icc hF hne lo up)]
+  · rw [Finset.not_nonempty_iff_eq_empty] at hne
+    simp [hne, step2Fam, lenFam, targetLFam_empty]
+
 theorem targetLFam_step2Fam {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (hne : F.Nonempty) :
     targetLFam F ≤ lenFam F + targetLFam (step2Fam F) ∧ targetLFam (step2Fam F) < targetLFam F := by
-  have hlen_le : lenFam (step2Fam F) + 1 ≤ lenFam F + 1 := by
-    have := lenFam_step2Fam_le F; omega
-  have hlen_pos : 1 ≤ lenFam F := by
-    obtain ⟨p, hp⟩ := hne
-    have h1 := isValidSeq_length_pos (hF p hp).1; have h2 := isValidSeq_length_pos (hF p hp).2
-    have hle := Finset.le_sup (f := fun r : List ℕ × List ℕ => r.1.length + r.2.length - 1) hp
-    change p.1.length + p.2.length - 1 ≤ lenFam F at hle; omega
-  constructor
-  · rw [targetLFam_eq_sum_of_ge hlen_le]
-    unfold targetLFam
-    calc ∑ k ∈ Finset.Icc 2 (lenFam F + 1), ellFam F k
-        ≤ ∑ k ∈ Finset.Icc 2 (lenFam F + 1), (ellFam (step2Fam F) k + 1) :=
-          Finset.sum_le_sum (fun k hk => ellFam_le_step2Fam_add_one hF (Finset.mem_Icc.mp hk).1)
-      _ = ∑ k ∈ Finset.Icc 2 (lenFam F + 1), ellFam (step2Fam F) k + (Finset.Icc 2 (lenFam F + 1)).card := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, mul_one]
-      _ = lenFam F + ∑ k ∈ Finset.Icc 2 (lenFam F + 1), ellFam (step2Fam F) k := by
-          rw [Nat.card_Icc]; omega
-  · rw [targetLFam_eq_sum_of_ge hlen_le]
-    unfold targetLFam
-    refine Finset.sum_lt_sum (fun k _ => ellFam_step2Fam_le hF k) ?_
-    refine ⟨2, Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩, ?_⟩
-    exact ellFam_step2Fam_two_lt hF (ellFam_pos_of_mem_Icc hF hne le_rfl (by omega))
+  obtain ⟨p, hp⟩ := hne
+  have len := Finset.le_sup (f := fun r : List ℕ × List ℕ => r.1.length + r.2.length - 1) hp
+  change p.1.length + p.2.length - 1 ≤ lenFam F at len
+  have left := isValidSeq_length_pos (hF p hp).1
+  have right := isValidSeq_length_pos (hF p hp).2
+  have loss := targetLFam_step2Fam_exact hF
+  omega
 
 /-- Bridge between `starForestL (dropSeq a)` and the decremented prefix `starForest s' (fun i => a[i] - 1)`. -/
 def starForestL_dropSeq_iso {a : List ℕ} (ha : IsValidSeq a) :
@@ -1640,6 +1608,7 @@ theorem cpw_of_arrows_lt_len {N D : ℕ} (hD : 3 ≤ D) (G : SimpleGraph (Fin N)
   have hdeg_cl : ∀ [DecidableRel G.Adj] (v : Fin N), G.degree v ≤ D := fun v => by
     convert hdeg v
   classical
+  let _ : DecidableRel G.Adj := Classical.decRel _
   set s := a.length
   set t := b.length
   have hs : 1 ≤ s := isValidSeq_length_pos ha
@@ -1651,24 +1620,16 @@ theorem cpw_of_arrows_lt_len {N D : ℕ} (hD : 3 ≤ D) (G : SimpleGraph (Fin N)
   let w : G_A.ConnectedComponent → ℕ := fun C => C.supp.ncard / 2
   have htb : (∑ C : G_A.ConnectedComponent, w C) + A.card = matchingNum G := by
     convert tutte_berge_component_sum G A hA
-  -- Case 1: `s - 1 ≤ A.card` -> immediate contradiction (identical to `UniversalMatching.lean`)!
+  -- A cover of size `s - 1` forces the blue matching to exceed the barrier bound.
   by_cases hA_big : s - 1 ≤ A.card
   · exfalso
     obtain ⟨A₁, hA₁_sub, hA₁_card⟩ := Finset.exists_subset_card_eq hA_big
-    let R : SimpleGraph (Fin N) :=
-      { Adj := fun u v => G.Adj u v ∧ (u ∈ A₁ ∨ v ∈ A₁)
-        symm := ⟨fun _ _ ⟨h, hv⟩ => ⟨h.symm, hv.symm⟩⟩
-        loopless := ⟨fun u ⟨h, _⟩ => G.loopless.irrefl u h⟩ }
-    rcases hArr R (fun _ _ h => h.1) with hred | hblue
-    · have h1 := le_matchingNum_of_isContained_starForest hn1 hred
-      have h2 := matchingNum_le_card_of_vertexCover R A₁ (fun _ _ h => h.2)
-      omega
-    · have h1 := le_matchingNum_of_isContained_starForest hm1 hblue
-      have h2 : matchingNum (G \ R) ≤ (A \ A₁).card + ∑ C : G_A.ConnectedComponent, w C := by
-        convert matchingNum_sdiff_cover_le G (G \ R) A A₁ sdiff_le (fun u v huv =>
-          ⟨fun hu => huv.2 ⟨huv.1, Or.inl hu⟩, fun hv => huv.2 ⟨huv.1, Or.inr hv⟩⟩)
-      have hA_diff : (A \ A₁).card + A₁.card = A.card := Finset.card_sdiff_add_card_eq_card hA₁_sub
-      omega
+    have split := arrows_component_split hn1 hm1 hArr A A₁ ∅
+    simp only [Finset.sum_empty, Nat.add_zero, Finset.sdiff_empty] at split
+    change s ≤ A₁.card ∨ t ≤ (A \ A₁).card + ∑ C : G_A.ConnectedComponent, C.supp.ncard / 2 at split
+    have count := Finset.card_sdiff_add_card_eq_card hA₁_sub
+    change (∑ C : G_A.ConnectedComponent, C.supp.ncard / 2) + A.card = matchingNum G at htb
+    omega
   -- Case 2: `A.card ≤ s - 2`
   push Not at hA_big
   let k : ℕ := s - 1 - A.card
@@ -1681,44 +1642,12 @@ theorem cpw_of_arrows_lt_len {N D : ℕ} (hD : 3 ≤ D) (G : SimpleGraph (Fin N)
   let k' : ℕ := k - ∑ C ∈ S, w C
   have hsum_split : (∑ C ∈ Finset.univ \ S, w C) + (∑ C ∈ S, w C) = ∑ C : G_A.ConnectedComponent, w C :=
     Finset.sum_sdiff (Finset.subset_univ S)
-  -- Subcase 2a: `k' = 0` -> immediate contradiction!
-  by_cases hk'0 : k' = 0
-  · exfalso
-    let R : SimpleGraph (Fin N) :=
-      { Adj := fun u v => G.Adj u v ∧ (u ∈ A ∨ v ∈ A ∨
-          ∃ (hu : u ∉ A), G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∈ S)
-        symm := ⟨fun u v ⟨h, hcond⟩ => ⟨h.symm, by
-          rcases hcond with hu | hv | ⟨hu, hS⟩
-          · exact Or.inr (Or.inl hu)
-          · exact Or.inl hv
-          · by_cases hv : v ∈ A
-            · exact Or.inl hv
-            · right; right; refine ⟨hv, ?_⟩
-              have hGA : G_A.Adj ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ⟨v, ⟨Set.mem_univ _, hv⟩⟩ := ⟨by simp [hu], by simp [hv], h⟩
-              rwa [ConnectedComponent.eq.mpr hGA.reachable.symm]⟩⟩
-        loopless := ⟨fun u ⟨h, _⟩ => G.loopless.irrefl u h⟩ }
-    rcases hArr R (fun _ _ h => h.1) with hred | hblue
-    · have h1 := le_matchingNum_of_isContained_starForest hn1 hred
-      have h2 : matchingNum R ≤ A.card + ∑ C ∈ S, w C := by
-        convert matchingNum_cover_union_comp_le G R A A S (fun _ _ h => h.1) (fun u v h => by
-          rcases h.2 with hu | hv | ⟨hu, hS⟩
-          · exact Or.inl hu
-          · exact Or.inr (Or.inl hv)
-          · by_cases hv : v ∈ A
-            · exact Or.inr (Or.inl hv)
-            · exact Or.inr (Or.inr ⟨hu, hv, hS⟩))
-      omega
-    · have h1 := le_matchingNum_of_isContained_starForest hm1 hblue
-      have h2 : matchingNum (G \ R) ≤ (∅ : Finset (Fin N)).card + ∑ C ∈ Finset.univ \ S, w C := by
-        convert matchingNum_cover_union_comp_le G (G \ R) A ∅ (Finset.univ \ S) sdiff_le (fun u v h => by
-          have hu : u ∉ A := fun hA' => h.2 ⟨h.1, Or.inl hA'⟩
-          have hv : v ∉ A := fun hA' => h.2 ⟨h.1, Or.inr (Or.inl hA')⟩
-          have hnotS : G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∉ S :=
-            fun hS => h.2 ⟨h.1, Or.inr (Or.inr ⟨hu, hS⟩)⟩
-          exact Or.inr (Or.inr ⟨hu, hv, Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, hnotS⟩⟩))
-      simp only [Finset.card_empty, zero_add] at h2
-      omega
-  -- Subcase 2b: `1 ≤ k' ≤ s - 1`!
+  have outside : t ≤ ∑ C ∈ Finset.univ \ S, w C := by
+    have split := arrows_component_split hn1 hm1 hArr A A S
+    simp only [Finset.sdiff_self, Finset.card_empty, zero_add] at split
+    change s ≤ A.card + ∑ C ∈ S, w C ∨ t ≤ ∑ C ∈ Finset.univ \ S, w C at split
+    omega
+  change (∑ C : G_A.ConnectedComponent, w C) + A.card = matchingNum G at htb
   have hk'_pos : 1 ≤ k' := by omega
   have hk'_le : k' ≤ s - 1 := by omega
   let Rem : Finset G_A.ConnectedComponent := (Finset.univ \ S).filter (fun C => 1 ≤ w C)
@@ -1745,44 +1674,12 @@ theorem cpw_of_arrows_lt_len {N D : ℕ} (hD : 3 ≤ D) (G : SimpleGraph (Fin N)
   have hRem_ne : Rem.Nonempty := by
     by_contra hRem_emp
     rw [Finset.not_nonempty_iff_eq_empty] at hRem_emp
-    let R : SimpleGraph (Fin N) :=
-      { Adj := fun u v => G.Adj u v ∧ (u ∈ A ∨ v ∈ A ∨
-          ∃ (hu : u ∉ A), G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∈ S)
-        symm := ⟨fun u v ⟨h, hcond⟩ => ⟨h.symm, by
-          rcases hcond with hu | hv | ⟨hu, hS⟩
-          · exact Or.inr (Or.inl hu)
-          · exact Or.inl hv
-          · by_cases hv : v ∈ A
-            · exact Or.inl hv
-            · right; right; refine ⟨hv, ?_⟩
-              have hGA : G_A.Adj ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ⟨v, ⟨Set.mem_univ _, hv⟩⟩ := ⟨by simp [hu], by simp [hv], h⟩
-              rwa [ConnectedComponent.eq.mpr hGA.reachable.symm]⟩⟩
-        loopless := ⟨fun u ⟨h, _⟩ => G.loopless.irrefl u h⟩ }
-    rcases hArr R (fun _ _ h => h.1) with hred | hblue
-    · have h1 := le_matchingNum_of_isContained_starForest hn1 hred
-      have h2 : matchingNum R ≤ A.card + ∑ C ∈ S, w C := by
-        convert matchingNum_cover_union_comp_le G R A A S (fun _ _ h => h.1) (fun u v h => by
-          rcases h.2 with hu | hv | ⟨hu, hS⟩
-          · exact Or.inl hu
-          · exact Or.inr (Or.inl hv)
-          · by_cases hv : v ∈ A
-            · exact Or.inr (Or.inl hv)
-            · exact Or.inr (Or.inr ⟨hu, hv, hS⟩))
-      omega
-    · have h1 := le_matchingNum_of_isContained_starForest hm1 hblue
-      have h2 : matchingNum (G \ R) ≤ (∅ : Finset (Fin N)).card + ∑ C ∈ Finset.univ \ S, w C := by
-        convert matchingNum_cover_union_comp_le G (G \ R) A ∅ (Finset.univ \ S) sdiff_le (fun u v h => by
-          have hu : u ∉ A := fun hA' => h.2 ⟨h.1, Or.inl hA'⟩
-          have hv : v ∉ A := fun hA' => h.2 ⟨h.1, Or.inr (Or.inl hA')⟩
-          have hnotS : G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∉ S :=
-            fun hS => h.2 ⟨h.1, Or.inr (Or.inr ⟨hu, hS⟩)⟩
-          exact Or.inr (Or.inr ⟨hu, hv, Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, hnotS⟩⟩))
-      have hzero : ∑ C ∈ Finset.univ \ S, w C = 0 := by
-        refine Finset.sum_eq_zero (fun C hC => ?_)
-        by_contra hw0
-        have hmem : C ∈ Rem := Finset.mem_filter.mpr ⟨hC, by omega⟩
-        rw [hRem_emp] at hmem; simp at hmem
-      rw [Finset.card_empty, zero_add, hzero] at h2; omega
+    have hzero : ∑ C ∈ Finset.univ \ S, w C = 0 := by
+      refine Finset.sum_eq_zero (fun C hC => ?_)
+      by_contra hw
+      have hmem : C ∈ Rem := Finset.mem_filter.mpr ⟨hC, by omega⟩
+      simp [hRem_emp] at hmem
+    omega
   obtain ⟨C₀, hC₀⟩ := hRem_ne
   let VC : G_A.ConnectedComponent → Finset (Fin N) := fun C => C.supp.toFinset.image Subtype.val
   have hVC_card : ∀ C, (VC C).card = C.supp.ncard := fun C => by

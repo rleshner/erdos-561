@@ -293,13 +293,12 @@ theorem starForest_arrows_host (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
       have hunion_le := Finset.card_union_le (A i) (B j)
       omega
 
-/-- **Universal Upper Bound for Erdős Problem #561** (Burr et al. 1978):
-For all $s, t \ge 1$ and antitone positive star sizes,
-$\hat{R}(F(s, n), F(t, m)) \le \sum_{k=2}^{s+t} \ell_k(n, m)$. -/
-theorem erdos_561_upper_bound (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
+/-- The star-forest construction realizes the target edge count on a finite host. -/
+theorem exists_host_arrows_card_eq (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
     (n : Fin s → ℕ) (m : Fin t → ℕ)
     (hn : Antitone n) (hm : Antitone m) :
-    sizeRamsey (starForest s n) (starForest t m) ≤ targetL s t n m 0 := by
+    ∃ (N : ℕ) (H : SimpleGraph (Fin N)),
+      Arrows H (starForest s n) (starForest t m) ∧ H.edgeSet.ncard = targetL s t n m 0 := by
   classical
   set K := s + t - 1
   set L : Fin K → ℕ := fun idx => ell s t n m (idx.val + 2)
@@ -343,8 +342,23 @@ theorem erdos_561_upper_bound (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
         exact ⟨⟨k - 2, by omega⟩, Finset.mem_coe.mpr (Finset.mem_univ _), by dsimp; omega⟩
       · intro _ _; rfl
     simpa [L] using hsum
-  calc sizeRamsey (starForest s n) (starForest t m)
-      ≤ H.edgeSet.ncard := sizeRamsey_le_of_arrows H hArrows
-    _ = targetL s t n m 0 := hEdges
+  exact ⟨N, H, hArrows, hEdges⟩
+
+/-- Any two star forests admit a finite arrowing host. -/
+lemma exists_host_arrows (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
+    (n : Fin s → ℕ) (m : Fin t → ℕ) (hn : Antitone n) (hm : Antitone m) :
+    ∃ (N : ℕ) (F : SimpleGraph (Fin N)), Arrows F (starForest s n) (starForest t m) := by
+  obtain ⟨N, H, hArr, _⟩ := exists_host_arrows_card_eq s t hs ht n m hn hm
+  exact ⟨N, H, hArr⟩
+
+/-- **Universal Upper Bound for Erdős Problem #561** (Burr et al. 1978):
+For all $s, t \ge 1$ and antitone positive star sizes,
+$\hat{R}(F(s, n), F(t, m)) \le \sum_{k=2}^{s+t} \ell_k(n, m)$. -/
+theorem erdos_561_upper_bound (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
+    (n : Fin s → ℕ) (m : Fin t → ℕ)
+    (hn : Antitone n) (hm : Antitone m) :
+    sizeRamsey (starForest s n) (starForest t m) ≤ targetL s t n m 0 := by
+  obtain ⟨N, H, hArr, hcard⟩ := exists_host_arrows_card_eq s t hs ht n m hn hm
+  exact (sizeRamsey_le_of_arrows H hArr).trans_eq hcard
 
 end Erdos561

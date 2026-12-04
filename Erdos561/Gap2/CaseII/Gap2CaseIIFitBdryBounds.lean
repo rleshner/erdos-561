@@ -1,5 +1,6 @@
 module
 
+public import Erdos561.Engine.MaxCut
 public import Erdos561.Gap2.Arith.Gap2CaseIIFitBdryArith
 public import Erdos561.Gap2.CaseII.Gap2CaseIIClassify
 
@@ -482,59 +483,41 @@ theorem fitBdry_S_bdry_bound {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness 
   rw [hS_card'] at hJS_le; rw [hI_card] at hJI_le
   omega
 
-/-- Local-optimality helper for a max-cut `A ⊆ K` of `G`: every `v ∈ A` has
-`2 * |N(v) ∩ A| ≤ |N(v) ∩ K|`. -/
-private lemma maxcut_deg_same_le {N : ℕ} (G : SimpleGraph (Fin N)) (K A : Finset (Fin N))
-    (hA_sub : A ⊆ K)
-    (hA_max : ∀ B ⊆ K, (∑ u ∈ B, ((K \ B).filter (fun v => G.Adj u v)).card) ≤
-      ∑ u ∈ A, ((K \ A).filter (fun v => G.Adj u v)).card)
-    {v : Fin N} (hv : v ∈ A) :
-    2 * (A.filter (fun u => G.Adj v u)).card ≤ (K.filter (fun u => G.Adj v u)).card := by
-  let A' := A.erase v
-  have hA'_sub : A' ⊆ K := Finset.Subset.trans (Finset.erase_subset ..) hA_sub
-  have hle := hA_max A' hA'_sub
-  have hvK : v ∈ K := hA_sub hv
-  have hsdiff_A' : K \ A' = insert v (K \ A) := by
-    ext x; simp only [A', Finset.mem_sdiff, Finset.mem_erase, Finset.mem_insert]
-    constructor
-    · rintro ⟨hxK, hnot⟩
-      by_cases hxv : x = v
-      · exact Or.inl hxv
-      · exact Or.inr ⟨hxK, fun hxA => hnot ⟨hxv, hxA⟩⟩
-    · rintro (rfl | ⟨hxK, hxA⟩)
-      · exact ⟨hvK, fun h => h.1 rfl⟩
-      · exact ⟨hxK, fun h => hxA h.2⟩
-  have hv_not : v ∉ K \ A := fun h => (Finset.mem_sdiff.mp h).2 hv
-  have hscore_A : ∑ u ∈ A, ((K \ A).filter (fun x => G.Adj u x)).card =
-      ((K \ A).filter (fun u => G.Adj v u)).card +
-      ∑ u ∈ A', ((K \ A).filter (fun x => G.Adj u x)).card :=
-    (Finset.add_sum_erase _ _ hv).symm
-  have hscore_A' : ∑ u ∈ A', ((K \ A').filter (fun x => G.Adj u x)).card =
-      (A.filter (fun u => G.Adj v u)).card +
-      ∑ u ∈ A', ((K \ A).filter (fun x => G.Adj u x)).card := by
-    rw [hsdiff_A']
-    have hstep : ∀ u ∈ A', ((insert v (K \ A)).filter (fun x => G.Adj u x)).card =
-        (if G.Adj u v then 1 else 0) + ((K \ A).filter (fun x => G.Adj u x)).card := by
-      intro u _
-      rw [Finset.filter_insert]
-      split_ifs with hadj
-      · rw [Finset.card_insert_of_notMem (fun hm => hv_not (Finset.mem_filter.mp hm).1)]; omega
-      · omega
-    rw [Finset.sum_congr rfl hstep, Finset.sum_add_distrib]
-    congr 1
-    rw [Finset.sum_boole, Nat.cast_id]
-    congr 1; ext u; simp only [A', Finset.mem_filter, Finset.mem_erase]
-    constructor
-    · rintro ⟨⟨_, huA⟩, hadj⟩; exact ⟨huA, hadj.symm⟩
-    · rintro ⟨huA, hadj⟩; exact ⟨⟨fun h => G.loopless.irrefl v (h ▸ hadj), huA⟩, hadj.symm⟩
-  have hpart : (K.filter (fun u => G.Adj v u)).card =
-      (A.filter (fun u => G.Adj v u)).card + ((K \ A).filter (fun u => G.Adj v u)).card := by
-    have hu : A ∪ (K \ A) = K := Finset.union_sdiff_of_subset hA_sub
-    have hd : Disjoint (A.filter (fun u => G.Adj v u)) ((K \ A).filter (fun u => G.Adj v u)) :=
-      Finset.disjoint_left.mpr (fun x h1 h2 => (Finset.mem_sdiff.mp (Finset.mem_filter.mp h2).1).2 (Finset.mem_filter.mp h1).1)
-    conv_lhs => rw [← hu]
-    rw [Finset.filter_union, Finset.card_union_of_disjoint hd]
-  omega
+/-- Internal degree, minimum degree and defect bounds on each low-boundary component. -/
+lemma fitBdry_K_deg_props (ctx : CaseIICtx) {K : Finset (Fin ctx.N)} (hK : K ∈ ctx.Ks) :
+    (∀ x ∈ K, degIn ctx.G K x + (delIntEdgesList ctx.G ctx.Ks).degree x = ctx.D) ∧
+    (∀ x ∈ K, 4 ≤ degIn ctx.G K x) ∧
+    (∑ x ∈ K, (5 - min 5 (degIn ctx.G K x)) ≤ bdryDef ctx.G ctx.D K) ∧
+    (∀ S ⊆ K, 6 * S.card ≤ bdryDef ctx.G ctx.D K + ∑ x ∈ S, (1 + degIn ctx.G K x)) := by
+  have hD5 := ctx.hD5
+  have hcov := ctx.hcomp K hK
+  have hKb := smallBdryComp_bounds ctx.hD5 ctx.hα3 hcov
+  have hdeg_sum : ∑ v ∈ K, (delIntEdgesList ctx.G ctx.Ks).degree v ≤ bdryDef ctx.G ctx.D K :=
+    sum_degree_delIntEdgesList_le_bdryDef hK hcov
+  have hdeg_eq : ∀ x ∈ K, degIn ctx.G K x + (delIntEdgesList ctx.G ctx.Ks).degree x = ctx.D := fun x hx => by
+    rw [Nat.add_comm, delIntEdgesList_degree_inside ctx.G ctx.hdisj hK hx, hcov.hdeg_G x hx]
+  have hdeg4 : ∀ x ∈ K, 4 ≤ degIn ctx.G K x := fun x hx => by
+    have h1 := hdeg_eq x hx
+    have hbd_le : (delIntEdgesList ctx.G ctx.Ks).degree x ≤ bdryDef ctx.G ctx.D K :=
+      le_trans (Finset.single_le_sum (f := fun v => (delIntEdgesList ctx.G ctx.Ks).degree v)
+        (fun _ _ => Nat.zero_le _) hx) hdeg_sum
+    have h3b : 3 * bdryDef ctx.G ctx.D K < ctx.D := hKb.1
+    omega
+  have hdef : ∑ x ∈ K, (5 - min 5 (degIn ctx.G K x)) ≤ bdryDef ctx.G ctx.D K := by
+    calc ∑ x ∈ K, (5 - min 5 (degIn ctx.G K x))
+        ≤ ∑ x ∈ K, (delIntEdgesList ctx.G ctx.Ks).degree x :=
+          Finset.sum_le_sum (fun x hx => by have := hdeg_eq x hx; omega)
+      _ ≤ bdryDef ctx.G ctx.D K := hdeg_sum
+  have hsum_deg : ∀ S ⊆ K, 6 * S.card ≤ bdryDef ctx.G ctx.D K + ∑ x ∈ S, (1 + degIn ctx.G K x) := fun S hSK => by
+    have h1 : 6 * S.card ≤ ∑ x ∈ S, (1 + degIn ctx.G K x + (delIntEdgesList ctx.G ctx.Ks).degree x) := by
+      calc 6 * S.card = ∑ _ ∈ S, 6 := by simp [mul_comm]
+        _ ≤ ∑ x ∈ S, (1 + degIn ctx.G K x + (delIntEdgesList ctx.G ctx.Ks).degree x) :=
+            Finset.sum_le_sum (fun x hx => by have := hdeg_eq x (hSK hx); omega)
+    rw [Finset.sum_add_distrib] at h1
+    have h2 : ∑ x ∈ S, (delIntEdgesList ctx.G ctx.Ks).degree x ≤ bdryDef ctx.G ctx.D K :=
+      le_trans (Finset.sum_le_sum_of_subset hSK) hdeg_sum
+    omega
+  exact ⟨hdeg_eq, hdeg4, hdef, hsum_deg⟩
 
 /-- **Bound 3 (`fitBdry_maxcut_bound`)**: for any `h ∈ Icc 2 ctx.D` with `ctx.D + w.b_star < 2 * h`,
 `countGe w.b' h ≤ (w.w_star + 1 - w.a'.length) + tauAB ctx.H 0 (h - 1)`. -/
@@ -543,51 +526,9 @@ theorem fitBdry_maxcut_bound {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness 
     countGe w.b' h ≤ (w.w_star + 1 - w.a'.length) + tauAB ctx.H 0 (h - 1) := by
   set s := w.a'.length
   set c := w.w_star + 1 - s
-  let cutScore : Finset (Fin ctx.N) → ℕ := fun A =>
-    ∑ u ∈ A, ((w.K_star \ A).filter (fun v => ctx.G.Adj u v)).card
-  obtain ⟨A₀, hA₀_mem, hA₀_max⟩ := Finset.exists_max_image (w.K_star.powerset) cutScore
-    ⟨∅, Finset.mem_powerset.mpr (Finset.empty_subset _)⟩
-  have hA₀_sub : A₀ ⊆ w.K_star := Finset.mem_powerset.mp hA₀_mem
-  have hcut_symm : ∀ A ⊆ w.K_star, cutScore (w.K_star \ A) = cutScore A := fun A hA => by
-    have hsdiff : w.K_star \ (w.K_star \ A) = A := Finset.sdiff_sdiff_eq_self hA
-    dsimp only [cutScore]; rw [hsdiff]
-    calc ∑ u ∈ w.K_star \ A, (A.filter (fun v => ctx.G.Adj u v)).card
-        = ∑ u ∈ w.K_star \ A, ∑ v ∈ A, if ctx.G.Adj u v then 1 else 0 :=
-          Finset.sum_congr rfl (fun u _ => by rw [Finset.sum_boole, Nat.cast_id])
-      _ = ∑ v ∈ A, ∑ u ∈ w.K_star \ A, if ctx.G.Adj v u then 1 else 0 := by
-          rw [Finset.sum_comm]; exact Finset.sum_congr rfl (fun v _ => Finset.sum_congr rfl (fun u _ => by
-            by_cases h : ctx.G.Adj u v
-            · simp [h, h.symm]
-            · have h' : ¬ ctx.G.Adj v u := fun h2 => h h2.symm
-              simp [h, h']))
-      _ = ∑ v ∈ A, ((w.K_star \ A).filter (fun u => ctx.G.Adj v u)).card :=
-          Finset.sum_congr rfl (fun v _ => by rw [Finset.sum_boole, Nat.cast_id])
-  let A := if A₀.card ≤ w.w_star then A₀ else w.K_star \ A₀
-  have hA_sub : A ⊆ w.K_star := by
-    dsimp only [A]; split_ifs
-    · exact hA₀_sub
-    · exact Finset.sdiff_subset
-  have hA_card : A.card ≤ w.w_star := by
-    have hKcard := w.hK_card
-    have hs := Finset.card_sdiff_add_card_eq_card hA₀_sub
-    dsimp only [A]; split_ifs with hle <;> omega
-  have hA_max : ∀ B ⊆ w.K_star, cutScore B ≤ cutScore A := fun B hB => by
-    have hle := hA₀_max B (Finset.mem_powerset.mpr hB)
-    dsimp only [A]; split_ifs
-    · exact hle
-    · rw [hcut_symm A₀ hA₀_sub]; exact hle
-  have hdeg_same : ∀ v ∈ w.K_star,
-      2 * ((if v ∈ A then A else w.K_star \ A).filter (fun u => ctx.G.Adj v u)).card ≤
-      (w.K_star.filter (fun u => ctx.G.Adj v u)).card := fun v hv => by
-    by_cases hvA : v ∈ A
-    · simp only [hvA, ↓reduceIte]
-      exact maxcut_deg_same_le ctx.G w.K_star A hA_sub hA_max hvA
-    · simp only [hvA, ↓reduceIte]
-      exact maxcut_deg_same_le ctx.G w.K_star (w.K_star \ A) Finset.sdiff_subset
-        (fun B hB => by
-          change cutScore B ≤ cutScore (w.K_star \ A)
-          rw [hcut_symm A hA_sub]; exact hA_max B hB)
-        (Finset.mem_sdiff.mpr ⟨hv, hvA⟩)
+  obtain ⟨A, hA_sub, hA_card, hdeg_same⟩ := exists_maxCut_half_both ctx.G w.K_star
+  rw [w.hK_card] at hA_card
+  unfold degIn at hdeg_same
   obtain ⟨S, hSA, hS_card⟩ := Finset.exists_subset_card_eq (Nat.min_le_left A.card (s - 1))
   let T₀ := A \ S
   have hT₀_card : T₀.card ≤ c := by
@@ -651,22 +592,8 @@ theorem fitBdry_maxcut_bound {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness 
     have hL_le := le_trans (Finset.card_le_card hL_sub) (Finset.card_union_le ..)
     rw [(delIntEdgesList ctx.G ctx.Ks).card_neighborFinset_eq_degree] at hL_le
     have hdin_add : (w.K_star.filter (fun u => ctx.G.Adj x u)).card +
-        (delIntEdgesList ctx.G ctx.Ks).degree x ≤ ctx.D := by
-      rw [← (delIntEdgesList ctx.G ctx.Ks).card_neighborFinset_eq_degree]
-      have hdisj : Disjoint (w.K_star.filter (fun u => ctx.G.Adj x u))
-          ((delIntEdgesList ctx.G ctx.Ks).neighborFinset x) := by
-        rw [Finset.disjoint_left]; intro y hy1 hy2
-        rw [mem_neighborFinset, delIntEdgesList_adj_iff] at hy2
-        exact hy2.2 w.K_star w.hK ⟨h0K, (Finset.mem_filter.mp hy1).1⟩
-      have hsubG : (w.K_star.filter (fun u => ctx.G.Adj x u)) ∪
-          (delIntEdgesList ctx.G ctx.Ks).neighborFinset x ⊆ ctx.G.neighborFinset x := by
-        intro y hy; rw [mem_neighborFinset]
-        rcases Finset.mem_union.mp hy with h1 | h2
-        · exact (Finset.mem_filter.mp h1).2
-        · exact ((delIntEdgesList_adj_iff ..).mp ((mem_neighborFinset ..).mp h2)).1
-      have hc := Finset.card_le_card hsubG
-      rw [Finset.card_union_of_disjoint hdisj, ctx.G.card_neighborFinset_eq_degree] at hc
-      exact le_trans hc (ctx.hdegG x)
+        (delIntEdgesList ctx.G ctx.Ks).degree x ≤ ctx.D :=
+      ((fitBdry_K_deg_props ctx w.hK).1 x h0K).le
     have hdb_le : (delIntEdgesList ctx.G ctx.Ks).degree x ≤ w.b_star :=
       le_trans (Finset.single_le_sum (f := fun v => (delIntEdgesList ctx.G ctx.Ks).degree v)
         (fun _ _ => Nat.zero_le _) h0K) w.hbstar_deg

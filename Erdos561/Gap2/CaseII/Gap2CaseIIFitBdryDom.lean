@@ -1,5 +1,6 @@
 module
 
+public import Erdos561.Engine.MaxCut
 public import Erdos561.Gap2.CaseII.Gap2CaseIIClassify
 
 @[expose] public section
@@ -391,66 +392,6 @@ theorem exists_partial_dom_set_deg5 {N : ℕ} (G : SimpleGraph (Fin N)) (K : Fin
 
 /-! ### 3. Tightened Max-Cut Bound (`ctx.D < 2 * h`) -/
 
-private lemma cut_score_symm {N : ℕ} (G : SimpleGraph (Fin N)) (K A : Finset (Fin N)) :
-    ∑ u ∈ K \ A, (A.filter (fun v => G.Adj u v)).card =
-      ∑ u ∈ A, ((K \ A).filter (fun v => G.Adj u v)).card := by
-  have h1 : ∀ u ∈ K \ A, (A.filter (fun v => G.Adj u v)).card =
-      ∑ v ∈ A, if G.Adj u v then 1 else 0 := fun u _ => by rw [Finset.sum_boole]; simp
-  have h2 : ∀ u ∈ A, ((K \ A).filter (fun v => G.Adj u v)).card =
-      ∑ v ∈ K \ A, if G.Adj u v then 1 else 0 := fun u _ => by rw [Finset.sum_boole]; simp
-  rw [Finset.sum_congr rfl h1, Finset.sum_congr rfl h2, Finset.sum_comm]
-  exact Finset.sum_congr rfl (fun v _ => Finset.sum_congr rfl (fun u _ => by simp only [G.adj_comm]))
-
-private lemma maxcut_same_le_half {N : ℕ} (G : SimpleGraph (Fin N)) (K A : Finset (Fin N))
-    (hAK : A ⊆ K)
-    (hmax : ∀ B ⊆ K, ∑ u ∈ B, ((K \ B).filter (fun v => G.Adj u v)).card ≤
-      ∑ u ∈ A, ((K \ A).filter (fun v => G.Adj u v)).card)
-    {v : Fin N} (hvA : v ∈ A) :
-    2 * (A.filter (fun u => G.Adj v u)).card ≤ (K.filter (fun u => G.Adj v u)).card := by
-  let A' := A.erase v
-  have hA'K : A' ⊆ K := Subset.trans (Finset.erase_subset ..) hAK
-  have hle := hmax A' hA'K
-  have hvK : v ∈ K := hAK hvA
-  have hKA'_eq : K \ A' = insert v (K \ A) := by
-    ext x; simp only [Finset.mem_sdiff, Finset.mem_insert, A', Finset.mem_erase]
-    constructor
-    · rintro ⟨hxK, hnot⟩
-      by_cases hxv : x = v
-      · exact Or.inl hxv
-      · exact Or.inr ⟨hxK, fun hxA => hnot ⟨hxv, hxA⟩⟩
-    · rintro (rfl | ⟨hxK, hxA⟩)
-      · exact ⟨hvK, fun h => h.1 rfl⟩
-      · exact ⟨hxK, fun h => hxA h.2⟩
-  have hv_notKA : v ∉ K \ A := fun h => (Finset.mem_sdiff.mp h).2 hvA
-  have hsum_A : ∑ u ∈ A, ((K \ A).filter (fun w => G.Adj u w)).card =
-      ((K \ A).filter (fun w => G.Adj v w)).card +
-      ∑ u ∈ A', ((K \ A).filter (fun w => G.Adj u w)).card := (Finset.add_sum_erase A _ hvA).symm
-  have hsum_A' : ∑ u ∈ A', ((K \ A').filter (fun w => G.Adj u w)).card =
-      (A.filter (fun u => G.Adj v u)).card +
-      ∑ u ∈ A', ((K \ A).filter (fun w => G.Adj u w)).card := by
-    have hper : ∀ u ∈ A', ((K \ A').filter (fun w => G.Adj u w)).card =
-        (if G.Adj v u then 1 else 0) + ((K \ A).filter (fun w => G.Adj u w)).card := fun u _ => by
-      rw [hKA'_eq, Finset.filter_insert]
-      by_cases hvu : G.Adj v u
-      · rw [if_pos hvu.symm, if_pos hvu,
-            Finset.card_insert_of_notMem (fun hm => hv_notKA (Finset.mem_filter.mp hm).1)]; omega
-      · rw [if_neg (fun h => hvu h.symm), if_neg hvu]; omega
-    rw [Finset.sum_congr rfl hper, Finset.sum_add_distrib, Finset.sum_boole, Nat.cast_id]
-    congr 1
-    have hfilt : A'.filter (fun u => G.Adj v u) = A.filter (fun u => G.Adj v u) := by
-      ext u; simp only [Finset.mem_filter, A', Finset.mem_erase]
-      exact ⟨fun ⟨⟨_, hA⟩, hadj⟩ => ⟨hA, hadj⟩, fun ⟨hA, hadj⟩ => ⟨⟨fun heq => G.loopless.irrefl v (heq ▸ hadj), hA⟩, hadj⟩⟩
-    rw [hfilt]
-  have hsplit : (A.filter (fun u => G.Adj v u)).card + ((K \ A).filter (fun u => G.Adj v u)).card =
-      (K.filter (fun u => G.Adj v u)).card := by
-    rw [← Finset.card_union_of_disjoint (by
-      rw [Finset.disjoint_left]; intro u h1 h2
-      exact (Finset.mem_sdiff.mp (Finset.mem_filter.mp h2).1).2 (Finset.mem_filter.mp h1).1)]
-    congr 1; ext u; simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_sdiff]
-    exact ⟨by rintro (⟨hA, h⟩ | ⟨⟨hK, _⟩, h⟩); exact ⟨hAK hA, h⟩; exact ⟨hK, h⟩,
-      fun ⟨hK, h⟩ => by by_cases hA : u ∈ A; exact Or.inl ⟨hA, h⟩; exact Or.inr ⟨⟨hK, hA⟩, h⟩⟩
-  omega
-
 /-- Tightened max-cut bound valid for ALL `h ∈ Icc 2 ctx.D` with `ctx.D < 2 * h`:
 `countGe w.b' h ≤ (w.w_star + 1 - w.a'.length) + w.b_star + tauAB ctx.H 0 (h - 1)`. -/
 theorem fitBdry_maxcut_bound_tight {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
@@ -461,39 +402,9 @@ theorem fitBdry_maxcut_bound_tight {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWi
     omega
   set s := w.a'.length
   set c := w.w_star + 1 - s
-  let cutScore : Finset (Fin ctx.N) → ℕ := fun B =>
-    ∑ u ∈ B, ((w.K_star \ B).filter (fun v => ctx.G.Adj u v)).card
-  obtain ⟨A₀, hA₀_mem, hA₀_max⟩ := Finset.exists_max_image w.K_star.powerset cutScore
-    ⟨∅, Finset.mem_powerset.mpr (Finset.empty_subset _)⟩
-  have hA₀_sub : A₀ ⊆ w.K_star := Finset.mem_powerset.mp hA₀_mem
-  let A : Finset (Fin ctx.N) := if A₀.card ≤ w.w_star then A₀ else w.K_star \ A₀
-  have hA_sub : A ⊆ w.K_star := by dsimp only [A]; split_ifs; exact hA₀_sub; exact Finset.sdiff_subset
-  have hA_card : A.card ≤ w.w_star := by
-    have := w.hK_card; have := Finset.card_sdiff_add_card_eq_card hA₀_sub
-    dsimp only [A]; split_ifs <;> omega
-  have hA_max : ∀ B ⊆ w.K_star, cutScore B ≤ cutScore A := fun B hB => by
-    have hle := hA₀_max B (Finset.mem_powerset.mpr hB)
-    dsimp only [A]; split_ifs
-    · exact hle
-    · change cutScore B ≤ cutScore (w.K_star \ A₀)
-      have hs := cut_score_symm ctx.G w.K_star A₀
-      have hss : w.K_star \ (w.K_star \ A₀) = A₀ := Finset.sdiff_sdiff_eq_self hA₀_sub
-      dsimp only [cutScore]; rw [hss, hs]; exact hle
-  have hdeg_same : ∀ v ∈ w.K_star,
-      2 * ((if v ∈ A then A else w.K_star \ A).filter (fun u => ctx.G.Adj v u)).card ≤ ctx.D := fun v hv => by
-    have h1 : 2 * ((if v ∈ A then A else w.K_star \ A).filter (fun u => ctx.G.Adj v u)).card ≤
-        (w.K_star.filter (fun u => ctx.G.Adj v u)).card := by
-      by_cases hvA : v ∈ A
-      · simp only [hvA, ↓reduceIte]; exact maxcut_same_le_half ctx.G w.K_star A hA_sub hA_max hvA
-      · simp only [hvA, ↓reduceIte]
-        exact maxcut_same_le_half ctx.G w.K_star (w.K_star \ A) Finset.sdiff_subset (fun B hB => by
-          have hs := cut_score_symm ctx.G w.K_star A
-          have hss : w.K_star \ (w.K_star \ A) = A := Finset.sdiff_sdiff_eq_self hA_sub
-          rw [hss, hs]; exact hA_max B hB) (Finset.mem_sdiff.mpr ⟨hv, hvA⟩)
-    have h2 : (w.K_star.filter (fun u => ctx.G.Adj v u)).card ≤ ctx.G.degree v := by
-      rw [← ctx.G.card_neighborFinset_eq_degree]
-      exact Finset.card_le_card (fun u hu => (mem_neighborFinset ..).mpr (Finset.mem_filter.mp hu).2)
-    have := ctx.hdegG v; omega
+  obtain ⟨A, hA_sub, hA_card, hdeg_same⟩ := exists_maxCut_half_both ctx.G w.K_star
+  rw [w.hK_card] at hA_card
+  unfold degIn at hdeg_same
   obtain ⟨S, hSA, hS_card⟩ := Finset.exists_subset_card_eq (Nat.min_le_left A.card (s - 1))
   let T₀ := A \ S
   have hT₀_card : T₀.card ≤ c := by
@@ -613,6 +524,10 @@ theorem fitBdry_maxcut_bound_tight {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWi
         exact hBadj.2 ⟨hBadj.1, Or.inr (Or.inr ⟨hyS, Finset.mem_sdiff.mpr ⟨h0K, hxA⟩⟩)⟩
     have := Finset.card_le_card hL_sub
     have := hdeg_same x h0K
+    have internal : (w.K_star.filter (fun u => ctx.G.Adj x u)).card ≤ ctx.G.degree x := by
+      rw [← ctx.G.card_neighborFinset_eq_degree]
+      exact Finset.card_le_card fun u hu => (mem_neighborFinset ..).mpr (Finset.mem_filter.mp hu).2
+    have := ctx.hdegG x
     omega
   obtain ⟨U_H, ⟨R_H, _, hRH_deg, hBH_deg⟩, hUH_card⟩ := exists_min_tauAB ctx.H 0 (h - 1)
   have hJH_le : J_H.card ≤ tauAB ctx.H 0 (h - 1) := by

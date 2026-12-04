@@ -147,7 +147,7 @@ private theorem w1_low_rows_with_red_excess {N D : ℕ} (hD : 4 ≤ D) {G : Simp
     omega
   · have h1 := sub2_W1_le_Unu2 hD hJ ha hb haD hs hG
     have h2 := (sub2_W2p_le_Ut1 (K_star := K) (X := X) (U := U 3) ha hb (by rw [hb2]) (by omega) hG).1
-    have h3 := sub2_H2_nu_add_t10_add_t11_le_edges J hJ
+    have h3 := matchingNum_add_tau10_add_tau11_le_edges J
     change _ ≤ Δ + (U 3).card + matchingNum J at h1
     change _ ≤ Δ + (U 3).card + tauAB J 1 0 at h2
     rw [if_neg hpos]

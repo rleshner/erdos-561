@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryPeelM
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdrySymm
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryPack
 public import Erdos561.Gap2.CaseII.Gap2CaseIINoTrigS1Low
@@ -195,107 +194,6 @@ lemma fitBdry_bstar_lt_wstar {ctx : CaseIICtx} (htop : CaseIITopData ctx)
   dsimp only [TrappedWitness.w_star, TrappedWitness.b_star] at *
   by_cases h7 : ctx.D ≤ 7
   · have := hb7 h7; omega
-  · omega
-
-/-- Multi-slice obstruction consequences for `(U, V)` with `2 ≤ U, 2 ≤ V, U + V = h + 1`:
-1. If `1 ≤ countGe w.a' U` and `gap2Q w.w_star w.b_star V < countGe w.b' V`, then
-   `layerW ctx.F h ≤ ctx.Δ + tauAB ctx.H (U - 1) (V - 1)`.
-2. If `1 ≤ countGe w.a' U`, `excessSum w.a' ≤ w.w_star - 2`, and `3 ≤ U ∧ 3 ≤ V`, then
-   `layerW ctx.F h ≤ ctx.Δ + tauAB ctx.H (U - 1) (V - 1)` unconditionally! -/
-lemma fitBdry_oneFit_multi_tau_ge {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hEa_le : excessSum w.a' ≤ w.w_star - 2)
-    {h U V : ℕ} (hU2 : 2 ≤ U) (hV2 : 2 ≤ V) (_hUV : U + V = h + 1)
-    (hle : layerW ctx.F h + w.w_star ≤ ctx.Δ + (countGe w.a' U + countGe w.b' V - 1))
-    (hxU : 1 ≤ countGe w.a' U) :
-    (gap2Q w.w_star w.b_star V < countGe w.b' V →
-      layerW ctx.F h ≤ ctx.Δ + tauAB ctx.H (U - 1) (V - 1)) ∧
-    (3 ≤ U → 3 ≤ V →
-      layerW ctx.F h ≤ ctx.Δ + tauAB ctx.H (U - 1) (V - 1)) := by
-  have hKcard := w.hK_card
-  have hb_lt : w.b_star + 1 ≤ w.w_star := fitBdry_bstar_lt_wstar htop w
-  have hb_deg : ∑ x ∈ w.K_star, (delIntEdgesList ctx.G ctx.Ks).degree x ≤ w.b_star := w.hbstar_deg
-  have hbcap_le : noTrigBCap w.b_star U V ≤ w.b_star := by
-    unfold noTrigBCap; split_ifs <;> omega
-  constructor
-  · intro hy_gt
-    set Cap0 := starPackCapGe w.b' V (w.K_star.card - 0 + (noTrigBCap w.b_star U V - 0))
-    have hCap0_div : Cap0 ≤ (w.K_star.card + noTrigBCap w.b_star U V) / (V + 1) := by
-      simpa [Cap0] using starPackCapGe_le_div w.b' V (w.K_star.card + noTrigBCap w.b_star U V)
-    have hCap0_q : Cap0 ≤ gap2Q w.w_star w.b_star V := by
-      unfold gap2Q
-      exact le_trans hCap0_div (Nat.div_le_div_right (by omega))
-    have hq_le_w : gap2Q w.w_star w.b_star V ≤ w.w_star := by
-      unfold gap2Q
-      have h3 : (2 * w.w_star + 1 + w.b_star) / (V + 1) ≤ (2 * w.w_star + 1 + w.b_star) / 3 :=
-        Nat.div_le_div_left (by omega) (by decide)
-      omega
-    have hl43 := lemma43_split_pack_obstruction_smart_symm w.ha w.hb w.hArr w.hK w.hKs₁
-      (X := ctx.X) hb_deg (by omega) hV2 (Nat.zero_le _) (lt_of_le_of_lt hCap0_q hy_gt)
-      (by change 0 < countGe w.a' U; omega)
-    dsimp only at hl43
-    change countGe w.a' U + countGe w.b' V ≤ Cap0 + 0 + 1 + tauAB ctx.H (U - 1) (V - 1) at hl43
-    omega
-  · intro hU3 hV3
-    have hmul := mul_countGe_le_excessSum w.ha' hU2
-    have h2xU : 2 * countGe w.a' U ≤ w.w_star - 2 := by
-      have : 2 * countGe w.a' U ≤ (U - 1) * countGe w.a' U := Nat.mul_le_mul_right _ (by omega)
-      omega
-    set t₀ := countGe w.a' U - 1
-    have ht₀_le : t₀ ≤ w.K_star.card := by omega
-    set Cap := starPackCapGe w.b' V (w.K_star.card - t₀ + (noTrigBCap w.b_star U V - t₀))
-    have hCap_div : Cap ≤ (w.K_star.card - t₀ + (noTrigBCap w.b_star U V - t₀)) / (V + 1) :=
-      starPackCapGe_le_div w.b' V _
-    have hCap_4 : Cap ≤ (2 * w.w_star + 1 - t₀ + (w.b_star - t₀)) / 4 := by
-      refine le_trans hCap_div (le_trans (Nat.div_le_div_left (by omega : 4 ≤ V + 1) (by decide : 0 < 4)) ?_)
-      exact Nat.div_le_div_right (by omega)
-    have hCap_sum : Cap + t₀ + 1 ≤ w.w_star := by
-      dsimp only [t₀] at hCap_4 ⊢; omega
-    by_cases hgt : Cap < countGe w.b' V
-    · have hl43 := lemma43_split_pack_obstruction_smart_symm w.ha w.hb w.hArr w.hK w.hKs₁
-        (X := ctx.X) hb_deg (by omega) hV2 ht₀_le hgt
-        (by change t₀ < countGe w.a' U; omega)
-      dsimp only at hl43
-      change countGe w.a' U + countGe w.b' V ≤ Cap + t₀ + 1 + tauAB ctx.H (U - 1) (V - 1) at hl43
-      omega
-    · omega
-
-/-- Also for `3 ≤ U` and `V = 2`, whenever `ctx.D + 1 ≤ w.w_star`, `1 ≤ countGe w.a' U`,
-and `excessSum w.a' ≤ w.w_star - 2`, we have `layerW ctx.F h ≤ ctx.Δ + tauAB ctx.H (U - 1) 1`. -/
-lemma fitBdry_oneFit_U_ge3_V2_tau_ge {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hw_gt_D : ctx.D + 1 ≤ w.w_star)
-    (hEa_le : excessSum w.a' ≤ w.w_star - 2)
-    {h U : ℕ} (hU3 : 3 ≤ U) (_hUV : U + 2 = h + 1)
-    (hle : layerW ctx.F h + w.w_star ≤ ctx.Δ + (countGe w.a' U + countGe w.b' 2 - 1))
-    (hxU : 1 ≤ countGe w.a' U) :
-    layerW ctx.F h ≤ ctx.Δ + tauAB ctx.H (U - 1) 1 := by
-  have hKcard := w.hK_card
-  have hb3 := htop.hbdry3 w.K_star w.hK
-  have hb_deg : ∑ x ∈ w.K_star, (delIntEdgesList ctx.G ctx.Ks).degree x ≤ w.b_star := w.hbstar_deg
-  have hbcap_le : noTrigBCap w.b_star U 2 ≤ w.b_star := by
-    unfold noTrigBCap; split_ifs <;> omega
-  have hmul := mul_countGe_le_excessSum w.ha' (by omega : 2 ≤ U)
-  have h2xU : 2 * countGe w.a' U ≤ w.w_star - 2 := by
-    have : 2 * countGe w.a' U ≤ (U - 1) * countGe w.a' U := Nat.mul_le_mul_right _ (by omega)
-    omega
-  set t₀ := countGe w.a' U - 1
-  have ht₀_le : t₀ ≤ w.K_star.card := by omega
-  set Cap := starPackCapGe w.b' 2 (w.K_star.card - t₀ + (noTrigBCap w.b_star U 2 - t₀))
-  have hCap_div : Cap ≤ (2 * w.w_star + 1 - t₀ + (w.b_star - t₀)) / 3 := by
-    refine le_trans (starPackCapGe_le_div w.b' 2 _) ?_
-    exact Nat.div_le_div_right (by omega)
-  have hCap_sum : Cap + t₀ + 1 ≤ w.w_star := by
-    dsimp only [TrappedWitness.b_star] at hCap_div ⊢
-    dsimp only [t₀] at hCap_div ⊢
-    omega
-  by_cases hgt : Cap < countGe w.b' 2
-  · have hl43 := lemma43_split_pack_obstruction_smart_symm w.ha w.hb w.hArr w.hK w.hKs₁
-      (X := ctx.X) hb_deg (by omega) (by decide : 2 ≤ 2) ht₀_le hgt
-      (by change t₀ < countGe w.a' U; omega)
-    dsimp only at hl43
-    change countGe w.a' U + countGe w.b' 2 ≤ Cap + t₀ + 1 + tauAB ctx.H (U - 1) 1 at hl43
-    omega
   · omega
 
 /-- Pure-`ℕ` closure for `r = 2, ℓ₀ = 2, y₂ ≤ gap2Q w bstar 2` (`t ≤ w`, `w ≥ D + 1`),

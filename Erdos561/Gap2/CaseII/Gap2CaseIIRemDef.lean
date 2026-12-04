@@ -67,39 +67,6 @@ lemma exactRemQCount_ge_drop (b : List ℕ) (hb : IsValidSeq b) (w bstar : ℕ) 
       omega
     omega
 
-lemma exactRemQCount_le_countGe (b : List ℕ) (_hb : IsValidSeq b) (w bstar : ℕ) {v : ℕ} :
-    exactRemQCount b w bstar v ≤ countGe b v := by
-  unfold exactRemQCount
-  refine Finset.sup_le (fun j hj => ?_)
-  have hvj : v ≤ j := (Finset.mem_Icc.mp hj).1
-  have hmono : countGe b j ≤ countGe b v := by
-    rw [countGe_eq_card_fin, countGe_eq_card_fin]
-    exact Finset.card_le_card (fun i hi =>
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hvj (Finset.mem_filter.mp hi).2⟩)
-  omega
-
-lemma exactRemQCount_one_lt_length (b : List ℕ) (hb : IsValidSeq b) {w bstar : ℕ}
-    (hw : 1 ≤ w) (hhead : b.headD 0 ≤ 2 * w + bstar) :
-    exactRemQCount b w bstar 1 < b.length := by
-  have hb_pos := isValidSeq_length_pos hb
-  have h1 : countGe b 1 = b.length := ns_countGe_one_eq_length hb
-  unfold exactRemQCount
-  by_cases hemp : (Finset.Icc 1 (b.headD 0)).Nonempty
-  · rw [Finset.sup_lt_iff (by omega : 0 < b.length)]
-    intro j hj
-    have hj1 : 1 ≤ j := (Finset.mem_Icc.mp hj).1
-    have hjh : j ≤ b.headD 0 := (Finset.mem_Icc.mp hj).2
-    have hq_pos : 1 ≤ min w (gap2Q w bstar j) := by
-      refine le_min hw ?_
-      unfold gap2Q
-      exact Nat.div_pos (by omega) (by omega)
-    have hle : countGe b j ≤ b.length := by
-      rw [← h1, countGe_eq_card_fin, countGe_eq_card_fin]
-      exact Finset.card_le_card (fun i hi =>
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hj1 (Finset.mem_filter.mp hi).2⟩)
-    omega
-  · rw [Finset.not_nonempty_iff_eq_empty.mp hemp, Finset.sup_empty]; exact hb_pos
-
 set_option maxHeartbeats 400000 in
 /-- Core star absorption inside `K*`: in any copy of `starForestL b` in `B` whose edges are covered
 by `Ks₂ ∪ X ∪ K* ∪ H`, for every `j ≥ 1`, the number of stars of size `≥ j` NOT lying completely in `H`

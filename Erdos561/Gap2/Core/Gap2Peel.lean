@@ -13,68 +13,12 @@ open scoped Classical
 /-! ### 1. Basic `HasABColoring` & `tauAB` Helpers -/
 
 lemma hasABColoring_zero_left {N : ℕ} {H : SimpleGraph (Fin N)} [DecidableRel H.Adj] {β : ℕ}
-    (hdeg : ∀ v : Fin N, H.degree v ≤ β) : HasABColoring H 0 β := by
-  refine ⟨⊥, bot_le, fun v => by simp, fun v => ?_⟩
-  have hsub : (H \ ⊥).neighborFinset v ⊆ H.neighborFinset v := fun w hw => by
-    rw [mem_neighborFinset, sdiff_adj] at hw; rw [mem_neighborFinset]; exact hw.1
-  calc (H \ ⊥).degree v = ((H \ ⊥).neighborFinset v).card := ((H \ ⊥).card_neighborFinset_eq_degree v).symm
-    _ ≤ (H.neighborFinset v).card := Finset.card_le_card hsub
-    _ = H.degree v := H.card_neighborFinset_eq_degree v
-    _ ≤ β := hdeg v
+    (hdeg : ∀ v : Fin N, H.degree v ≤ β) : HasABColoring H 0 β :=
+  hasABColoring_left_zero H β hdeg
 
 lemma hasABColoring_zero_right {N : ℕ} {H : SimpleGraph (Fin N)} [DecidableRel H.Adj] {α : ℕ}
     (hdeg : ∀ v : Fin N, H.degree v ≤ α) : HasABColoring H α 0 :=
-  (hasABColoring_comm H α 0).mpr (hasABColoring_zero_left hdeg)
-
-lemma tauAB_eq_zero_of_hasABColoring {N : ℕ} {H : SimpleGraph (Fin N)} {α β : ℕ}
-    (hcol : HasABColoring H α β) : tauAB H α β = 0 := by
-  have h0 : deleteVertsEdges H ∅ = H := by
-    ext x y; simp [deleteVertsEdges]
-  have hle : tauAB H α β ≤ (∅ : Finset (Fin N)).card :=
-    tauAB_le_of_coloring (h0.symm ▸ hcol)
-  simpa using hle
-
-/-- If `∀ v, H.degree v < α + β`, then `HasABColoring H α β`. -/
-theorem hasABColoring_of_deg_lt_add {N : ℕ} {H : SimpleGraph (Fin N)} {α β : ℕ}
-    (hdeg : ∀ v : Fin N, H.degree v < α + β) : HasABColoring H α β := by
-  by_cases hα : α = 0
-  · subst hα; exact hasABColoring_zero_left (fun v => by have := hdeg v; omega)
-  · by_cases hβ : β = 0
-    · subst hβ; exact hasABColoring_zero_right (fun v => by have := hdeg v; omega)
-    · by_contra hno
-      obtain ⟨S, T, Cs, hST, _, hCne, _, _, hCdeg, hlov, _⟩ :=
-        lovasz_ab_factor_criterion_parity N H α β (by omega) (by omega)
-          (fun v => le_of_lt (hdeg v)) hno
-      have hCs0 : Cs = ∅ := by
-        rw [Finset.eq_empty_iff_forall_notMem]
-        intro C hC
-        obtain ⟨v, hv⟩ := hCne C hC
-        have h1 := hCdeg C hC v hv
-        have h2 := hdeg v
-        omega
-      have hineq := lovaszA_ineq H α β (fun v => le_of_lt (hdeg v)) S T hST
-      have hnn : (0 : ℤ) ≤ lovaszA H α β S T := by
-        have hpos : (0 : ℤ) < ((α + β : ℕ) : ℤ) := by omega
-        have h0 : (0 : ℤ) ≤ ((α + β : ℕ) : ℤ) * lovaszA H α β S T := by
-          have : (0 : ℤ) ≤ (α : ℤ) * (crossEdges H S (Finset.univ \ (S ∪ T))).card +
-              (β : ℤ) * (crossEdges H T (Finset.univ \ (S ∪ T))).card := by positivity
-          linarith
-        nlinarith
-      rw [hCs0, Finset.card_empty] at hlov
-      omega
-
-/-- Deleting one vertex drops `tauAB` by at most `1`. -/
-lemma tauAB_le_deleteVertexEdges_succ {N : ℕ} (H : SimpleGraph (Fin N)) (v : Fin N) (α β : ℕ) :
-    tauAB H α β ≤ tauAB (deleteVertexEdges H v) α β + 1 := by
-  obtain ⟨U, hUcol, hUcard⟩ := exists_min_tauAB (deleteVertexEdges H v) α β
-  have heq : deleteVertsEdges (deleteVertexEdges H v) U = deleteVertsEdges H (insert v U) := by
-    ext x y
-    simp only [deleteVertsEdges, deleteVertexEdges, Finset.mem_insert, not_or]
-    tauto
-  rw [heq] at hUcol
-  calc tauAB H α β ≤ (insert v U).card := tauAB_le_of_coloring hUcol
-    _ ≤ U.card + 1 := Finset.card_insert_le v U
-    _ = tauAB (deleteVertexEdges H v) α β + 1 := by rw [hUcard]
+  hasABColoring_right_zero H α hdeg
 
 /-! ### 2. Matching Parity & Existence of a Max-Degree Vertex with `ν(H - v) = ν(H)` -/
 
@@ -569,6 +513,20 @@ theorem exists_maxDeg_nu_eq_of_not_hasABColoring {N α β : ℕ} {H : SimpleGrap
         ring_nf at hm1 hm2 hm3 hm4 hm5 hm6 hm7
         linarith
 
+/-- A failed color split admits a maximum-degree vertex whose deletion preserves the matching number. -/
+theorem exists_unmatched_maxDeg_of_not_hasABColoring {N d α β : ℕ} {G : SimpleGraph (Fin N)}
+    (hsum : α + β = d)
+    (hdeg : ∀ v : Fin N, G.degree v ≤ d)
+    (hnot : ¬ HasABColoring G α β) :
+    ∃ v₀ : Fin N, G.degree v₀ = d ∧ matchingNum (deleteVertexEdges G v₀) = matchingNum G := by
+  subst d
+  cases α with
+  | zero => exact (hnot (hasABColoring_zero_left (by simpa using hdeg))).elim
+  | succ α =>
+    cases β with
+    | zero => exact (hnot (hasABColoring_zero_right (by simpa using hdeg))).elim
+    | succ β => exact exists_maxDeg_nu_eq_of_not_hasABColoring (by omega) (by omega) hdeg hnot
+
 /-! ### 3. Lemma A: Simultaneous `ν + ∑ τ_{α_h, β_h}` Peel -/
 
 /-- **Lemma A (Simultaneous `ν + τ_{α_h, β_h}` Peel — Theorem 4.1)**:
@@ -667,16 +625,8 @@ theorem simultaneous_nu_tauAB_peel {N : ℕ} (H : SimpleGraph (Fin N)) (K : ℕ)
           have := hsum (d + 1) hmem_d1; omega
         have hnoCol : ¬ HasABColoring G (α (d + 1)) (β (d + 1)) := fun hcol =>
           htop0.2 (tauAB_eq_zero_of_hasABColoring hcol)
-        have hα1 : 1 ≤ α (d + 1) := by
-          by_contra h0; push Not at h0
-          have hz : α (d + 1) = 0 := by omega
-          exact hnoCol (hz ▸ hasABColoring_zero_left (fun v => by have := hd_le v; omega))
-        have hβ1 : 1 ≤ β (d + 1) := by
-          by_contra h0; push Not at h0
-          have hz : β (d + 1) = 0 := by omega
-          exact hnoCol (hz ▸ hasABColoring_zero_right (fun v => by have := hd_le v; omega))
-        obtain ⟨v, hdv, hnu_eq⟩ := exists_maxDeg_nu_eq_of_not_hasABColoring hα1 hβ1
-          (fun w => by rw [hsum_d1]; exact hd_le w) hnoCol
+        obtain ⟨v, hdv, hnu_eq⟩ :=
+          exists_unmatched_maxDeg_of_not_hasABColoring hsum_d1 hd_le hnoCol
         have hstep := hsplit_sum v (d + 1) (fun h hh hgt => hhi_zero h hh (by omega))
         have hedge := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v
         have hih := ih (deleteVertexEdges G v).edgeSet.ncard (by omega) (deleteVertexEdges G v) rfl
@@ -700,7 +650,7 @@ theorem greedy_maxDeg_peel {N : ℕ} (H : SimpleGraph (Fin N)) (q : ℕ) (hq : q
         tauAB H 0 (h - 1) ≤ ds.countP (fun d => h ≤ d) + tauAB (deleteVertsEdges H U) 0 (h - 1)) := by
   induction q generalizing H with
   | zero =>
-    have hdel0 : deleteVertsEdges H ∅ = H := by ext x y; simp [deleteVertsEdges]
+    have hdel0 := deleteVertsEdges_empty H
     refine ⟨∅, [], by simp, by simp, by rw [hdel0]; simp, ?_, ?_⟩
     · intro d hd; cases hd
     · intro h _; rw [hdel0]; simp
@@ -750,5 +700,13 @@ theorem greedy_maxDeg_peel {N : ℕ} (H : SimpleGraph (Fin N)) (q : ℕ) (hq : q
           tauAB_eq_zero_of_hasABColoring (hasABColoring_zero_left (fun w => by have := hu_ge_all w; omega))
         have hprev := hU'tau h hh
         omega
+
+/-- Peeling vertices of degree at least two pays for a maximum matching and a set
+whose deletion leaves maximum degree one. -/
+lemma matchingNum_add_tauK_one_le_edges {N : ℕ} (H : SimpleGraph (Fin N)) :
+    matchingNum H + tauK H 1 ≤ H.edgeSet.ncard := by
+  have bound := simultaneous_nu_tauAB_peel H 2 (fun _ => 1) (fun _ => 0)
+    (fun h hh => by have := Finset.mem_Icc.mp hh; omega)
+  simpa only [Finset.Icc_self, Finset.sum_singleton, tauK] using bound
 
 end Erdos561

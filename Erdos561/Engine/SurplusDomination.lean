@@ -124,7 +124,7 @@ lemma sum_pow_convex_le {α : Type*} (K : Finset α) (hKne : K.Nonempty)
       (m - a) ^ (D + 1) + (m - a) ^ (D + 1 - (p + q)) * m ^ (p + q) := by
     intro p q hpq
     set r := m - a
-    have hrm : r ≤ m := Nat.sub_le m a
+    have hrm : r ≤ m := Nat.le.intro (Nat.sub_add_cancel ha.le)
     have hrp : r ^ p ≤ m ^ p := Nat.pow_le_pow_left hrm p
     have hrq : r ^ q ≤ m ^ q := Nat.pow_le_pow_left hrm q
     -- Factor out r^(D + 1 - p - q):
@@ -206,10 +206,9 @@ lemma dom_le_three_tenths_of_ge11 {N : ℕ} (G : SimpleGraph (Fin N)) (K : Finse
   have hwf := weighted_dom_convex G K hKne D 1 4 b (by omega) (by omega) (by omega) hdeg hb_eq
   -- Bound (4 - 1)^(D + 1) = 3^(D + 1) ≤ 4^(D + 1) / 20 for D ≥ 11: i.e. 20 * 3^(D + 1) ≤ 4^(D + 1)!
   have hpow34 : 20 * 3 ^ (D + 1) ≤ 4 ^ (D + 1) := by
-    have hbase : 20 * 3 ^ 12 ≤ 4 ^ 12 := by norm_num
     have hstep : ∀ k : ℕ, 20 * 3 ^ (12 + k) ≤ 4 ^ (12 + k) := by
       intro k; induction k with
-      | zero => simpa using hbase
+      | zero => decide
       | succ k ih =>
         rw [show 12 + (k + 1) = (12 + k) + 1 by omega, pow_succ, pow_succ]
         have h1 : 20 * 3 ^ (12 + k) * 3 ≤ 4 ^ (12 + k) * 3 := Nat.mul_le_mul_right 3 ih
@@ -548,8 +547,8 @@ lemma exists_tutte_barrier_on {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Fi
     omega
   refine ⟨A, hA_sub, hCs_mem, hCs_disj, hCs_union, hCs_closed, hCs_no_iso, ?_, h2nu_le⟩
   have hKR_le : (K \ R_bdry).card ≤ N := by
-    calc (K \ R_bdry).card ≤ (Finset.univ : Finset (Fin N)).card := Finset.card_le_card (Finset.subset_univ _)
-      _ = N := by simp
+    rw [Finset.card_sdiff_of_subset hRK]
+    exact (Nat.sub_le ..).trans (by simpa using Finset.card_le_univ K)
   dsimp only [Cs, T, d₀] at hodd_count ⊢
   omega
 

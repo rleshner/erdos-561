@@ -2,7 +2,6 @@ module
 
 public import Erdos561.Gap3.Leaf3.Gap3Leaf3ChitBrB
 public import Erdos561.Gap3.Leaf3.Gap3Leaf3No2T
-public import Erdos561.Gap2.CaseII.Gap2CaseIITrigPeel
 public import Erdos561.Gap2.CaseII.Gap2CaseIIPeelComps
 
 @[expose] public section

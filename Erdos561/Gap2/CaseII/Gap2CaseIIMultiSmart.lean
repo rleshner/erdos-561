@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap2.CaseII.Gap2CaseIIRemW
 public import Erdos561.Gap2.CaseII.Gap2CaseIINoTrig
 
 @[expose] public section
@@ -80,29 +79,6 @@ lemma starPackCapGe_two_tier (l : List ℕ) {v v' : ℕ} (hvv' : v ≤ v') (V : 
   have hmul := Nat.mul_le_mul_left (v' - v) hcp
   have hmsum' : (fl.drop (fl.length - m)).sum + m ≤ V := hmsum
   change (v' + 1) * m ≤ V + (v' - v) * (countGe l v - countGe l v')
-  omega
-
-/-- Corollary: `V < (v + 1) * countGe l v + (v' - v) * countGe l v'` forces `starPackCapGe l v V < countGe l v`. -/
-lemma starPackCapGe_lt_of_two_tier (l : List ℕ) {v v' V : ℕ} (hvv' : v ≤ v')
-    (hV : V < (v + 1) * countGe l v + (v' - v) * countGe l v') :
-    starPackCapGe l v V < countGe l v := by
-  have hle : starPackCapGe l v V ≤ countGe l v := by
-    have ⟨h1, _⟩ := starPackCap_mem_spec (l.filter (fun x => decide (v ≤ x))) V
-    simpa [starPackCapGe, countGe, List.countP_eq_length_filter] using h1
-  have htier := starPackCapGe_two_tier l hvv' V
-  have hmono : countGe l v' ≤ countGe l v := countGe_antitone_val l hvv'
-  by_contra hge; push Not at hge
-  have heq : starPackCapGe l v V = countGe l v := le_antisymm hle hge
-  rw [heq] at htier
-  have hexp : (v' + 1) * countGe l v =
-      (v + 1) * countGe l v + (v' - v) * countGe l v' + (v' - v) * (countGe l v - countGe l v') := by
-    have h1 : v' + 1 = (v + 1) + (v' - v) := by omega
-    have h2 : countGe l v' + (countGe l v - countGe l v') = countGe l v := by omega
-    calc (v' + 1) * countGe l v
-        = (v + 1) * countGe l v + (v' - v) * countGe l v := by rw [h1, Nat.add_mul]
-      _ = (v + 1) * countGe l v + (v' - v) * (countGe l v' + (countGe l v - countGe l v')) := by rw [h2]
-      _ = (v + 1) * countGe l v + (v' - v) * countGe l v' + (v' - v) * (countGe l v - countGe l v') := by
-          rw [Nat.mul_add, Nat.add_assoc]
   omega
 
 /-- Special case `v = 1, v' = 2` for `starPackCap` on valid sequences. -/
@@ -203,39 +179,36 @@ private lemma card_stars_internal_Ks_ge_le {N u : ℕ} {G H_sub : SimpleGraph (F
 
 /-! ### 3. Multi-Component Smart-`U_K` Obstruction (`lemma43_multi_smart`) -/
 
-/-- Multi-component smart-`U_K` obstruction (Red side): adds per-component `gap2Q` gains from
-ALL `K ∈ Ks₁` and ALL `K ∈ Ks₂` directly onto `tauAB H (u - 1) (v - 1)`. -/
-theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
-    {a b : List ℕ} (ha : IsValidSeq a) (_hb : IsValidSeq b)
+/-- The red component count for a fixed coloring is controlled by any upper bound on its red boundary degree. -/
+theorem multi_smart_of_coloring {N u v t : ℕ} {G : SimpleGraph (Fin N)}
+    {a b : List ℕ} (ha : IsValidSeq a)
     (hArr : Arrows G (starForestL a) (starForestL b))
     {Ks : List (Finset (Fin N))} (hdisj : Ks.Pairwise Disjoint)
     {K_star : Finset (Fin N)} (hK : K_star ∈ Ks)
     {Ks₁ : Finset (Finset (Fin N))} (hKs₁ : Ks₁ ⊆ Ks.toFinset.erase K_star)
-    {X : Finset (Fin N)} {bf : Finset (Fin N) → ℕ}
+    {X U : Finset (Fin N)} {bf : Finset (Fin N) → ℕ}
     (hbf : ∀ K ∈ Ks, ∑ x ∈ K, (delIntEdgesList G Ks).degree x ≤ bf K)
+    {R₀ : SimpleGraph (Fin N)} {b_R : ℕ}
+    (hR₀deg : ∀ x, R₀.degree x ≤ u - 1)
+    (hB₀deg : ∀ x, (deleteVertsEdges (deleteVertsEdges (delIntEdgesList G Ks) X) U \ R₀).degree x ≤ v - 1)
+    (hboundary : ∑ x ∈ K_star, R₀.degree x ≤ b_R)
     (hu2 : 2 ≤ u) (hv1 : 1 ≤ v) (ht_le : t ≤ K_star.card)
-    (hgt_a : starPackCapGe a u (K_star.card - t + (noTrigBCap (bf K_star) u v - t)) +
+    (hgt_a : starPackCapGe a u (K_star.card - t + (b_R - t)) +
         (∑ K ∈ Ks₁, (K.card + bf K) / (u + 1)) < countGe a u)
     (hgt_b : (∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, (K.card + bf K) / (v + 1)) +
         X.card + t < countGe b v) :
-    let H := deleteVertsEdges (delIntEdgesList G Ks) X
     let Ks₂ := (Ks.toFinset.erase K_star) \ Ks₁
     let Q₁ := ∑ K ∈ Ks₁, (K.card + bf K) / (u + 1)
     let Q₂ := ∑ K ∈ Ks₂, (K.card + bf K) / (v + 1)
-    let mR := starPackCapGe a u (K_star.card - t + (noTrigBCap (bf K_star) u v - t))
-    countGe a u + countGe b v ≤ mR + Q₁ + Q₂ + X.card + t + 1 + tauAB H (u - 1) (v - 1) := by
-  intro H Ks₂ Q₁ Q₂ mR
-  obtain ⟨U, hUcol, hUcard⟩ := exists_min_tauAB H (u - 1) (v - 1)
-  have hbstar : ∑ x ∈ K_star, (delIntEdgesList G Ks).degree x ≤ bf K_star := hbf K_star hK
-  obtain ⟨R₀, hR₀le, hR₀deg, hB₀deg, hR₀_bdry⟩ := exists_ab_coloring_bdry_le hbstar hUcol
-  set B_cap := noTrigBCap (bf K_star) u v
+    let mR := starPackCapGe a u (K_star.card - t + (b_R - t))
+    countGe a u + countGe b v ≤ mR + Q₁ + Q₂ + X.card + t + 1 + U.card := by
+  intro Ks₂ Q₁ Q₂ mR
+  set H := deleteVertsEdges (delIntEdgesList G Ks) X
   obtain ⟨U_K, hUK_sub, hUK_card, hUK_rem⟩ :=
     exists_subset_rem_sum_le K_star (fun x => R₀.degree x) ht_le
   set K_red := K_star \ U_K
   have hKred_card : K_red.card = K_star.card - t := by
     rw [Finset.card_sdiff_of_subset hUK_sub, hUK_card]
-  have hKred_deg_le : ∑ x ∈ K_red, R₀.degree x ≤ B_cap - t :=
-    le_trans hUK_rem (Nat.sub_le_sub_right hR₀_bdry t)
   obtain ⟨U_R, hUR_sub, hUR_card⟩ :=
     Finset.exists_subset_card_eq (Nat.min_le_left U.card (countGe a u - 1 - mR - Q₁))
   set U_B := U \ U_R
@@ -332,7 +305,7 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
       · exact hR0
     have hsum_in : ∑ i ∈ J, (V_in i).card ≤ K_star.card - t := by
       rw [← hKred_card, ← Finset.card_biUnion hVin_disj]; exact Finset.card_le_card hVin_sub
-    have hsum_out : ∑ i ∈ J, (E_out i).card ≤ B_cap - t := by
+    have hsum_out : ∑ i ∈ J, (E_out i).card ≤ b_R - t := by
       calc ∑ i ∈ J, (E_out i).card
           ≤ ∑ i ∈ J, R₀.degree (c ⟨i, 0⟩) := Finset.sum_le_sum hEout_le
         _ = ∑ x ∈ J.image (fun i => c ⟨i, 0⟩), R₀.degree x := by
@@ -341,7 +314,7 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
         _ ≤ ∑ x ∈ K_red, R₀.degree x :=
             Finset.sum_le_sum_of_subset (fun x hx => by
               rcases Finset.mem_image.mp hx with ⟨i, hi, rfl⟩; exact hJ_ctr i hi)
-        _ ≤ B_cap - t := hKred_deg_le
+        _ ≤ b_R - t := hUK_rem.trans (Nat.sub_le_sub_right hboundary t)
     have hper_star : ∀ i ∈ J, a[i] + 1 ≤ (V_in i).card + (E_out i).card := fun i _ => by
       have hnot0 : c ⟨i, 0⟩ ∉ ((Finset.univ : Finset (Fin a[i])).filter (fun l => c ⟨i, l.succ⟩ ∈ K_red)).image
           (fun l => c ⟨i, l.succ⟩) := by
@@ -354,7 +327,7 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
       have hpart := Finset.card_filter_add_card_filter_not (s := (Finset.univ : Finset (Fin a[i])))
         (p := fun l : Fin a[i] => c ⟨i, l.succ⟩ ∈ K_red)
       rw [Finset.card_univ, Fintype.card_fin] at hpart; omega
-    have hsum_J : ∑ i ∈ J, (a[i] + 1) ≤ K_star.card - t + (B_cap - t) :=
+    have hsum_J : ∑ i ∈ J, (a[i] + 1) ≤ K_star.card - t + (b_R - t) :=
       le_trans (Finset.sum_le_sum hper_star) (by rw [Finset.sum_add_distrib]; exact Nat.add_le_add hsum_in hsum_out)
     have hBig_card : Big.card = countGe a u := (countGe_eq_card_fin a u).symm
     have hJ_ge : countGe a u - Q₁ - U_R.card ≤ J.card := by
@@ -370,7 +343,7 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
       card_le_starPackCapGe_of_sum_le ha.2.2
         (fun i hi => (Finset.mem_filter.mp (Finset.mem_sdiff.mp hi).1).2) hsum_J
     have hUR_le : U_R.card ≤ countGe a u - 1 - mR - Q₁ := by rw [hUR_card]; exact Nat.min_le_right ..
-    dsimp only [mR, Q₁, B_cap] at *; omega
+    dsimp only [mR, Q₁] at *; omega
   · obtain ⟨c⟩ := hblue
     have hleaf_inj : ∀ i : Fin b.length, Function.Injective (fun l : Fin b[i] => c ⟨i, l.succ⟩) :=
       fun i _ _ heq => Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (c.injective heq)).2)
@@ -389,8 +362,7 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
     have hIUB_le : I_UB.card ≤ U_B.card := stars_touching_le_card c U_B
     let BigB := Finset.univ.filter (fun i : Fin b.length => v ≤ b[i])
     have hBigB_sub : BigB ⊆ I_K₂ ∪ I_X ∪ I_UK ∪ I_UB := by
-      intro i hi
-      by_contra hnot
+      intro i hi; by_contra hnot
       have hbi : v ≤ b[i] := (Finset.mem_filter.mp hi).2
       have hnotK₂ : i ∉ I_K₂ := fun h => hnot (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ h)))
       have hnotX : i ∉ I_X := fun h => hnot (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_right _ h)))
@@ -405,8 +377,7 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
         have hGadj : G.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩) := hBadj.1
         have hnotR : ¬ R.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩) := hBadj.2
         have hdel : (delIntEdgesList G Ks).Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩) := by
-          rw [delIntEdgesList_adj_iff]
-          refine ⟨hGadj, ?_⟩
+          rw [delIntEdgesList_adj_iff]; refine ⟨hGadj, ?_⟩
           rintro K hKm ⟨h0K, hlK⟩
           by_cases hKe : K = K_star
           · subst hKe
@@ -446,7 +417,36 @@ theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
       have hUR_eq : U_R.card = U.card := by rw [hUR_card]; omega
       dsimp only [Q₂, Ks₂] at *; omega
     have hUR_eq : U_R.card = countGe a u - 1 - mR - Q₁ := by rw [hUR_card]; omega
-    dsimp only [mR, Q₁, Q₂, Ks₂, B_cap] at *; omega
+    dsimp only [mR, Q₁, Q₂, Ks₂] at *; omega
+
+/-- Multi-component smart-`U_K` obstruction (Red side): adds per-component `gap2Q` gains from
+ALL `K ∈ Ks₁` and ALL `K ∈ Ks₂` directly onto `tauAB H (u - 1) (v - 1)`. -/
+theorem lemma43_multi_smart {N u v t : ℕ} {G : SimpleGraph (Fin N)}
+    {a b : List ℕ} (ha : IsValidSeq a) (_hb : IsValidSeq b)
+    (hArr : Arrows G (starForestL a) (starForestL b))
+    {Ks : List (Finset (Fin N))} (hdisj : Ks.Pairwise Disjoint)
+    {K_star : Finset (Fin N)} (hK : K_star ∈ Ks)
+    {Ks₁ : Finset (Finset (Fin N))} (hKs₁ : Ks₁ ⊆ Ks.toFinset.erase K_star)
+    {X : Finset (Fin N)} {bf : Finset (Fin N) → ℕ}
+    (hbf : ∀ K ∈ Ks, ∑ x ∈ K, (delIntEdgesList G Ks).degree x ≤ bf K)
+    (hu2 : 2 ≤ u) (hv1 : 1 ≤ v) (ht_le : t ≤ K_star.card)
+    (hgt_a : starPackCapGe a u (K_star.card - t + (noTrigBCap (bf K_star) u v - t)) +
+        (∑ K ∈ Ks₁, (K.card + bf K) / (u + 1)) < countGe a u)
+    (hgt_b : (∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, (K.card + bf K) / (v + 1)) +
+        X.card + t < countGe b v) :
+    let H := deleteVertsEdges (delIntEdgesList G Ks) X
+    let Ks₂ := (Ks.toFinset.erase K_star) \ Ks₁
+    let Q₁ := ∑ K ∈ Ks₁, (K.card + bf K) / (u + 1)
+    let Q₂ := ∑ K ∈ Ks₂, (K.card + bf K) / (v + 1)
+    let mR := starPackCapGe a u (K_star.card - t + (noTrigBCap (bf K_star) u v - t))
+    countGe a u + countGe b v ≤ mR + Q₁ + Q₂ + X.card + t + 1 + tauAB H (u - 1) (v - 1) := by
+  intro H Ks₂ Q₁ Q₂ mR
+  obtain ⟨U, hUcol, hUcard⟩ := exists_min_tauAB H (u - 1) (v - 1)
+  have hbstar : ∑ x ∈ K_star, (delIntEdgesList G Ks).degree x ≤ bf K_star := hbf K_star hK
+  obtain ⟨R₀, _, hR₀deg, hB₀deg, hR₀_bdry⟩ := exists_ab_coloring_bdry_le hbstar hUcol
+  rw [← hUcard]
+  exact multi_smart_of_coloring ha hArr hdisj hK hKs₁ hbf hR₀deg hB₀deg
+    hR₀_bdry hu2 hv1 ht_le hgt_a hgt_b
 
 /-- Symmetric Blue-side multi-component smart-`U_K` obstruction. -/
 theorem lemma43_multi_smart_symm {N u v t : ℕ} {G : SimpleGraph (Fin N)}

@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap3.Leaf3.Gap3Leaf3Common
 public import Erdos561.Gap2.CaseII.Gap2CaseIIRemW
 
 @[expose] public section

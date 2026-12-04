@@ -283,43 +283,4 @@ theorem greedy_peel_abel_exp_arith {M q S E : ℕ} (_hM1 : 1 ≤ M)
     have hlog := Nat.le_log_of_pow_le (by omega : 1 < 2) hpow_le_M
     omega
 
-/-- Translates `greedy_peel_abel_exp_arith` and `M * (tau - off) ≤ 2 * ∑_{i < q} e_i` into
-`S + tau ≤ E + (Nat.log 2 M + 1 + off)` for any `M ≥ 2` and `off ∈ ℕ`. -/
-theorem greedy_peel_exp_tau_close {M q S E tau off : ℕ} (hM2 : 2 ≤ M)
-    (e : ℕ → ℕ)
-    (he_le : ∀ i < q, e i ≤ M / 2)
-    (htau : M * (tau - off) ≤ 2 * ∑ i ∈ Finset.range q, e i)
-    (hres : ∃ m ≤ q, S + ∑ i ∈ Finset.range m, e i ≤ E ∧ (m = q ∨ q - m ≤ Nat.log 2 M + 1)) :
-    S + tau ≤ E + (Nat.log 2 M + 1 + off) := by
-  rcases hres with ⟨m, hmq, hbank, hqm⟩
-  rcases hqm with rfl | hdiff
-  · have htau_le : tau - off ≤ ∑ i ∈ Finset.range m, e i := by
-      have h1 : M * (tau - off) ≤ M * ∑ i ∈ Finset.range m, e i :=
-        le_trans htau (Nat.mul_le_mul_right _ (by omega))
-      exact Nat.le_of_mul_le_mul_left h1 (by omega)
-    omega
-  · have hsplit : ∑ i ∈ Finset.range q, e i =
-        (∑ i ∈ Finset.range m, e i) + ∑ i ∈ Finset.Ico m q, e i := by
-      have hu : Finset.range q = Finset.range m ∪ Finset.Ico m q := by
-        ext x; simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]; omega
-      have hd : Disjoint (Finset.range m) (Finset.Ico m q) := by
-        rw [Finset.disjoint_left]; intro x h1 h2
-        have := Finset.mem_range.mp h1; have := (Finset.mem_Ico.mp h2).1; omega
-      rw [hu, Finset.sum_union hd]
-    have hdrop_le : ∑ i ∈ Finset.Ico m q, e i ≤ (q - m) * (M / 2) := by
-      calc ∑ i ∈ Finset.Ico m q, e i ≤ ∑ _i ∈ Finset.Ico m q, (M / 2) :=
-            Finset.sum_le_sum (fun i hi => he_le i (Finset.mem_Ico.mp hi).2)
-        _ = (q - m) * (M / 2) := by simp [Nat.card_Ico]
-    have hdrop2 : 2 * ∑ i ∈ Finset.Ico m q, e i ≤ M * (Nat.log 2 M + 1) := by
-      calc 2 * ∑ i ∈ Finset.Ico m q, e i ≤ 2 * ((q - m) * (M / 2)) := Nat.mul_le_mul_left 2 hdrop_le
-        _ = (q - m) * (2 * (M / 2)) := by ring
-        _ ≤ (Nat.log 2 M + 1) * M := Nat.mul_le_mul hdiff (by omega)
-        _ = M * (Nat.log 2 M + 1) := Nat.mul_comm _ _
-    have h2t : 2 * ∑ i ∈ Finset.range m, e i ≤ M * ∑ i ∈ Finset.range m, e i :=
-      Nat.mul_le_mul_right (∑ i ∈ Finset.range m, e i) (by omega)
-    have hMtau : M * (tau - off) ≤ M * ((∑ i ∈ Finset.range m, e i) + (Nat.log 2 M + 1)) := by
-      rw [Nat.mul_add]; omega
-    have htau_le := Nat.le_of_mul_le_mul_left hMtau (by omega : 0 < M)
-    omega
-
 end Erdos561

@@ -43,6 +43,18 @@ theorem hasABColoring_of_deg_lt {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRe
   rw [hCs_empty, Finset.card_empty] at hviol
   omega
 
+open scoped Classical in
+/-- A strict bound by the sum of the two degree caps gives a coloring, including zero caps. -/
+theorem hasABColoring_of_deg_lt_add {N : ℕ} {H : SimpleGraph (Fin N)} {α β : ℕ}
+    (hdeg : ∀ v : Fin N, H.degree v < α + β) : HasABColoring H α β := by
+  by_cases hα : α = 0
+  · subst α
+    exact hasABColoring_left_zero H β (fun v => by have := hdeg v; omega)
+  by_cases hβ : β = 0
+  · subst β
+    exact hasABColoring_right_zero H α (fun v => by have := hdeg v; omega)
+  exact hasABColoring_of_deg_lt H α β (by omega) (by omega) hdeg
+
 /-! ### 2. Matching Number & Gallai Factor-Criticality via `SimpleGraph.tutte` -/
 
 /-- `HasMatchingOfSize G q` means `G` contains a matching `M ≤ G` of exact cardinality `q`. -/
@@ -61,6 +73,84 @@ lemma matching_twice_card_le {N : ℕ} (M : SimpleGraph (Fin N)) [DecidableRel M
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul, mul_one] at hle
   omega
 
+/-- Matching edges that meet a cover cost at most one per cover vertex.
+Each remaining component supplies at most half its vertices in matching edges. -/
+lemma matching_card_le_cover_add_components {N : ℕ} (G M : SimpleGraph (Fin N)) [DecidableRel M.Adj]
+    (hMG : M ≤ G) (hM : ∀ v, M.degree v ≤ 1) (A U : Finset (Fin N))
+    (S : Finset ((⊤ : G.Subgraph).deleteVerts (A : Set _)).coe.ConnectedComponent)
+    (covered : ∀ u v, M.Adj u v → u ∈ U ∨ v ∈ U ∨
+      ∃ (hu : u ∉ A) (_hv : v ∉ A),
+        ((⊤ : G.Subgraph).deleteVerts (A : Set _)).coe.connectedComponentMk ⟨u, ⟨trivial, hu⟩⟩ ∈ S) :
+    M.edgeSet.ncard ≤ U.card + ∑ C ∈ S, C.supp.ncard / 2 := by
+  classical
+  let H := ((⊤ : G.Subgraph).deleteVerts (A : Set _)).coe
+  let project (C : H.ConnectedComponent) : C.supp ↪ Fin N :=
+    (Function.Embedding.subtype (· ∈ C.supp)).trans (Function.Embedding.subtype _)
+  let inside (C : H.ConnectedComponent) := M.comap (project C)
+  let edges (C : H.ConnectedComponent) := (inside C).edgeFinset.map (project C).sym2Map
+  have cover : M.edgeFinset ⊆ U.biUnion (fun u => M.incidenceFinset u) ∪ S.biUnion edges := by
+    intro e he
+    induction e using Sym2.ind with
+    | _ u v =>
+      have adj := mem_edgeFinset.mp he
+      rcases covered u v adj with hu | hv | ⟨hu, hv, hC⟩
+      · exact Finset.mem_union_left _ (Finset.mem_biUnion.mpr ⟨u, hu,
+          (M.mem_incidenceFinset ..).mpr ⟨adj, Sym2.mem_mk_left ..⟩⟩)
+      · exact Finset.mem_union_left _ (Finset.mem_biUnion.mpr ⟨v, hv,
+          (M.mem_incidenceFinset ..).mpr ⟨adj, Sym2.mem_mk_right ..⟩⟩)
+      · let x : ((⊤ : G.Subgraph).deleteVerts (A : Set _)).verts := ⟨u, ⟨trivial, hu⟩⟩
+        let y : ((⊤ : G.Subgraph).deleteVerts (A : Set _)).verts := ⟨v, ⟨trivial, hv⟩⟩
+        let C := H.connectedComponentMk x
+        have hy : y ∈ C.supp := C.mem_supp_of_adj_mem_supp (u := x) rfl ⟨x.2, y.2, hMG adj⟩
+        exact Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨C, hC, Finset.mem_map.mpr
+          ⟨s(⟨x, rfl⟩, ⟨y, hy⟩), mem_edgeFinset.mpr adj, rfl⟩⟩)
+  have cover_count : (U.biUnion (fun u => M.incidenceFinset u)).card ≤ U.card := calc
+    _ ≤ ∑ u ∈ U, (M.incidenceFinset u).card := Finset.card_biUnion_le
+    _ ≤ ∑ _u ∈ U, 1 := Finset.sum_le_sum (fun u _ => (M.card_incidenceFinset_eq_degree u) ▸ hM u)
+    _ = U.card := by simp
+  have inside_count (C : H.ConnectedComponent) : (edges C).card ≤ C.supp.ncard / 2 := by
+    have deg (x : C.supp) : (inside C).degree x ≤ 1 := by
+      rw [← card_neighborFinset_eq_degree, Finset.card_le_one]
+      intro a ha b hb
+      apply (project C).injective
+      apply Finset.card_le_one.mp ((M.card_neighborFinset_eq_degree (project C x)) ▸ hM _)
+      · exact (mem_neighborFinset ..).mpr ((mem_neighborFinset (inside C) x a).mp ha)
+      · exact (mem_neighborFinset ..).mpr ((mem_neighborFinset (inside C) x b).mp hb)
+    have hand := (inside C).sum_degrees_eq_twice_card_edges
+    have bound : ∑ x : C.supp, (inside C).degree x ≤ C.supp.ncard := calc
+      _ ≤ ∑ _x : C.supp, 1 := Finset.sum_le_sum (fun x _ => deg x)
+      _ = _ := by rw [← Nat.card_coe_set_eq, Nat.card_eq_fintype_card]; simp
+    simp only [edges, Finset.card_map]
+    omega
+  rw [← M.coe_edgeFinset, Set.ncard_coe_finset]
+  exact (Finset.card_le_card cover).trans ((Finset.card_union_le ..).trans
+    (Nat.add_le_add cover_count (Finset.card_biUnion_le.trans (Finset.sum_le_sum (fun C _ => inside_count C)))))
+
+open Classical in
+/-- Pairing vertices within each component leaves one vertex for each odd component. -/
+lemma twice_component_half_sum_add_odd {N : ℕ} (G : SimpleGraph (Fin N)) (U : Finset (Fin N)) :
+    2 * (∑ C : ((⊤ : G.Subgraph).deleteVerts (U : Set _)).coe.ConnectedComponent, C.supp.ncard / 2)
+      + oddCompCount G U = N - U.card := by
+  classical
+  let H := ((⊤ : G.Subgraph).deleteVerts (U : Set _)).coe
+  have total : ∑ C : H.ConnectedComponent, C.supp.ncard = N - U.card := by
+    have partition : (Finset.univ : Finset H.ConnectedComponent).biUnion (fun C => C.supp.toFinset) =
+        Finset.univ := by ext v; simp [ConnectedComponent.mem_supp_iff]
+    have count := congrArg Finset.card partition
+    rw [Finset.card_biUnion (fun A _ B _ ne => Set.disjoint_toFinset.mpr
+      (pairwise_disjoint_supp_connectedComponent H ne)), Finset.card_univ] at count
+    simp only [← Set.ncard_eq_toFinset_card'] at count
+    rw [count, ← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
+    change (Set.univ \ (U : Set (Fin N))).ncard = _
+    rw [Set.ncard_sdiff (Set.subset_univ _) (Set.toFinite _), Set.ncard_univ, Nat.card_fin,
+      Set.ncard_coe_finset]
+  have odd_count : ∑ C : H.ConnectedComponent, (if Odd C.supp.ncard then 1 else 0) = oddCompCount G U := by
+    unfold oddCompCount
+    rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul, mul_one, Set.ncard_eq_toFinset_card']
+    congr 1; ext C; simp [SimpleGraph.oddComponents]
+  rw [← odd_count, Finset.mul_sum, ← Finset.sum_add_distrib, ← total]
+  exact Finset.sum_congr rfl (fun C _ => by split_ifs <;> simp_all only [Nat.odd_iff] <;> omega)
+
 /-- **Tutte–Berge Upper Bound (Easy Direction)**:
 For any subset `U : Finset (Fin N)` and any matching `M ≤ G`,
 `2 * e(M) + oddCompCount G U ≤ N + U.card`. -/
@@ -68,140 +158,15 @@ lemma matching_card_add_oddCompCount_le {N : ℕ} (G M : SimpleGraph (Fin N)) [D
     (hMG : M ≤ G) (hM : ∀ v : Fin N, M.degree v ≤ 1) (U : Finset (Fin N)) :
     2 * M.edgeSet.ncard + oddCompCount G U ≤ N + U.card := by
   classical
-  let G₁ := ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).coe
-  let OddC : Finset G₁.ConnectedComponent := G₁.oddComponents.toFinset
-  have hOddC_card : oddCompCount G U = OddC.card := by
-    unfold oddCompCount; rw [Set.ncard_eq_toFinset_card']
-  have hK_dich : ∀ K ∈ OddC,
-      (∃ x : ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).verts,
-        x ∈ K.supp ∧ ∃ u ∈ U, M.Adj x.1 u) ∨
-      (∃ x : ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).verts,
-        x ∈ K.supp ∧ M.degree x.1 = 0) := by
-    intro K hK
-    by_contra hneither
-    push Not at hneither
-    rcases hneither with ⟨hnoU, hno0⟩
-    let S_K : Finset (Fin N) := K.supp.toFinset.image Subtype.val
-    have hSK_card : S_K.card = K.supp.ncard := by
-      rw [Finset.card_image_of_injective _ Subtype.val_injective, ← Set.ncard_eq_toFinset_card']
-    have hSK_odd : Odd S_K.card := by
-      rw [hSK_card]
-      have hm : K ∈ G₁.oddComponents := Set.mem_toFinset.mp hK
-      simpa [SimpleGraph.oddComponents] using hm
-    have hM_closed : ∀ v ∈ S_K, ∀ w : Fin N, M.Adj v w → w ∈ S_K := by
-      intro v hv w hvw
-      rcases Finset.mem_image.mp hv with ⟨x, hx, rfl⟩
-      have hxK : x ∈ K.supp := Set.mem_toFinset.mp hx
-      have hw_notU : w ∉ U := fun hwU => hnoU x hxK w hwU hvw
-      let y : ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).verts :=
-        ⟨w, by simp [hw_notU]⟩
-      have hxy : G₁.Adj x y := ⟨x.2, y.2, hMG hvw⟩
-      have hyK : y ∈ K.supp := by
-        rw [ConnectedComponent.mem_supp_iff] at hxK ⊢
-        exact (ConnectedComponent.eq.mpr hxy.reachable.symm).trans hxK
-      exact Finset.mem_image.mpr ⟨y, Set.mem_toFinset.mpr hyK, rfl⟩
-    have hM_deg1 : ∀ v ∈ S_K, M.degree v = 1 := by
-      intro v hv
-      rcases Finset.mem_image.mp hv with ⟨x, hx, rfl⟩
-      have h1 := hM x.1
-      have h2 := hno0 x (Set.mem_toFinset.mp hx)
-      omega
-    let M_K : SimpleGraph S_K := M.induce (S_K : Set (Fin N))
-    have hdeg_eq : ∀ v : S_K, M_K.degree v = 1 := by
-      intro v
-      rw [← M_K.card_neighborFinset_eq_degree v]
-      have hbij : (M_K.neighborFinset v).card = (M.neighborFinset v.1).card := by
-        refine Finset.card_bij (fun w _ => w.1) ?_ ?_ ?_
-        · intro w hw; rw [mem_neighborFinset] at hw ⊢; exact hw
-        · intro w₁ _ w₂ _ h; exact Subtype.ext h
-        · intro w hw
-          rw [mem_neighborFinset] at hw
-          exact ⟨⟨w, hM_closed v.1 v.2 w hw⟩, (mem_neighborFinset _ _ _).mpr hw, rfl⟩
-      rw [hbij, M.card_neighborFinset_eq_degree v.1, hM_deg1 v.1 v.2]
-    have heven : Even S_K.card := by
-      have hhand := M_K.sum_degrees_eq_twice_card_edges
-      have hsum : ∑ v : S_K, M_K.degree v = S_K.card := by
-        calc ∑ v : S_K, M_K.degree v = ∑ _v : S_K, 1 := Finset.sum_congr rfl (fun v _ => hdeg_eq v)
-          _ = S_K.card := by simp
-      rw [hsum] at hhand
-      exact ⟨M_K.edgeFinset.card, by omega⟩
-    rcases hSK_odd with ⟨a, ha⟩
-    rcases heven with ⟨b, hb⟩
-    omega
-  let OddHitU : Finset G₁.ConnectedComponent :=
-    OddC.filter (fun K => ∃ x : ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).verts,
-      x ∈ K.supp ∧ ∃ u ∈ U, M.Adj x.1 u)
-  let OddZero : Finset G₁.ConnectedComponent := OddC \ OddHitU
-  have hHitU_le : OddHitU.card ≤ U.card := by
-    have hch : ∀ K : {c : G₁.ConnectedComponent // c ∈ OddHitU},
-        ∃ u ∈ U, ∃ x : ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).verts, x ∈ K.1.supp ∧ M.Adj x.1 u := by
-      rintro ⟨K, hK⟩
-      obtain ⟨x, hx, u, hu, hadj⟩ := (Finset.mem_filter.mp hK).2
-      exact ⟨u, hu, x, hx, hadj⟩
-    choose fU hfU_mem fX hfX_supp hfX_adj using hch
-    have hfU_inj : Function.Injective fU := by
-      intro K₁ K₂ heq
-      have h1 : M.Adj (fU K₁) (fX K₁).1 := (hfX_adj K₁).symm
-      have h2 : M.Adj (fU K₁) (fX K₂).1 := heq ▸ (hfX_adj K₂).symm
-      have hfx_eq : (fX K₁).1 = (fX K₂).1 := by
-        by_contra hne
-        have hsub : {(fX K₁).1, (fX K₂).1} ⊆ M.neighborFinset (fU K₁) := by
-          intro z hz; rw [Finset.mem_insert, Finset.mem_singleton] at hz
-          rw [mem_neighborFinset]; rcases hz with rfl | rfl; exact h1; exact h2
-        have hcard := Finset.card_le_card hsub
-        rw [Finset.card_pair hne, M.card_neighborFinset_eq_degree] at hcard
-        have := hM (fU K₁); omega
-      have hsub_eq : fX K₁ = fX K₂ := Subtype.ext hfx_eq
-      have hK1 : G₁.connectedComponentMk (fX K₁) = K₁.1 := by
-        have := hfX_supp K₁; rwa [ConnectedComponent.mem_supp_iff] at this
-      have hK2 : G₁.connectedComponentMk (fX K₂) = K₂.1 := by
-        have := hfX_supp K₂; rwa [ConnectedComponent.mem_supp_iff] at this
-      exact Subtype.ext (hK1.symm.trans (hsub_eq ▸ hK2))
-    calc OddHitU.card = Fintype.card {c : G₁.ConnectedComponent // c ∈ OddHitU} := (Fintype.card_coe _).symm
-      _ = (Finset.univ.image fU).card := by rw [Finset.card_image_of_injective _ hfU_inj, Finset.card_univ]
-      _ ≤ U.card := Finset.card_le_card (fun u hu => by rcases Finset.mem_image.mp hu with ⟨K, _, rfl⟩; exact hfU_mem K)
-  let Z : Finset (Fin N) := Finset.univ.filter (fun v => M.degree v = 0)
-  have hZero_le : OddZero.card ≤ Z.card := by
-    have hch : ∀ K : {c : G₁.ConnectedComponent // c ∈ OddZero},
-        ∃ x : ((⊤ : G.Subgraph).deleteVerts (U : Set (Fin N))).verts, x ∈ K.1.supp ∧ M.degree x.1 = 0 := by
-      rintro ⟨K, hK⟩
-      have h1 := Finset.mem_sdiff.mp hK
-      rcases hK_dich K h1.1 with hhit | hzero
-      · exact absurd (Finset.mem_filter.mpr ⟨h1.1, hhit⟩) h1.2
-      · exact hzero
-    choose fZ hfZ_supp hfZ_deg using hch
-    have hfZ_inj : Function.Injective (fun K => (fZ K).1) := by
-      intro K₁ K₂ heq
-      have hsub_eq : fZ K₁ = fZ K₂ := Subtype.ext heq
-      have hK1 : G₁.connectedComponentMk (fZ K₁) = K₁.1 := by
-        have := hfZ_supp K₁; rwa [ConnectedComponent.mem_supp_iff] at this
-      have hK2 : G₁.connectedComponentMk (fZ K₂) = K₂.1 := by
-        have := hfZ_supp K₂; rwa [ConnectedComponent.mem_supp_iff] at this
-      exact Subtype.ext (hK1.symm.trans (hsub_eq ▸ hK2))
-    calc OddZero.card = Fintype.card {c : G₁.ConnectedComponent // c ∈ OddZero} := (Fintype.card_coe _).symm
-      _ = (Finset.univ.image (fun K => (fZ K).1)).card := by
-            rw [Finset.card_image_of_injective _ hfZ_inj, Finset.card_univ]
-      _ ≤ Z.card := Finset.card_le_card (fun v hv => by
-            rcases Finset.mem_image.mp hv with ⟨K, _, rfl⟩
-            exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hfZ_deg K⟩)
-  have hZ_bound : 2 * M.edgeSet.ncard + Z.card ≤ N := by
-    have hhand : ∑ v : Fin N, M.degree v = 2 * M.edgeSet.ncard := by
-      rw [M.sum_degrees_eq_twice_card_edges, ← Set.ncard_coe_finset, M.coe_edgeFinset]
-    have hsum_le : ∑ v : Fin N, (M.degree v + if v ∈ Z then 1 else 0) ≤ N := by
-      calc ∑ v : Fin N, (M.degree v + if v ∈ Z then 1 else 0)
-          ≤ ∑ _v : Fin N, 1 := by
-            apply Finset.sum_le_sum; intro v _
-            split_ifs with hv
-            · have := (Finset.mem_filter.mp hv).2; omega
-            · have := hM v; omega
-        _ = N := by simp
-    rw [Finset.sum_add_distrib, Finset.sum_ite_mem, Finset.univ_inter] at hsum_le
-    simp only [Finset.sum_const, smul_eq_mul, mul_one] at hsum_le
-    omega
-  have hOdd_split : OddC.card = OddHitU.card + OddZero.card := by
-    have hsub : OddHitU ⊆ OddC := Finset.filter_subset _ _
-    have := Finset.card_sdiff_add_card_eq_card hsub
-    dsimp only [OddZero]; omega
+  have cover := matching_card_le_cover_add_components G M hMG hM U U Finset.univ (by
+    intro u v _
+    by_cases hu : u ∈ U
+    · exact Or.inl hu
+    by_cases hv : v ∈ U
+    · exact Or.inr (Or.inl hv)
+    exact Or.inr (Or.inr ⟨hu, hv, Finset.mem_univ _⟩))
+  have paired := twice_component_half_sum_add_odd G U
+  have size : U.card ≤ N := by simpa using Finset.card_le_univ U
   omega
 
 /-- Helper: isomorphic finite graphs have the same number of odd connected components. -/
@@ -209,53 +174,17 @@ lemma oddComponents_ncard_eq_of_iso {V W : Type*} [Fintype V] [Fintype W]
     {G₁ : SimpleGraph V} {G₂ : SimpleGraph W} (iso : G₁ ≃g G₂) :
     G₁.oddComponents.ncard = G₂.oddComponents.ncard := by
   classical
-  let f : G₁.ConnectedComponent → G₂.ConnectedComponent := ConnectedComponent.map iso.toHom
-  let g : G₂.ConnectedComponent → G₁.ConnectedComponent := ConnectedComponent.map iso.symm.toHom
-  have hfg : ∀ C : G₂.ConnectedComponent, f (g C) = C := by
-    intro C; obtain ⟨w, rfl⟩ := C.exists_rep
-    change ConnectedComponent.map iso.toHom (ConnectedComponent.map iso.symm.toHom (G₂.connectedComponentMk w)) = _
-    rw [ConnectedComponent.map_mk, ConnectedComponent.map_mk]
-    exact congrArg G₂.connectedComponentMk (iso.apply_symm_apply w)
-  have hgf : ∀ C : G₁.ConnectedComponent, g (f C) = C := by
-    intro C; obtain ⟨v, rfl⟩ := C.exists_rep
-    change ConnectedComponent.map iso.symm.toHom (ConnectedComponent.map iso.toHom (G₁.connectedComponentMk v)) = _
-    rw [ConnectedComponent.map_mk, ConnectedComponent.map_mk]
-    exact congrArg G₁.connectedComponentMk (iso.symm_apply_apply v)
-  have hf_inj : Function.Injective f := Function.LeftInverse.injective hgf
-  have hg_inj : Function.Injective g := Function.LeftInverse.injective hfg
-  have hsupp_f : ∀ C : G₁.ConnectedComponent, (f C).supp = iso '' C.supp := by
-    intro C; ext w
-    simp only [ConnectedComponent.mem_supp_iff, Set.mem_image]
-    constructor
-    · intro hw
-      refine ⟨iso.symm w, ?_, iso.apply_symm_apply w⟩
-      have h1 : f (G₁.connectedComponentMk (iso.symm w)) = f C := by
-        change ConnectedComponent.map iso.toHom (G₁.connectedComponentMk (iso.symm w)) = f C
-        rw [ConnectedComponent.map_mk]; simpa using hw
-      exact hf_inj h1
-    · rintro ⟨v, hv, rfl⟩
-      rw [← hv]; exact ConnectedComponent.map_mk iso.toHom v
-  have hsupp_g : ∀ C : G₂.ConnectedComponent, (g C).supp = iso.symm '' C.supp := by
-    intro C; ext v
-    simp only [ConnectedComponent.mem_supp_iff, Set.mem_image]
-    constructor
-    · intro hv
-      refine ⟨iso v, ?_, iso.symm_apply_apply v⟩
-      have h1 : g (G₂.connectedComponentMk (iso v)) = g C := by
-        change ConnectedComponent.map iso.symm.toHom (G₂.connectedComponentMk (iso v)) = g C
-        rw [ConnectedComponent.map_mk]; simpa using hv
-      exact hg_inj h1
-    · rintro ⟨w, hw, rfl⟩
-      rw [← hw]; exact ConnectedComponent.map_mk iso.symm.toHom w
-  refine Set.ncard_congr (fun C _ => f C) ?_ (fun C₁ _ C₂ _ h => hf_inj h) ?_
-  · intro C hC
-    change Odd (f C).supp.ncard
-    rw [hsupp_f C, Set.ncard_image_of_injective _ iso.injective]
-    exact hC
-  · intro C hC
-    refine ⟨g C, ?_, hfg C⟩
-    change Odd (g C).supp.ncard
-    rw [hsupp_g C, Set.ncard_image_of_injective _ iso.symm.injective]
-    exact hC
+  have card (C : G₁.ConnectedComponent) : C.supp.ncard =
+      (iso.connectedComponentEquiv C).supp.ncard := by
+    simpa only [← Nat.card_coe_set_eq] using Nat.card_congr (ConnectedComponent.isoEquivSupp iso C)
+  exact Set.ncard_congr (fun C _ => iso.connectedComponentEquiv C)
+    (fun C h => (card C ▸ h : Odd (iso.connectedComponentEquiv C).supp.ncard))
+    (fun _ _ _ _ h => iso.connectedComponentEquiv.injective h) (by
+      intro C hC
+      obtain ⟨B, rfl⟩ := iso.connectedComponentEquiv.surjective C
+      refine ⟨B, ?_, rfl⟩
+      change Odd B.supp.ncard
+      rw [card B]
+      exact hC)
 
 end Erdos561

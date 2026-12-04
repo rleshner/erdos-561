@@ -32,59 +32,14 @@ lemma matchingNum_starCover_sup_le {N : ℕ} (G R_H : SimpleGraph (Fin N)) (S_to
         loopless := ⟨fun x h => G.loopless.irrefl x h.1⟩ }
     matchingNum (R_S ⊔ R_H) ≤ S_tot.card + matchingNum R_H := by
   intro R_S
-  obtain ⟨M, hMle, hMdeg, hMc⟩ := hasMatchingOfSize_matchingNum (R_S ⊔ R_H)
-  let M_S := M ⊓ R_S; let M_H := M ⊓ R_H
-  have hMH_le : M_H.edgeSet.ncard ≤ matchingNum R_H :=
-    le_matchingNum_of_hasMatchingOfSize ⟨M_H, inf_le_right,
-      fun w => by convert le_trans (degree_le_of_le (v := w) inf_le_left) (hMdeg w), rfl⟩
-  have hMS_le : M_S.edgeSet.ncard ≤ S_tot.card := by
-    have hex : ∀ e ∈ M_S.edgeFinset, ∃ u ∈ S_tot, u ∈ e := fun e he => by
-      revert he; induction e using Sym2.ind with | _ a b =>
-      intro he
-      rcases (mem_edgeFinset.mp he).2.2 with ha' | hb'
-      · exact ⟨a, ha', Sym2.mem_mk_left a b⟩
-      · exact ⟨b, hb', Sym2.mem_mk_right a b⟩
-    choose f hfS hfe using hex
-    by_cases hne : M_S.edgeFinset.Nonempty
-    · obtain ⟨e0, he0⟩ := hne
-      have hinj : Set.InjOn (fun e => if h : e ∈ M_S.edgeFinset then f e h else f e0 he0)
-          (M_S.edgeFinset : Set (Sym2 (Fin N))) := by
-        intro e1 he1 e2 he2 hEq
-        have he1' := Finset.mem_coe.mp he1; have he2' := Finset.mem_coe.mp he2
-        dsimp only at hEq; rw [dif_pos he1', dif_pos he2'] at hEq
-        set u := f e1 he1'
-        have hu1 : u ∈ e1 := hfe e1 he1'; have hu2 : u ∈ e2 := hEq ▸ hfe e2 he2'
-        have hnb : ∀ e ∈ M_S.edgeFinset, u ∈ e → ∃ z, M.Adj u z ∧ e = s(u, z) := by
-          intro e heM hue; revert heM hue; induction e using Sym2.ind with | _ a' b' =>
-          intro heM hue; have h' : M.Adj a' b' := (mem_edgeFinset.mp heM).1
-          rcases Sym2.mem_iff.mp hue with rfl | rfl
-          · exact ⟨b', h', rfl⟩
-          · exact ⟨a', h'.symm, Sym2.eq_swap⟩
-        rcases hnb e1 he1' hu1 with ⟨w1, hw1, heq1⟩
-        rcases hnb e2 he2' hu2 with ⟨w2, hw2, heq2⟩
-        have hcard1 : (M.neighborFinset u).card ≤ 1 := by rw [M.card_neighborFinset_eq_degree]; exact hMdeg u
-        have hw12 : w1 = w2 := Finset.card_le_one.mp hcard1 w1 ((mem_neighborFinset ..).mpr hw1)
-          w2 ((mem_neighborFinset ..).mpr hw2)
-        rw [heq1, heq2, hw12]
-      have hc := Finset.card_le_card_of_injOn _ (fun e he => by
-        have he' := Finset.mem_coe.mp he; rw [dif_pos he']
-        exact Finset.mem_coe.mpr (hfS e he')) hinj
-      have hEqM : M_S.edgeFinset.card = M_S.edgeSet.ncard := by rw [← M_S.coe_edgeFinset, Set.ncard_coe_finset]
-      omega
-    · rw [Finset.not_nonempty_iff_eq_empty] at hne
-      have hEqM : M_S.edgeFinset.card = M_S.edgeSet.ncard := by rw [← M_S.coe_edgeFinset, Set.ncard_coe_finset]
-      rw [hne] at hEqM; simp at hEqM; omega
-  have hcov : M.edgeFinset ⊆ M_S.edgeFinset ∪ M_H.edgeFinset := fun e he => by
-    revert he; induction e using Sym2.ind with | _ a b =>
-    intro he; have hab := mem_edgeFinset.mp he
-    rcases hMle hab with h1 | h2
-    · exact Finset.mem_union_left _ (mem_edgeFinset.mpr ⟨hab, h1⟩)
-    · exact Finset.mem_union_right _ (mem_edgeFinset.mpr ⟨hab, h2⟩)
-  have hc := le_trans (Finset.card_le_card hcov) (Finset.card_union_le ..)
-  have h1 : M.edgeFinset.card = M.edgeSet.ncard := by rw [← M.coe_edgeFinset, Set.ncard_coe_finset]
-  have h2 : M_S.edgeFinset.card = M_S.edgeSet.ncard := by rw [← M_S.coe_edgeFinset, Set.ncard_coe_finset]
-  have h3 : M_H.edgeFinset.card = M_H.edgeSet.ncard := by rw [← M_H.coe_edgeFinset, Set.ncard_coe_finset]
-  omega
+  have outside : deleteVertsEdges (R_S ⊔ R_H) S_tot ≤ R_H := by
+    intro x y h
+    rcases h.1 with ⟨_, hx | hy⟩ | edge
+    · exact (h.2.1 hx).elim
+    · exact (h.2.2 hy).elim
+    · exact edge
+  exact (matchingNum_le_card_add_deleteVertsEdges _ _).trans
+    (Nat.add_le_add_left (matchingNum_mono outside) _)
 
 /-- Universal `H_out + b_2` blue `b_x` bound for any `S_X ⊆ X`, `S_U ⊆ U`, `R_H ≤ H_2`. -/
 theorem leaf2_bx_Hout_blue_of_S_RH {N D : ℕ} (hD : 4 ≤ D)
@@ -226,7 +181,7 @@ theorem leaf2_bx_eh_ub {N D : ℕ}
   · rw [if_neg hD1] at hcb ⊢; simp at hcb; omega
 
 /-- Helper: extract the `2 * EC` lower bound from `blue_bx_Hout_bound`'s LHS. -/
-private lemma bx_lhs_EC_ge {N D : ℕ} (hD : 4 ≤ D)
+lemma bx_lhs_EC_ge {N D : ℕ} (hD : 4 ≤ D)
     {K_star X : Finset (Fin N)} {Us : ℕ → Finset (Fin N)}
     {b_x : List ℕ} {a_x_len : ℕ} {C_T : Finset ℕ}
     (hCT_sub : C_T ⊆ Finset.Icc 3 D) (hCT_ne : C_T.Nonempty)

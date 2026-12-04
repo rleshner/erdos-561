@@ -33,46 +33,7 @@ section UniversalMatching
 lemma le_matchingNum_of_isContained_starForest {N s : ℕ} {R : SimpleGraph (Fin N)}
     {n : Fin s → ℕ} (hn1 : ∀ i, 1 ≤ n i) (h : (starForest s n).IsContained R) :
     s ≤ matchingNum R := by
-  classical
-  obtain ⟨c⟩ := h
-  let E : Finset (Sym2 (Fin N)) :=
-    (Finset.univ : Finset (Fin s)).image (fun i => s(c ⟨i, 0⟩, c ⟨i, (⟨0, hn1 i⟩ : Fin (n i)).succ⟩))
-  let M : SimpleGraph (Fin N) := SimpleGraph.fromEdgeSet (E : Set (Sym2 (Fin N)))
-  have hM_adj : ∀ u v : Fin N, M.Adj u v ↔ s(u, v) ∈ E := by
-    intro u v; simp only [M, fromEdgeSet_adj, Finset.mem_coe]
-    refine ⟨fun h' => h'.1, fun h' => ⟨h', ?_⟩⟩
-    rcases Finset.mem_image.mp h' with ⟨i, _, hEq⟩
-    have hadj := c.toHom.map_rel (starForest_adj_center_leaf i ⟨0, hn1 i⟩)
-    rw [Sym2.eq_iff] at hEq
-    rcases hEq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩; exact R.ne_of_adj hadj; exact (R.ne_of_adj hadj).symm
-  have hMle : M ≤ R := fun u v h' => by
-    rcases Finset.mem_image.mp ((hM_adj u v).mp h') with ⟨i, _, hEq⟩
-    have hadj := c.toHom.map_rel (starForest_adj_center_leaf i ⟨0, hn1 i⟩)
-    rw [Sym2.eq_iff] at hEq
-    rcases hEq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩; exact hadj; exact hadj.symm
-  have hMdeg : ∀ v : Fin N, M.degree v ≤ 1 := by
-    intro v; rw [← M.card_neighborFinset_eq_degree]
-    by_contra hgt; push Not at hgt
-    obtain ⟨w₁, hw₁, w₂, hw₂, hne⟩ := Finset.one_lt_card.mp hgt
-    rw [mem_neighborFinset, hM_adj] at hw₁ hw₂
-    rcases Finset.mem_image.mp hw₁ with ⟨i₁, _, hEq₁⟩
-    rcases Finset.mem_image.mp hw₂ with ⟨i₂, _, hEq₂⟩
-    rw [Sym2.eq_iff] at hEq₁ hEq₂
-    rcases hEq₁ with ⟨hv1, hw1⟩ | ⟨hw1, hv1⟩ <;> rcases hEq₂ with ⟨hv2, hw2⟩ | ⟨hw2, hv2⟩
-    · have hi : i₁ = i₂ := congrArg Sigma.fst (c.injective (hv1.trans hv2.symm))
-      subst hi; exact hne (hw1.symm.trans hw2)
-    · have := congrArg (fun x : Σ i : Fin s, Fin (n i + 1) => x.2.val) (c.injective (hv1.trans hv2.symm)); simp at this
-    · have := congrArg (fun x : Σ i : Fin s, Fin (n i + 1) => x.2.val) (c.injective (hv1.trans hv2.symm)); simp at this
-    · have hi : i₁ = i₂ := congrArg Sigma.fst (c.injective (hv1.trans hv2.symm))
-      subst hi; exact hne (hw1.symm.trans hw2)
-  have hMcard : M.edgeSet.ncard = s := by
-    have hE_eq : M.edgeSet = (E : Set (Sym2 (Fin N))) := by
-      ext e; induction e using Sym2.ind with | _ u v => rw [mem_edgeSet, Finset.mem_coe, hM_adj]
-    rw [hE_eq, Set.ncard_coe_finset, Finset.card_image_of_injective]
-    · simp
-    · intro i₁ i₂ hEq; rw [Sym2.eq_iff] at hEq
-      rcases hEq with ⟨h1, _⟩ | ⟨h1, _⟩ <;> exact congrArg Sigma.fst (c.injective h1)
-  exact le_matchingNum_of_hasMatchingOfSize ⟨M, hMle, fun v => by convert hMdeg v, hMcard⟩
+  exact le_matchingNum_of_hasMatchingOfSize (exists_matching_of_isContained_starForest hn1 h)
 
 /-- Matching number of a subgraph `R ≤ G` whose edges are either incident to `U` or lie inside
 a component `C ∈ S` of `G - A` is at most `U.card + ∑ C ∈ S, C.supp.ncard / 2`. -/
@@ -87,123 +48,10 @@ lemma matchingNum_cover_union_comp_le {N : ℕ} (G R : SimpleGraph (Fin N))
           ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∈ S) :
     matchingNum R ≤ U.card + ∑ C ∈ S, C.supp.ncard / 2 := by
   classical
-  let G_A := ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).coe
-  obtain ⟨M, hMR, hMdeg, hMcard⟩ := hasMatchingOfSize_matchingNum R
-  let E_U : Finset (Sym2 (Fin N)) := M.edgeFinset.filter (fun e => ∃ u ∈ U, u ∈ e)
-  let E_C : G_A.ConnectedComponent → Finset (Sym2 (Fin N)) := fun C =>
-    (M.edgeFinset \ E_U).filter (fun e => ∃ x ∈ C.supp, x.1 ∈ e)
-  have hsub : M.edgeFinset ⊆ E_U ∪ S.biUnion E_C := by
-    intro e he; induction e using Sym2.ind with
-    | _ u v =>
-      by_cases hU : u ∈ U ∨ v ∈ U
-      · apply Finset.mem_union_left
-        refine Finset.mem_filter.mpr ⟨he, ?_⟩
-        rcases hU with hu | hv
-        · exact ⟨u, hu, Sym2.mem_mk_left _ _⟩
-        · exact ⟨v, hv, Sym2.mem_mk_right _ _⟩
-      · push Not at hU
-        apply Finset.mem_union_right
-        have hRuv : R.Adj u v := hMR (mem_edgeFinset.mp he)
-        have hnotEU : s(u, v) ∉ E_U := by
-          intro hmem; rcases (Finset.mem_filter.mp hmem).2 with ⟨z, hzU, hzm⟩
-          rw [Sym2.mem_iff] at hzm; rcases hzm with rfl | rfl; exact hU.1 hzU; exact hU.2 hzU
-        rcases hR_supp u v hRuv with huU | hvU | ⟨hu, _, hCmem⟩
-        · exact absurd huU hU.1
-        · exact absurd hvU hU.2
-        · refine Finset.mem_biUnion.mpr ⟨G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩, hCmem,
-            Finset.mem_filter.mpr ⟨Finset.mem_sdiff.mpr ⟨he, hnotEU⟩,
-              ⟨u, ⟨Set.mem_univ _, hu⟩⟩, by rw [ConnectedComponent.mem_supp_iff], Sym2.mem_mk_left _ _⟩⟩
-  have hEU_le : E_U.card ≤ U.card := by
-    have hch : ∀ e : {e // e ∈ E_U}, ∃ u ∈ U, u ∈ e.1 := fun e => (Finset.mem_filter.mp e.2).2
-    choose f hfU hfm using hch
-    have hf_inj : Function.Injective f := by
-      intro e₁ e₂ hEq
-      have hm1 : f e₁ ∈ e₁.1 := hfm e₁
-      have hm2 : f e₁ ∈ e₂.1 := hEq ▸ hfm e₂
-      have he1 : e₁.1 ∈ M.edgeFinset := (Finset.mem_filter.mp e₁.2).1
-      have he2 : e₂.1 ∈ M.edgeFinset := (Finset.mem_filter.mp e₂.2).1
-      apply Subtype.ext
-      rcases e₁ with ⟨e₁, _⟩; rcases e₂ with ⟨e₂, _⟩
-      induction e₁ using Sym2.ind with | _ a₁ b₁ =>
-      induction e₂ using Sym2.ind with | _ a₂ b₂ =>
-        have hadj1 : M.Adj a₁ b₁ := mem_edgeFinset.mp he1
-        have hadj2 : M.Adj a₂ b₂ := mem_edgeFinset.mp he2
-        dsimp only at hm1 hm2
-        rw [Sym2.mem_iff] at hm1 hm2
-        have huniq : ∀ x y₁ y₂ : Fin N, M.Adj x y₁ → M.Adj x y₂ → y₁ = y₂ := by
-          intro x y₁ y₂ h1 h2; by_contra hne
-          have hpair : ({y₁, y₂} : Finset (Fin N)) ⊆ M.neighborFinset x := by
-            intro z hz; rw [Finset.mem_insert, Finset.mem_singleton] at hz
-            rw [mem_neighborFinset]; rcases hz with rfl | rfl; exact h1; exact h2
-          have hle := Finset.card_le_card hpair
-          rw [Finset.card_pair hne, M.card_neighborFinset_eq_degree] at hle
-          have := hMdeg x; omega
-        rcases hm1 with h1 | h1 <;> rcases hm2 with h2 | h2
-        · rw [h1] at h2; subst h2; dsimp only; rw [huniq _ _ _ hadj1 hadj2]
-        · rw [h1] at h2; subst h2; dsimp only; rw [huniq _ _ _ hadj1 hadj2.symm, Sym2.eq_swap]
-        · rw [h1] at h2; subst h2; dsimp only; rw [huniq _ _ _ hadj1.symm hadj2, Sym2.eq_swap]
-        · rw [h1] at h2; subst h2; dsimp only; rw [huniq _ _ _ hadj1.symm hadj2.symm]
-    calc E_U.card = Fintype.card {e // e ∈ E_U} := (Fintype.card_coe _).symm
-      _ = (Finset.univ.image f).card := by rw [Finset.card_image_of_injective _ hf_inj, Finset.card_univ]
-      _ ≤ U.card := Finset.card_le_card (fun u hu => by rcases Finset.mem_image.mp hu with ⟨e, _, rfl⟩; exact hfU e)
-  have hEC_le : ∀ C ∈ S, (E_C C).card ≤ C.supp.ncard / 2 := by
-    intro C _
-    let MC : SimpleGraph C.supp.toFinset :=
-      { Adj := fun x y => M.Adj x.1.1 y.1.1
-        symm := ⟨fun _ _ h => h.symm⟩
-        loopless := ⟨fun x h => M.loopless.irrefl _ h⟩ }
-    have hMC_deg : ∀ x : C.supp.toFinset, MC.degree x ≤ 1 := by
-      intro x; rw [← MC.card_neighborFinset_eq_degree]
-      have hsub' : (MC.neighborFinset x).image (fun y => y.1.1) ⊆ M.neighborFinset x.1.1 := by
-        intro w hw; rcases Finset.mem_image.mp hw with ⟨y, hy, rfl⟩
-        exact (mem_neighborFinset M x.1.1 y.1.1).mpr ((mem_neighborFinset MC x y).mp hy)
-      have hinj : Function.Injective (fun y : C.supp.toFinset => y.1.1) :=
-        fun a b h => Subtype.ext (Subtype.ext h)
-      have h1 := Finset.card_le_card hsub'
-      rw [Finset.card_image_of_injective _ hinj, M.card_neighborFinset_eq_degree] at h1
-      exact le_trans h1 (hMdeg x.1.1)
-    have hEC_le_MC : (E_C C).card ≤ MC.edgeFinset.card := by
-      have hsubE : E_C C ⊆ MC.edgeFinset.image (Sym2.map (fun y : C.supp.toFinset => y.1.1)) := by
-        intro e he; induction e using Sym2.ind with
-        | _ u v =>
-          have hsd := Finset.mem_sdiff.mp (Finset.mem_filter.mp he).1
-          have hMuv : M.Adj u v := mem_edgeFinset.mp hsd.1
-          have hRuv : R.Adj u v := hMR hMuv
-          have hGuv : G.Adj u v := hRle hRuv
-          have hu_notU : u ∉ U := fun hu => hsd.2 (Finset.mem_filter.mpr ⟨hsd.1, u, hu, Sym2.mem_mk_left _ _⟩)
-          have hv_notU : v ∉ U := fun hv => hsd.2 (Finset.mem_filter.mpr ⟨hsd.1, v, hv, Sym2.mem_mk_right _ _⟩)
-          rcases hR_supp u v hRuv with huU | hvU | ⟨hu_notA, hv_notA, _⟩
-          · exact absurd huU hu_notU
-          · exact absurd hvU hv_notU
-          · let uV : ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).verts := ⟨u, ⟨Set.mem_univ _, hu_notA⟩⟩
-            let vV : ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).verts := ⟨v, ⟨Set.mem_univ _, hv_notA⟩⟩
-            have hGA_uv : G_A.Adj uV vV := ⟨uV.2, vV.2, hGuv⟩
-            obtain ⟨z, hzC, hzm⟩ := (Finset.mem_filter.mp he).2
-            rw [Sym2.mem_iff] at hzm
-            have ⟨huC, hvC⟩ : uV ∈ C.supp ∧ vV ∈ C.supp := by
-              rcases hzm with hzu | hzv
-              · have hzeq : z = uV := Subtype.ext hzu
-                subst hzeq
-                exact ⟨hzC, by rw [ConnectedComponent.mem_supp_iff] at hzC ⊢; exact (ConnectedComponent.eq.mpr hGA_uv.reachable.symm).trans hzC⟩
-              · have hzeq : z = vV := Subtype.ext hzv
-                subst hzeq
-                exact ⟨by rw [ConnectedComponent.mem_supp_iff] at hzC ⊢; exact (ConnectedComponent.eq.mpr hGA_uv.reachable).trans hzC, hzC⟩
-            exact Finset.mem_image.mpr ⟨s(⟨uV, Set.mem_toFinset.mpr huC⟩, ⟨vV, Set.mem_toFinset.mpr hvC⟩),
-              mem_edgeFinset.mpr hMuv, rfl⟩
-      exact le_trans (Finset.card_le_card hsubE) Finset.card_image_le
-    have hhand := MC.sum_degrees_eq_twice_card_edges
-    have hsum : ∑ x : C.supp.toFinset, MC.degree x ≤ C.supp.ncard := by
-      calc ∑ x : C.supp.toFinset, MC.degree x ≤ ∑ _x : C.supp.toFinset, 1 := Finset.sum_le_sum (fun x _ => hMC_deg x)
-        _ = C.supp.toFinset.card := by simp
-        _ = C.supp.ncard := (Set.ncard_eq_toFinset_card' _).symm
-    omega
-  have hMfin : M.edgeFinset.card = matchingNum R := by
-    rw [← Set.ncard_coe_finset M.edgeFinset, M.coe_edgeFinset, hMcard]
-  calc matchingNum R = M.edgeFinset.card := hMfin.symm
-    _ ≤ (E_U ∪ S.biUnion E_C).card := Finset.card_le_card hsub
-    _ ≤ E_U.card + (S.biUnion E_C).card := Finset.card_union_le _ _
-    _ ≤ U.card + ∑ C ∈ S, (E_C C).card := Nat.add_le_add hEU_le Finset.card_biUnion_le
-    _ ≤ U.card + ∑ C ∈ S, C.supp.ncard / 2 := Nat.add_le_add_left (Finset.sum_le_sum hEC_le) _
+  obtain ⟨M, hMR, deg, card⟩ := hasMatchingOfSize_matchingNum R
+  rw [← card]
+  exact matching_card_le_cover_add_components G M (hMR.trans hRle) deg A U S
+    (fun u v edge => hR_supp u v (hMR edge))
 
 /-- If `S` is a vertex cover of `R`, then `matchingNum R ≤ S.card`. -/
 lemma matchingNum_le_card_of_vertexCover {N : ℕ} (R : SimpleGraph (Fin N)) (S : Finset (Fin N))
@@ -226,6 +74,46 @@ lemma matchingNum_sdiff_cover_le {N : ℕ} (G B : SimpleGraph (Fin N))
     · exact Or.inr (Or.inl (Finset.mem_sdiff.mpr ⟨hv, (havoid u v huv).2⟩))
     · exact Or.inr (Or.inr ⟨hu, hv, Finset.mem_univ _⟩)
 
+open Classical in
+/-- Color edges incident to `U` and edges inside the selected components of `G - A` red.
+The matching capacity of one color must accommodate its entire target forest. -/
+lemma arrows_component_split {N s t : ℕ} {G : SimpleGraph (Fin N)} {n : Fin s → ℕ} {m : Fin t → ℕ}
+    (hn : ∀ i, 1 ≤ n i) (hm : ∀ j, 1 ≤ m j) (arrow : Arrows G (starForest s n) (starForest t m))
+    (A U : Finset (Fin N)) (S : Finset ((⊤ : G.Subgraph).deleteVerts (A : Set _)).coe.ConnectedComponent) :
+    s ≤ U.card + ∑ C ∈ S, C.supp.ncard / 2 ∨
+    t ≤ (A \ U).card + ∑ C ∈ Finset.univ \ S, C.supp.ncard / 2 := by
+  classical
+  let H := ((⊤ : G.Subgraph).deleteVerts (A : Set _)).coe
+  let selected (v : Fin N) := ∃ hv : v ∉ A, H.connectedComponentMk ⟨v, ⟨trivial, hv⟩⟩ ∈ S
+  let R : SimpleGraph (Fin N) :=
+    { Adj := fun u v => G.Adj u v ∧ (u ∈ U ∨ v ∈ U ∨ selected u ∧ selected v)
+      symm := ⟨by
+        rintro u v ⟨edge, hu | hv | hs⟩
+        · exact ⟨edge.symm, Or.inr (Or.inl hu)⟩
+        · exact ⟨edge.symm, Or.inl hv⟩
+        · exact ⟨edge.symm, Or.inr (Or.inr hs.symm)⟩⟩
+      loopless := ⟨fun v h => G.loopless.irrefl v h.1⟩ }
+  have sub : R ≤ G := fun _ _ h => h.1
+  rcases arrow R sub with red | blue
+  · left
+    apply (le_matchingNum_of_isContained_starForest hn red).trans
+    apply matchingNum_cover_union_comp_le G R A U S sub
+    rintro u v ⟨_, hu | hv | ⟨⟨hu, hS⟩, ⟨hv, _⟩⟩⟩
+    · exact Or.inl hu
+    · exact Or.inr (Or.inl hv)
+    · exact Or.inr (Or.inr ⟨hu, hv, hS⟩)
+  · right
+    apply (le_matchingNum_of_isContained_starForest hm blue).trans
+    apply matchingNum_cover_union_comp_le G (G \ R) A (A \ U) (Finset.univ \ S) sdiff_le
+    intro u v edge
+    by_cases hu : u ∈ A
+    · exact Or.inl (Finset.mem_sdiff.mpr ⟨hu, fun h => edge.2 ⟨edge.1, Or.inl h⟩⟩)
+    by_cases hv : v ∈ A
+    · exact Or.inr (Or.inl (Finset.mem_sdiff.mpr ⟨hv, fun h => edge.2 ⟨edge.1, Or.inr (Or.inl h)⟩⟩))
+    have adj : H.Adj ⟨u, ⟨trivial, hu⟩⟩ ⟨v, ⟨trivial, hv⟩⟩ := ⟨⟨trivial, hu⟩, ⟨trivial, hv⟩, edge.1⟩
+    refine Or.inr (Or.inr ⟨hu, hv, Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, fun h => ?_⟩⟩)
+    exact edge.2 ⟨edge.1, Or.inr (Or.inr ⟨⟨hu, h⟩, ⟨hv, (ConnectedComponent.eq.mpr adj.reachable) ▸ h⟩⟩)⟩
+
 /-- **Universal Matching-Number Theorem (Pillar 1 — ALL `s, t ≥ 1`)**:
 For ANY `s, t ≥ 1`, ANY positive `n : Fin s → ℕ`, `m : Fin t → ℕ`, and ANY graph `G`:
 if `Arrows G (starForest s n) (starForest t m)` and
@@ -246,22 +134,12 @@ theorem matchingNum_ge_of_arrows {N s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
   -- Case 1: `s - 1 ≤ A.card`
   by_cases hA_big : s - 1 ≤ A.card
   · obtain ⟨A₁, hA₁_sub, hA₁_card⟩ := Finset.exists_subset_card_eq hA_big
-    let R : SimpleGraph (Fin N) :=
-      { Adj := fun u v => G.Adj u v ∧ (u ∈ A₁ ∨ v ∈ A₁)
-        symm := ⟨fun _ _ ⟨h, hv⟩ => ⟨h.symm, hv.symm⟩⟩
-        loopless := ⟨fun u ⟨h, _⟩ => G.loopless.irrefl u h⟩ }
-    have hRle : R ≤ G := fun _ _ h => h.1
-    rcases hArr R hRle with hred | hblue
-    · have h1 := le_matchingNum_of_isContained_starForest hn1 hred
-      have h2 := matchingNum_le_card_of_vertexCover R A₁ (fun _ _ h => h.2)
-      omega
-    · have h1 := le_matchingNum_of_isContained_starForest hm1 hblue
-      have h2 := matchingNum_sdiff_cover_le G (G \ R) A A₁ sdiff_le (fun u v huv =>
-        ⟨fun hu => huv.2 ⟨huv.1, Or.inl hu⟩, fun hv => huv.2 ⟨huv.1, Or.inr hv⟩⟩)
-      have hA_diff : (A \ A₁).card + A₁.card = A.card := Finset.card_sdiff_add_card_eq_card hA₁_sub
-      change matchingNum (G \ R) ≤ (A \ A₁).card + ∑ C : G_A.ConnectedComponent, C.supp.ncard / 2 at h2
-      change (∑ C : G_A.ConnectedComponent, C.supp.ncard / 2) + A.card = matchingNum G at htb
-      omega
+    have split := arrows_component_split hn1 hm1 hArr A A₁ ∅
+    simp only [Finset.sum_empty, Nat.add_zero, Finset.sdiff_empty] at split
+    change s ≤ A₁.card ∨ t ≤ (A \ A₁).card + ∑ C : G_A.ConnectedComponent, C.supp.ncard / 2 at split
+    have count := Finset.card_sdiff_add_card_eq_card hA₁_sub
+    change (∑ C : G_A.ConnectedComponent, C.supp.ncard / 2) + A.card = matchingNum G at htb
+    omega
   -- Case 2: `A.card ≤ s - 2`
   push Not at hA_big
   let k : ℕ := s - 1 - A.card
@@ -275,45 +153,12 @@ theorem matchingNum_ge_of_arrows {N s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
   let k' : ℕ := k - ∑ C ∈ S, w C
   have hsum_split : (∑ C ∈ Finset.univ \ S, w C) + (∑ C ∈ S, w C) = ∑ C : G_A.ConnectedComponent, w C :=
     Finset.sum_sdiff (Finset.subset_univ S)
-  -- Subcase 2a: `k' = 0` (`∑ C ∈ S, w C = k`)
-  by_cases hk'0 : k' = 0
-  · let R : SimpleGraph (Fin N) :=
-      { Adj := fun u v => G.Adj u v ∧ (u ∈ A ∨ v ∈ A ∨
-          ∃ (hu : u ∉ A), G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∈ S)
-        symm := ⟨fun u v ⟨h, hcond⟩ => ⟨h.symm, by
-          rcases hcond with hu | hv | ⟨hu, hS⟩
-          · exact Or.inr (Or.inl hu)
-          · exact Or.inl hv
-          · by_cases hv : v ∈ A
-            · exact Or.inl hv
-            · right; right; refine ⟨hv, ?_⟩
-              have hGA : G_A.Adj ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ⟨v, ⟨Set.mem_univ _, hv⟩⟩ := ⟨by simp [hu], by simp [hv], h⟩
-              rwa [ConnectedComponent.eq.mpr hGA.reachable.symm]⟩⟩
-        loopless := ⟨fun u ⟨h, _⟩ => G.loopless.irrefl u h⟩ }
-    have hRle : R ≤ G := fun _ _ h => h.1
-    rcases hArr R hRle with hred | hblue
-    · have h1 := le_matchingNum_of_isContained_starForest hn1 hred
-      have h2 := matchingNum_cover_union_comp_le G R A A S hRle (fun u v h => by
-        rcases h.2 with hu | hv | ⟨hu, hS⟩
-        · exact Or.inl hu
-        · exact Or.inr (Or.inl hv)
-        · by_cases hv : v ∈ A
-          · exact Or.inr (Or.inl hv)
-          · exact Or.inr (Or.inr ⟨hu, hv, hS⟩))
-      change matchingNum R ≤ A.card + ∑ C ∈ S, w C at h2
-      omega
-    · have h1 := le_matchingNum_of_isContained_starForest hm1 hblue
-      have h2 := matchingNum_cover_union_comp_le G (G \ R) A ∅ (Finset.univ \ S) sdiff_le (fun u v h => by
-        have hu : u ∉ A := fun hA' => h.2 ⟨h.1, Or.inl hA'⟩
-        have hv : v ∉ A := fun hA' => h.2 ⟨h.1, Or.inr (Or.inl hA')⟩
-        have hnotS : G_A.connectedComponentMk ⟨u, ⟨Set.mem_univ _, hu⟩⟩ ∉ S :=
-          fun hS => h.2 ⟨h.1, Or.inr (Or.inr ⟨hu, hS⟩)⟩
-        exact Or.inr (Or.inr ⟨hu, hv, Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, hnotS⟩⟩))
-      change matchingNum (G \ R) ≤ (∅ : Finset (Fin N)).card + ∑ C ∈ Finset.univ \ S, w C at h2
-      simp only [Finset.card_empty, zero_add] at h2
-      change (∑ C : G_A.ConnectedComponent, w C) + A.card = matchingNum G at htb
-      omega
-  -- Subcase 2b: `1 ≤ k'`
+  have outside : t ≤ ∑ C ∈ Finset.univ \ S, w C := by
+    have split := arrows_component_split hn1 hm1 hArr A A S
+    simp only [Finset.sdiff_self, Finset.card_empty, zero_add] at split
+    change s ≤ A.card + ∑ C ∈ S, w C ∨ t ≤ ∑ C ∈ Finset.univ \ S, w C at split
+    omega
+  change (∑ C : G_A.ConnectedComponent, w C) + A.card = matchingNum G at htb
   have hk'_pos : 1 ≤ k' := by omega
   have hk'_le : k' ≤ s - 1 := by omega
   let Rem : Finset G_A.ConnectedComponent := (Finset.univ \ S).filter (fun C => 1 ≤ w C)

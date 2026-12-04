@@ -1226,53 +1226,6 @@ private lemma gap2_a2iii_b1_3_ma1_core_le {w bstar q2 q3 s t x2 x3 x4 x5 y2 y3p 
     · rcases h2c with h2 | ⟨hx0, h2⟩ <;> rcases hd4 with h4 | h4 | h4 <;>
         rcases h5_c with h5 | h5 | h5 <;> rcases hD_c with hDv | hDv <;> linarith
 
-private lemma gap2_a2iii_b1_3_ma1_core_gt {w bstar q2 q3 s x2 x3 x4 y3p mb : ℕ}
-    (hw : 6 ≤ w) (hb1 : bstar ≤ 1)
-    (hq2 : 3 * q2 ≤ 2 * w + 1 + bstar) (hq2_lo : 2 * w + 1 + bstar ≤ 3 * q2 + 2)
-    (hq3 : 4 * q3 ≤ 2 * w + 1 + bstar)
-    (hs : x2 ≤ s) (hsw : s ≤ w) (hx3 : x3 ≤ x2) (hx4 : x4 ≤ x3)
-    (hfit : 2 * s + x2 + x3 + x4 ≤ 2 * w + 1)
-    (hy3_q3 : y3p ≤ q3) (hmb : 3 * mb ≤ 3 * w - q2)
-    (d1 d2 d3 d4 d5 : ℤ)
-    (hd1 : d1 ≤ -1)
-    (h23 : (d2 ≤ (q2 : ℤ) - w ∧ d3 ≤ -1) ∨
-      (s + q2 + 1 ≤ x2 + w ∧ ((1 ≤ x2 ∧ d2 ≤ (mb : ℤ) - w) ∨ (x2 = 0 ∧ d2 ≤ -1)) ∧
-        d3 ≤ (s : ℤ) + y3p - 1 - w ∧ d3 ≤ (w : ℤ) - s + 1 - x2 - x3 - x4))
-    (hd4 : d4 ≤ -1 ∨ d4 ≤ (x2 : ℤ) + y3p - 1 - w)
-    (hd5 : d5 ≤ -1 ∨ d5 ≤ (x3 : ℤ) + y3p - 1 - w) :
-    d1 + d2 + d3 + d4 + d5 ≤ 0 := by
-  have hw' : (6 : ℤ) ≤ w := by exact_mod_cast hw
-  have hb1' : (bstar : ℤ) ≤ 1 := by exact_mod_cast hb1
-  have hq2' : 3 * (q2 : ℤ) ≤ 2 * w + 1 + bstar := by exact_mod_cast hq2
-  have hq2_lo' : 2 * (w : ℤ) + 1 + bstar ≤ 3 * q2 + 2 := by exact_mod_cast hq2_lo
-  have hq3' : 4 * (q3 : ℤ) ≤ 2 * w + 1 + bstar := by exact_mod_cast hq3
-  have hs' : (x2 : ℤ) ≤ s := by exact_mod_cast hs
-  have hsw' : (s : ℤ) ≤ w := by exact_mod_cast hsw
-  have hx3' : (x3 : ℤ) ≤ x2 := by exact_mod_cast hx3
-  have hx4' : (x4 : ℤ) ≤ x3 := by exact_mod_cast hx4
-  have hfit' : 2 * (s : ℤ) + x2 + x3 + x4 ≤ 2 * w + 1 := by exact_mod_cast hfit
-  have hy3_q3' : (y3p : ℤ) ≤ q3 := by exact_mod_cast hy3_q3
-  have hmb' : 3 * (mb : ℤ) ≤ 3 * w - q2 := by
-    have hq2w : q2 ≤ 3 * w := by omega
-    have h1' : (3 * mb : ℤ) ≤ ((3 * w - q2 : ℕ) : ℤ) := by exact_mod_cast hmb
-    push_cast [Nat.cast_sub hq2w] at h1'; linarith
-  have hx4_nn : (0 : ℤ) ≤ x4 := Nat.cast_nonneg _
-  have hy3_nn : (0 : ℤ) ≤ y3p := Nat.cast_nonneg _
-  have hb_nn : (0 : ℤ) ≤ bstar := Nat.cast_nonneg _
-  have h23' : (d2 ≤ (q2 : ℤ) - w ∧ d3 ≤ -1) ∨
-      ((s : ℤ) + q2 + 1 ≤ x2 + w ∧ (d2 ≤ (mb : ℤ) - w ∨ ((x2 : ℤ) = 0 ∧ d2 ≤ -1)) ∧
-        d3 ≤ (s : ℤ) + y3p - 1 - w ∧ d3 ≤ (w : ℤ) - s + 1 - x2 - x3 - x4) := by
-    rcases h23 with h | ⟨hopt, h2c, h3a, h3b⟩
-    · exact Or.inl h
-    · right; refine ⟨by exact_mod_cast hopt, ?_, h3a, h3b⟩
-      rcases h2c with ⟨_, h⟩ | ⟨h0, h⟩
-      · exact Or.inl h
-      · exact Or.inr ⟨by exact_mod_cast h0, h⟩
-  clear hw hb1 hq2 hq2_lo hq3 hs hsw hx3 hx4 hfit hy3_q3 hmb h23
-  rcases h23' with ⟨h2, h3⟩ | ⟨hopt, h2c, h3a, h3b⟩
-  · rcases hd4 with h4 | h4 <;> rcases hd5 with h5 | h5 <;> linarith
-  · rcases h2c with h2 | ⟨hx0, h2⟩ <;> rcases hd4 with h4 | h4 <;> rcases hd5 with h5 | h5 <;> linarith
-
 /-- **Case A2-III Subcase III.2 (`b₁ = 3`, `Ma = 1`, `b* ≤ 1`, `y_2 ≤ q_2`)**:
 handles ALL `D ≥ 5, w ≥ D + 1`, ZERO Bonus! -/
 theorem gap2_a2iii_sub2_b1_3_ma1_le {D w bstar s t x2 x3 x4 x5 y2 y3p mb : ℕ}
@@ -1317,35 +1270,5 @@ theorem gap2_a2iii_sub2_b1_3_ma1_le {D w bstar s t x2 x3 x4 x5 y2 y3p mb : ℕ}
       (δ 1 - (w : ℤ)) (δ 2 - (w : ℤ)) (δ 3 - (w : ℤ)) (δ 4 - (w : ℤ)) (δ 5 - (w : ℤ)) (δ D - (w : ℤ))
       h1 h23 h4 (Or.inr ⟨h5 hD6, h6D⟩)
     linarith
-
-/-- **Case A2-III Subcase III.2 (`b₁ = 3`, `Ma = 1`, `b* ≤ 1`, `y_2 > q_2`)**:
-handles ALL `D ≥ 5, w ≥ D + 1`, ZERO Bonus! -/
-theorem gap2_a2iii_sub2_b1_3_ma1_gt {D w bstar s x2 x3 x4 y3p mb : ℕ}
-    (hD : 5 ≤ D) (hw : D + 1 ≤ w) (hb1 : bstar ≤ 1)
-    (hs : x2 ≤ s) (hsw : s ≤ w) (hx3 : x3 ≤ x2) (hx4 : x4 ≤ x3)
-    (hfit : 2 * s + x2 + x3 + x4 ≤ 2 * w + 1)
-    (hy3_q3 : y3p ≤ gap2Q w bstar 3) (hmb : 3 * mb ≤ 3 * w - gap2Q w bstar 2)
-    (δ : ℕ → ℤ)
-    (h1 : δ 1 - (w : ℤ) ≤ -1)
-    (h23 : (δ 2 - (w : ℤ) ≤ (gap2Q w bstar 2 : ℤ) - w ∧ δ 3 - (w : ℤ) ≤ -1) ∨
-      (s + gap2Q w bstar 2 + 1 ≤ x2 + w ∧ ((1 ≤ x2 ∧ δ 2 - (w : ℤ) ≤ (mb : ℤ) - w) ∨ (x2 = 0 ∧ δ 2 - (w : ℤ) ≤ -1)) ∧
-        δ 3 - (w : ℤ) ≤ (s : ℤ) + y3p - 1 - w ∧ δ 3 - (w : ℤ) ≤ (w : ℤ) - s + 1 - x2 - x3 - x4))
-    (h4 : δ 4 - (w : ℤ) ≤ -1 ∨ δ 4 - (w : ℤ) ≤ (x2 : ℤ) + y3p - 1 - w)
-    (h5 : δ 5 - (w : ℤ) ≤ -1 ∨ δ 5 - (w : ℤ) ≤ (x3 : ℤ) + y3p - 1 - w)
-    (h6 : ∀ h ∈ Finset.Icc 6 D, δ h - (w : ℤ) ≤ -1) :
-    ∑ h ∈ Finset.Icc 1 D, (δ h - (w : ℤ)) ≤ 0 := by
-  have hq2 := gap2Q_mul_le w bstar 2
-  have hq2_lo := a2iii_q2_lower w bstar
-  have hq3 := gap2Q_mul_le w bstar 3
-  have hU : Finset.Icc 1 D = insert 1 (insert 2 (insert 3 (insert 4 (insert 5 (Finset.Icc 6 D))))) := by
-    ext h; simp only [Finset.mem_Icc, Finset.mem_insert]; omega
-  rw [hU, Finset.sum_insert (by simp), Finset.sum_insert (by simp), Finset.sum_insert (by simp),
-    Finset.sum_insert (by simp), Finset.sum_insert (by simp)]
-  have h6s : ∑ h ∈ Finset.Icc 6 D, (δ h - (w : ℤ)) ≤ 0 :=
-    Finset.sum_nonpos (fun h hh => le_trans (h6 h hh) (by decide))
-  have hcore := gap2_a2iii_b1_3_ma1_core_gt (by omega) hb1 hq2 hq2_lo hq3 hs hsw hx3 hx4 hfit
-    hy3_q3 hmb (δ 1 - (w : ℤ)) (δ 2 - (w : ℤ)) (δ 3 - (w : ℤ)) (δ 4 - (w : ℤ)) (δ 5 - (w : ℤ))
-    h1 h23 h4 h5
-  linarith
 
 end Erdos561

@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap2.CaseII.Gap2CaseIIABPeelClose
 public import Erdos561.Gap2.CaseII.Gap2CaseIIExpPeel
 public import Erdos561.Gap2.CaseII.Gap2CaseIITrigRem
 
@@ -31,76 +30,17 @@ theorem golden_peel_tauAB_tail {N D L_bound : ℕ} {H : SimpleGraph (Fin N)}
     (∑ h ∈ A, layerW (shiftFam n m d' S' k) h) +
       (h_star - 1 - A.card) * tauAB H α' β' +
       (∑ h ∈ Finset.Icc (h_star + 1) D, tauAB H (αf h) (βf h)) ≤ H.edgeSet.ncard := by
-  suffices hmain : ∀ e : ℕ, ∀ (G : SimpleGraph (Fin N)), G.edgeSet.ncard = e →
-      ∀ (d₀ : ℕ) (S₀ : Finset ℕ), (∀ x ∈ S₀, x ≤ d₀) →
-      ArrowsFam G (shiftFam n m d₀ S₀ k) → targetLFam (shiftFam n m d₀ S₀ k) < L_bound →
-      (∑ h ∈ A, layerW (shiftFam n m d₀ S₀ k) h) +
-        (h_star - 1 - A.card) * tauAB G α' β' +
-        (∑ h ∈ Finset.Icc (h_star + 1) D, tauAB G (αf h) (βf h)) ≤ G.edgeSet.ncard by
-    exact hmain H.edgeSet.ncard H rfl d' S' hS' hH hLlt
-  intro e
-  induction e using Nat.strongRecOn with
-  | ind e ih =>
-    intro G he d₀ S₀ hS₀ hG hL
-    by_cases hdeg : ∀ v : Fin N, G.degree v ≤ h_star - 1
-    · have hhi0 : ∑ h ∈ Finset.Icc (h_star + 1) D, tauAB G (αf h) (βf h) = 0 :=
-        Finset.sum_eq_zero (fun h hh => by
-          have h1 := hhi h hh; have hlo := (Finset.mem_Icc.mp hh).1
-          exact tauAB_eq_zero_of_hasABColoring
-            (hasABColoring_of_deg_lt_add (fun v => by have := hdeg v; omega)))
-      rw [hhi0, add_zero]
-      exact golden_peel_tauAB hn hm hS₀ hG hIH hL A hA_sub hh2 hA_card hαβ
-    · push Not at hdeg
-      obtain ⟨v₁, hv₁⟩ := hdeg
-      obtain ⟨v, _, hv_max⟩ := Finset.exists_max_image Finset.univ (fun u => G.degree u) ⟨v₁, Finset.mem_univ v₁⟩
-      set dv := G.degree v
-      have hdv_ge : h_star ≤ dv := by have := hv_max v₁ (Finset.mem_univ v₁); omega
-      have hG_deg : ∀ u : Fin N, G.degree u ≤ dv := fun u => hv_max u (Finset.mem_univ u)
-      set G' := deleteVertexEdges G v
-      have he_eq : G'.edgeSet.ncard + dv = G.edgeSet.ncard := by
-        have h1 := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v; dsimp only [G', dv]; omega
-      have hG'_arr : ArrowsFam G' (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) := by
-        have h1 := arrowsFam_shiftFam_deleteVertsEdges hn hm hS₀ hG {v}
-        have hGe : deleteVertsEdges G {v} = G' := by ext x y; simp [G', deleteVertsEdges, deleteVertexEdges]
-        simpa only [Finset.card_singleton, hGe] using h1
-      have hS₁ : ∀ x ∈ finsetAdd S₀ (Finset.range 2), x ≤ d₀ + 1 := fun x hx => by
-        rcases (mem_finsetAdd_iff ..).mp hx with ⟨a, ha, b, hb, rfl⟩
-        have := hS₀ a ha; have := Finset.mem_range.mp hb; omega
-      have hL₁ : targetLFam (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) < L_bound :=
-        lt_of_le_of_lt (targetLFam_shiftFam_full_shift_le hn hm hS₀ 1) hL
-      have hih := ih G'.edgeSet.ncard (by omega) G' rfl (d₀ + 1) _ hS₁ hG'_arr hL₁
-      have hdrop_A : ∑ h ∈ A, layerW (shiftFam n m d₀ S₀ k) h ≤
-          A.card + ∑ h ∈ A, layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h := by
-        calc ∑ h ∈ A, layerW (shiftFam n m d₀ S₀ k) h
-            ≤ ∑ h ∈ A, (1 + layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h) :=
-              Finset.sum_le_sum (fun h hh => layerW_shiftFam_drop1_le hn hm hS₀ h (Finset.mem_Icc.mp (hA_sub hh)).1)
-          _ = A.card + ∑ h ∈ A, layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h := by
-              rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, mul_one]
-      have hdrop_tau : (h_star - 1 - A.card) * tauAB G α' β' ≤
-          (h_star - 1 - A.card) * tauAB G' α' β' + (h_star - 1 - A.card) := by
-        have h1 := tauAB_le_deleteVertexEdges_succ G v α' β'
-        have h2 := Nat.mul_le_mul_left (h_star - 1 - A.card) h1
-        rw [Nat.mul_add, mul_one] at h2; exact h2
-      have hdrop_hi : ∑ h ∈ Finset.Icc (h_star + 1) D, tauAB G (αf h) (βf h) ≤
-          (dv + 1 - h_star) + ∑ h ∈ Finset.Icc (h_star + 1) D, tauAB G' (αf h) (βf h) := by
-        have hstep : ∀ h ∈ Finset.Icc (h_star + 1) D,
-            tauAB G (αf h) (βf h) ≤ tauAB G' (αf h) (βf h) + if h ≤ dv + 1 then 1 else 0 := fun h hh => by
-          by_cases hle : h ≤ dv + 1
-          · rw [if_pos hle]; exact tauAB_le_deleteVertexEdges_succ G v (αf h) (βf h)
-          · rw [if_neg hle, add_zero]
-            have h1 := hhi h hh
-            have h0 : tauAB G (αf h) (βf h) = 0 := tauAB_eq_zero_of_hasABColoring
-              (hasABColoring_of_deg_lt_add (fun u => by have := hG_deg u; omega))
-            omega
-        have hsum1 := Finset.sum_le_sum hstep
-        rw [Finset.sum_add_distrib] at hsum1
-        have hcnt : ∑ h ∈ Finset.Icc (h_star + 1) D, (if h ≤ dv + 1 then (1 : ℕ) else 0) ≤ dv + 1 - h_star := by
-          rw [Finset.sum_boole, Nat.cast_id]
-          have hsub : (Finset.Icc (h_star + 1) D).filter (fun h => h ≤ dv + 1) ⊆ Finset.Icc (h_star + 1) (dv + 1) := by
-            intro x hx; simp only [Finset.mem_filter, Finset.mem_Icc] at hx ⊢; omega
-          have hle := Finset.card_le_card hsub; rw [Nat.card_Icc] at hle; omega
-        omega
-      omega
+  have gap : h_star - 1 + 1 = h_star := Nat.sub_add_cancel (by omega)
+  have empty : Icc h_star (h_star - 1) = ∅ := Icc_eq_empty_of_lt (by omega)
+  have bound := degree_peel_with_tail (M := h_star - 1) (q := h_star - 1) (slack := 0) hn hm
+    A (fun _ hh => (mem_Icc.mp (hA_sub hh)).1) (List.replicate (h_star - 1 - A.card) (α', β'))
+    (by rw [List.length_replicate]; omega) le_rfl (Nat.le_succ _) (fun _ => gap.le) αf βf
+    (by simp [gap, empty]) hhi
+    (fun G d S _ hs arr small => by
+      simpa [List.sum_replicate, nsmul_eq_mul] using
+        golden_peel_tauAB hn hm hs arr hIH small A hA_sub hh2 hA_card hαβ)
+    hS' hH hLlt
+  simpa [gap, empty, List.sum_replicate, nsmul_eq_mul] using bound
 
 private lemma peel_prefix_of_rows {ctx : CaseIICtx} {F₀ : Finset (List ℕ × List ℕ)} {M : ℕ}
     {surpLo : ℕ → ℕ} (hlow : ∀ h ∈ Finset.Icc 1 M, layerW ctx.F h + surpLo h ≤ ctx.Δ + layerW F₀ h) :
@@ -239,65 +179,6 @@ private lemma close_of_topTau_skip_peel (ctx : CaseIICtx) {F₀ : Finset (List �
     have := ctx.hneed; dsimp only [CaseIICtx.Bonus]; omega
   change (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤ ctx.G.edgeSet.ncard
   linarith only [hlow_sum, hmid_sum, hhi_sum, hsplit, hΔ_sum, hpeel, hpay, he, hbon]
-
-/-- Lifted even-`M ≥ 6` zero-skip ABPeel wrapper on `ctx.F_red K_max`. -/
-theorem remRed_close_topTau_zero_evenM_ab (ctx : CaseIICtx)
-    {K_max : Finset (Fin ctx.N)} (hK : K_max ∈ ctx.Ks)
-    (hnt : 1 ≤ exactRemQKCount ctx.n (K_max.card / 2) (bdryDef ctx.G ctx.D K_max) ctx.k 1)
-    {M α₀ β₀ : ℕ} (hM6 : 6 ≤ M) (hM_even : Even M) (hMD : M + 1 ≤ ctx.D)
-    (hα1 : 1 ≤ α₀) (hβ1 : 1 ≤ β₀) (hsum0 : α₀ + β₀ = M)
-    (surpLo : ℕ → ℕ)
-    (hlow : ∀ h ∈ Finset.Icc 1 M, layerW ctx.F h + surpLo h ≤ ctx.Δ + layerW (ctx.F_red K_max) h)
-    (hzo : ∀ h ∈ Finset.Icc (M + 2) ctx.D, IsZOCovered ctx h)
-    (hpay : layerW ctx.F (M + 1) + (M / 2 + 2) ≤
-      ctx.Δ + (∑ h ∈ Finset.Icc 1 M, surpLo h) + tauAB ctx.H α₀ β₀ + ctx.Bonus) :
-    ctx.Goal := by
-  have hn_val := isValidSeq_exactRemQK ctx.n (K_max.card / 2) (bdryDef ctx.G ctx.D K_max) ctx.k hnt
-  let αf : ℕ → ℕ := fun h => if hh : h ∈ Finset.Icc (M + 2) ctx.D then (hzo h hh).choose else 0
-  let βf : ℕ → ℕ := fun h => if hh : h ∈ Finset.Icc (M + 2) ctx.D then (hzo h hh).choose_spec.choose else 0
-  have hpeel := degree_peel_sum_topTau_skip_evenM_ab (D := ctx.D) (s := ctx.D + 1)
-    hM6 hM_even (by omega) hα1 hβ1 hsum0 hn_val ctx.hm (ctx.hS_rest K_max)
-    (ctx.arrows_F_red hK) ctx.hIH (ctx.targetLFam_F_red_lt hK hnt) αf βf
-    (fun h hh => by
-      have hh' : h ∈ Finset.Icc (M + 2) ctx.D := by simpa only [Nat.add_sub_cancel] using hh
-      simp only [αf, βf, dif_pos hh']
-      have r := (hzo h hh').choose_spec.choose_spec; exact ⟨r.1, r.2.1⟩)
-    (fun h hh => by simp only [Finset.mem_Icc] at hh; omega)
-  have hhi_emp : Finset.Icc (ctx.D + 1 + 1) ctx.D = ∅ := Finset.Icc_eq_empty (by omega)
-  rw [Nat.add_sub_cancel, hhi_emp, Finset.sum_empty, add_zero] at hpeel
-  exact close_of_topTau_zero_peel ctx hMD (peel_prefix_of_rows hlow) hzo hpeel hpay
-
-/-- Lifted even-`M ≥ 6` 1-skip ABPeel wrapper on `ctx.F_red K_max`. -/
-theorem remRed_close_topTau_skip_evenM_ab (ctx : CaseIICtx)
-    {K_max : Finset (Fin ctx.N)} (hK : K_max ∈ ctx.Ks)
-    (hnt : 1 ≤ exactRemQKCount ctx.n (K_max.card / 2) (bdryDef ctx.G ctx.D K_max) ctx.k 1)
-    {M s α₀ β₀ : ℕ} (hM6 : 6 ≤ M) (hM_even : Even M) (hs : M + 2 ≤ s) (hsD : s ≤ ctx.D)
-    (hα1 : 1 ≤ α₀) (hβ1 : 1 ≤ β₀) (hsum0 : α₀ + β₀ = M)
-    (surpLo : ℕ → ℕ)
-    (hlow : ∀ h ∈ Finset.Icc 1 M, layerW ctx.F h + surpLo h ≤ ctx.Δ + layerW (ctx.F_red K_max) h)
-    (hzo : ∀ h ∈ Finset.Icc (M + 2) (s - 1), IsZOCovered ctx h)
-    (surpHi : ℕ → ℕ)
-    (hhi : ∀ h ∈ Finset.Icc (s + 1) ctx.D,
-      ∃ α β, α + β = h - 1 ∧ layerW ctx.F h + surpHi h ≤ ctx.Δ + tauAB ctx.H α β)
-    (hpay : layerW ctx.F (M + 1) + layerW ctx.F s + (M / 2 + 2) ≤
-      2 * ctx.Δ + (∑ h ∈ Finset.Icc 1 M, surpLo h) + tauAB ctx.H α₀ β₀ +
-        (∑ h ∈ Finset.Icc (s + 1) ctx.D, surpHi h) + ctx.Bonus) :
-    ctx.Goal := by
-  have hn_val := isValidSeq_exactRemQK ctx.n (K_max.card / 2) (bdryDef ctx.G ctx.D K_max) ctx.k hnt
-  let αf : ℕ → ℕ := fun h =>
-    if h1 : h ∈ Finset.Icc (M + 2) (s - 1) then (hzo h h1).choose
-    else if h2 : h ∈ Finset.Icc (s + 1) ctx.D then (hhi h h2).choose else 0
-  let βf : ℕ → ℕ := fun h =>
-    if h1 : h ∈ Finset.Icc (M + 2) (s - 1) then (hzo h h1).choose_spec.choose
-    else if h2 : h ∈ Finset.Icc (s + 1) ctx.D then (hhi h h2).choose_spec.choose else 0
-  have hpeel := degree_peel_sum_topTau_skip_evenM_ab (D := ctx.D)
-    hM6 hM_even hs hα1 hβ1 hsum0 hn_val ctx.hm (ctx.hS_rest K_max)
-    (ctx.arrows_F_red hK) ctx.hIH (ctx.targetLFam_F_red_lt hK hnt) αf βf
-    (fun h hh => by simp only [αf, βf, dif_pos hh]; have r := (hzo h hh).choose_spec.choose_spec; exact ⟨r.1, r.2.1⟩)
-    (fun h hh => by
-      have hni : h ∉ Finset.Icc (M + 2) (s - 1) := by simp only [Finset.mem_Icc]; have := (Finset.mem_Icc.mp hh).1; omega
-      simp only [αf, βf, dif_neg hni, dif_pos hh]; exact (hhi h hh).choose_spec.choose_spec.1)
-  exact close_of_topTau_skip_peel ctx hs hsD (peel_prefix_of_rows hlow) hzo surpHi hhi hpeel hpay
 
 /-- Use one smaller arrowed family to pay the prefix in aggregate before a zero-offset tail. -/
 theorem prefix_topTau_zero (ctx : CaseIICtx) {n m : List ℕ} {d k : ℕ} {S : Finset ℕ}

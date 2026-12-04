@@ -285,10 +285,9 @@ lemma star_pack_single_Kmax_vertex_sum {N D h₁ : ℕ} (hh₁ : 2 ≤ h₁)
     (K_in := {K_max}) (by simpa using hKm) (by simp)
     ((deleteVertsEdges_le _ _).trans (deleteVertsEdges_le _ _)) hdeg_U cover c
 
-/-- Vertex-budget bound on `I_u1 ⊆ Icc 3 (D - 1)`: if every `h ∈ I_u1` fails `ChitHu1BigAt` and has
-a `u = 1` witness `x_h ∈ S`, then taking `x* = max x_h` and `h₁ = min I_u1` gives a single pair
-`(n.drop x*, m.drop (d - x*)) ∈ F` whose `≥ h₁` stars fit inside `K_max.card + bdryDef G D K_max`. -/
-lemma chit_Iu1_vertex_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin N)}
+/-- The largest valid shift in `S` simultaneously satisfies the vertex budgets of all
+endpoint layers, and lies above any specified valid shift. -/
+lemma chit_Iu1_with_extra_x_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin N)}
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d : ℕ} {S : Finset ℕ}
     (hS : ∀ x ∈ S, x ≤ d) (hG : ArrowsFam G (shiftFam n m d S 0))
     {Ks : List (Finset (Fin N))} (hnd : Ks.Nodup) (hdisj : Ks.Pairwise Disjoint)
@@ -302,27 +301,29 @@ lemma chit_Iu1_vertex_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin
       ¬ ChitHu1BigAt D G n m d S Ks X Us K_max h ∧
       ∃ x ∈ S, (n.drop x, m.drop (d - x)) ∈ shiftFam n m d S 0 ∧
         1 ≤ countGe (m.drop (d - x)) h ∧
-        layerW (shiftFam n m d S 0) h ≤ (n.drop x).length + countGe (m.drop (d - x)) h - 1) :
+        layerW (shiftFam n m d S 0) h ≤ (n.drop x).length + countGe (m.drop (d - x)) h - 1)
+    {x_extra : ℕ} (hx_extra_S : x_extra ∈ S)
+    (hpx_extra : (n.drop x_extra, m.drop (d - x_extra)) ∈ shiftFam n m d S 0) :
     let F := shiftFam n m d S 0
     let h₁ := I_u1.min' hIu1_ne
-    ∃ x_max ∈ S,
-      (n.drop x_max, m.drop (d - x_max)) ∈ F ∧
-      (∀ h ∈ I_u1, 1 ≤ countGe (m.drop (d - x_max)) h ∧
-        layerW F h ≤ (n.drop x_max).length + countGe (m.drop (d - x_max)) h - 1 ∧
-        (h + 1) * countGe (m.drop (d - x_max)) h ≤ K_max.card + bdryDef G D K_max) ∧
-      h₁ * countGe (m.drop (d - x_max)) h₁ + ∑ h ∈ I_u1, countGe (m.drop (d - x_max)) h ≤
+    ∃ x_all ∈ S,
+      x_extra ≤ x_all ∧
+      (n.drop x_all, m.drop (d - x_all)) ∈ F ∧
+      (∀ h ∈ I_u1, 1 ≤ countGe (m.drop (d - x_all)) h ∧
+        layerW F h ≤ (n.drop x_all).length + countGe (m.drop (d - x_all)) h - 1 ∧
+        (h + 1) * countGe (m.drop (d - x_all)) h ≤ K_max.card + bdryDef G D K_max) ∧
+      h₁ * countGe (m.drop (d - x_all)) h₁ + ∑ h ∈ I_u1, countGe (m.drop (d - x_all)) h ≤
         K_max.card + bdryDef G D K_max := by
   intro F h₁
   have hh₁_mem : h₁ ∈ I_u1 := Finset.min'_mem I_u1 hIu1_ne
   have hh₁_I := Finset.mem_Icc.mp (hIu1_sub hh₁_mem)
   have hF_val := isValidFam_shiftFam hn hm d S 0
   choose xof hxofS hxofp hxofcb hxofW using fun (h : {h // h ∈ I_u1}) => (hIu1_spec h.1 h.2).2
-  let fx : ℕ → ℕ := fun h => if hh : h ∈ I_u1 then xof ⟨h, hh⟩ else 0
-  obtain ⟨h_max, hh_max_in, hh_max_ge⟩ := Finset.exists_max_image I_u1 fx hIu1_ne
-  set x_max := fx h_max
-  have hx_max_eq : x_max = xof ⟨h_max, hh_max_in⟩ := by dsimp only [x_max, fx]; rw [dif_pos hh_max_in]
-  have hx_max_S : x_max ∈ S := hx_max_eq ▸ hxofS ⟨h_max, hh_max_in⟩
-  have hpx_max : (n.drop x_max, m.drop (d - x_max)) ∈ F := hx_max_eq ▸ hxofp ⟨h_max, hh_max_in⟩
+  let shifts := S.filter fun x => (n.drop x, m.drop (d-x)) ∈ F
+  have extra : x_extra ∈ shifts := Finset.mem_filter.mpr ⟨hx_extra_S, hpx_extra⟩
+  have nonempty : shifts.Nonempty := ⟨x_extra, extra⟩
+  let x_max := shifts.max' nonempty
+  obtain ⟨hx_max_S, hpx_max⟩ := Finset.mem_filter.mp (Finset.max'_mem shifts nonempty)
   have hx_max_d := hS x_max hx_max_S
   have ha_max_v : IsValidSeq (n.drop x_max) := (hF_val _ hpx_max).1
   have hb_max_v : IsValidSeq (m.drop (d - x_max)) := (hF_val _ hpx_max).2
@@ -330,8 +331,8 @@ lemma chit_Iu1_vertex_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin
       layerW F h ≤ (n.drop x_max).length + countGe (m.drop (d - x_max)) h - 1 ∧
       (h + 1) * countGe (m.drop (d - x_max)) h ≤ K_max.card + bdryDef G D K_max := by
     intro h hh
-    have hxh_le : xof ⟨h, hh⟩ ≤ x_max := by
-      have := hh_max_ge h hh; dsimp only [x_max, fx] at this ⊢; rw [dif_pos hh] at this; exact this
+    have hxh_le : xof ⟨h, hh⟩ ≤ x_max :=
+      Finset.le_max' shifts _ (Finset.mem_filter.mpr ⟨hxofS ⟨h, hh⟩, hxofp ⟨h, hh⟩⟩)
     have hxh_d := hS _ (hxofS ⟨h, hh⟩)
     have hdrop : (m.drop (d - x_max)).drop (x_max - xof ⟨h, hh⟩) = m.drop (d - xof ⟨h, hh⟩) := by
       rw [List.drop_drop, show (d - x_max) + (x_max - xof ⟨h, hh⟩) = d - xof ⟨h, hh⟩ by omega]
@@ -347,7 +348,7 @@ lemma chit_Iu1_vertex_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin
     have hbud := chit_u1_small_cb_all_x hD hn hm hS hG hnd hdisj hK2 hcomp hUdeg hKm hKmax
       (hIu1_sub hh) (hxofS ⟨h, hh⟩) (hxofp ⟨h, hh⟩) hcb_pos_h hW_h (hIu1_spec h hh).1 hx_max_S hpx_max
     exact ⟨by omega, by omega, hbud⟩
-  refine ⟨x_max, hx_max_S, hpx_max, hprops, ?_⟩
+  refine ⟨x_max, hx_max_S, Finset.le_max' shifts _ extra, hpx_max, hprops, ?_⟩
   set b_max := m.drop (d - x_max)
   -- First prove `∑_{i : b_max[i] ≥ h₁} (b_max[i] + 1) ≤ K_max.card + bdryDef G D K_max`:
   have hsum_vtx : ∑ i ∈ Finset.univ.filter (fun i : Fin b_max.length => h₁ ≤ b_max[i]), (b_max[i] + 1) ≤
@@ -443,5 +444,37 @@ lemma chit_Iu1_vertex_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin
     rw [Nat.card_Icc] at hc
     omega
   exact le_trans hsum_le_vtx hsum_vtx
+
+/-- Vertex-budget bound on `I_u1 ⊆ Icc 3 (D - 1)`: if every `h ∈ I_u1` fails `ChitHu1BigAt` and has
+a `u = 1` witness `x_h ∈ S`, then taking `x* = max x_h` and `h₁ = min I_u1` gives a single pair
+`(n.drop x*, m.drop (d - x*)) ∈ F` whose `≥ h₁` stars fit inside `K_max.card + bdryDef G D K_max`. -/
+lemma chit_Iu1_vertex_budget_le {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin N)}
+    {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d : ℕ} {S : Finset ℕ}
+    (hS : ∀ x ∈ S, x ≤ d) (hG : ArrowsFam G (shiftFam n m d S 0))
+    {Ks : List (Finset (Fin N))} (hnd : Ks.Nodup) (hdisj : Ks.Pairwise Disjoint)
+    (hK2 : 2 ≤ Ks.length) (hcomp : ∀ K ∈ Ks, OddDegDComp G D K)
+    {X : Finset (Fin N)} {Us : ℕ → Finset (Fin N)}
+    (hUdeg : ∀ v ∈ Finset.Icc 2 D, ∀ w : Fin N,
+      (deleteVertsEdges (deleteVertsEdges (delIntEdgesList G Ks) X) (Us v)).degree w ≤ v - 1)
+    {K_max : Finset (Fin N)} (hKm : K_max ∈ Ks) (hKmax : ∀ K ∈ Ks, K.card / 2 ≤ K_max.card / 2)
+    {I_u1 : Finset ℕ} (hIu1_sub : I_u1 ⊆ Finset.Icc 3 (D - 1)) (hIu1_ne : I_u1.Nonempty)
+    (hIu1_spec : ∀ h ∈ I_u1,
+      ¬ ChitHu1BigAt D G n m d S Ks X Us K_max h ∧
+      ∃ x ∈ S, (n.drop x, m.drop (d - x)) ∈ shiftFam n m d S 0 ∧
+        1 ≤ countGe (m.drop (d - x)) h ∧
+        layerW (shiftFam n m d S 0) h ≤ (n.drop x).length + countGe (m.drop (d - x)) h - 1) :
+    let F := shiftFam n m d S 0
+    let h₁ := I_u1.min' hIu1_ne
+    ∃ x_max ∈ S,
+      (n.drop x_max, m.drop (d - x_max)) ∈ F ∧
+      (∀ h ∈ I_u1, 1 ≤ countGe (m.drop (d - x_max)) h ∧
+        layerW F h ≤ (n.drop x_max).length + countGe (m.drop (d - x_max)) h - 1 ∧
+        (h + 1) * countGe (m.drop (d - x_max)) h ≤ K_max.card + bdryDef G D K_max) ∧
+      h₁ * countGe (m.drop (d - x_max)) h₁ + ∑ h ∈ I_u1, countGe (m.drop (d - x_max)) h ≤
+        K_max.card + bdryDef G D K_max := by
+  obtain ⟨x, hx, pair, _⟩ := (hIu1_spec hIu1_ne.choose hIu1_ne.choose_spec).2
+  obtain ⟨z, hz, _, hzPair, bounds⟩ := chit_Iu1_with_extra_x_budget_le hD hn hm hS hG hnd hdisj
+    hK2 hcomp hUdeg hKm hKmax hIu1_sub hIu1_ne hIu1_spec hx pair
+  exact ⟨z, hz, hzPair, bounds⟩
 
 end Erdos561

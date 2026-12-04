@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenBudgetExtract
 public import Erdos561.Gap2.CaseII.Gap2CaseIITrigMultiPack
 
 public section

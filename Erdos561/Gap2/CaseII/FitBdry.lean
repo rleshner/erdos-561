@@ -1,17 +1,12 @@
 module
 
+public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenD1
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryFittingWitness
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOneFitU2GtSub1Final
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenJointPivot
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenHigherFinal
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMulti
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMultiWindow
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMultiEarned
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMany
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenSingleDouble
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenBlueRestrictions
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenModerate
-
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenFiveBudget
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenLowDegree
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenEleven
@@ -26,65 +21,30 @@ namespace Erdos561
 
 open scoped Classical
 
-private noncomputable def firstTailSlack (ctx : CaseIICtx) : ℕ :=
-  ∑ h ∈ Icc (ctx.T.min' ctx.hT_ne+1) ctx.D, (ctx.Δ-layerW ctx.F h)
-
-private def OppositePayment {ctx : CaseIICtx} {j k : ℕ}
-    (w : TrappedWitness ctx j) (v : TrappedWitness ctx.swap k) : Prop :=
-  let m := ctx.T.min' ctx.hT_ne
-  layerW ctx.F m+(∑ h ∈ Icc (m+1) ctx.D, max (fitBdryMultiTailCost w h) (fitBdryMultiTailCost v h)) ≤
-    ctx.Δ+ctx.Bonus+firstTailSlack ctx
-
-private def OppositeMatchingPayment {c : CaseIICtx} {j k : ℕ}
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k) : Prop :=
-  let cost := max w.w_star (2*w.b_star-2) + max v.w_star (2*v.b_star-2)
-  cost ≤ 2*(c.Bonus+(∑ h ∈ Icc 2 c.D, fitBdrySplitSlack c h)+1) ∨
-    (countGe c.n 2+countGe c.m 2 ≤ c.d+c.Δ+1 ∧
-      cost ≤ 2*(c.Bonus+(∑ h ∈ Icc 2 c.D, (c.Δ-layerW c.F h))+2))
-
-private inductive FitBdryRemaining (ctx : CaseIICtx) : Prop
-  | doubleOverflow {h₀ h₁ r₀ r₁ : ℕ} (w : TrappedWitness ctx h₀) (v : TrappedWitness ctx.swap r₀)
-      (original : FitBdryOneFitOverflow w) (swapped : FitBdryOneFitOverflow v)
-      (originalSlice : FitBdryViolatingSlice w h₁) (swappedSlice : FitBdryViolatingSlice v r₁)
-      (gaps : FitBdryTwoGaps ctx.S') (multiple : ctx.Ks.length≠1)
-      (counts : v.W₁ ≤ w.W₂+ctx.X.card → countGe w.a r₀ ≤ v.W₂ ∧ v.W₂+ctx.X.card+2 ≤ countGe v.b r₀ ∧
-          countGe v.a h₀ ≤ w.W₂ ∧ w.W₂+ctx.X.card+2 ≤ countGe w.b h₀)
-      (cutoff : 2*h₀ ≤ ctx.D+w.b_star ∧ 2*r₀ ≤ ctx.D+v.b_star)
-      (unpaid : ¬ OppositePayment w v)
-      (smallBonus : ctx.Bonus+4+firstTailSlack ctx < 2*w.w_star)
-      (unpaidMatching : ¬ OppositeMatchingPayment w v)
-
-private theorem FitBdryRemaining.single {c : CaseIICtx} (one : c.Ks.length=1)
-    (rest : FitBdryRemaining c) : c.Goal := by
-  cases rest with
-  | doubleOverflow _ _ _ _ _ _ _ multiple => exact (multiple one).elim
-
-private theorem FitBdryRemaining.paid {c : CaseIICtx} (top : CaseIITopData c)
-    (regime : 53≤c.D ∨ c.need+2≤c.Ks.length ∨ c.D≤c.Bonus) (rest : FitBdryRemaining c) : c.Goal := by
-  cases rest with
-  | doubleOverflow w v o p =>
-    rcases regime with large | reserve
-    · exact fitBdry_high_double_close top w v o p large
-    · exact fitBdry_double_reserved top w v o p reserve
-
-private theorem FitBdryRemaining.close {ctx : CaseIICtx} (top : CaseIITopData ctx)
-    (remaining : FitBdryRemaining ctx) : ctx.Goal := by
-  cases remaining with
-  | doubleOverflow w v o p z y _ multiple =>
-    have two : 2≤ctx.Ks.length := by have := ctx.hKs_pos; omega
-    by_cases high : 12≤ctx.D
-    · exact fitBdry_double_twelve top w v o p two high
-    by_cases low : ctx.D≤6
-    · exact fitBdry_double_low_degree top w v o p z y low
-    by_cases pair : ctx.Ks.length=2
-    · exact fitBdry_double_pair_middle top w v o p pair (by omega) (by omega)
-    have many : 3≤ctx.Ks.length := by omega
-    by_cases short : ctx.D≤9
-    · exact fitBdry_double_selective_funded top w v o p many (.inr (.inr (.inr
-        (fun _ h => fitBdry_omit_two_small_degree top w.hK h short many (by omega)))))
-    by_cases ten : ctx.D=10
-    · exact fitBdry_double_ten_many top w v o p many ten
-    exact fitBdry_double_eleven_many top w v o p many (by omega)
+/-- Opposite boundary overflows satisfy the edge bound in every degree. -/
+theorem fitBdry_double_overflow_close {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData c)
+    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
+    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v) : c.Goal := by
+  by_cases single : c.Ks.length=1
+  · exact fitBdry_double_single_close top w v o p single
+  have two : 2≤c.Ks.length := by have := c.hKs_pos; omega
+  by_cases high : 12≤c.D
+  · exact fitBdry_double_twelve top w v o p two high
+  by_cases low : c.D≤6
+  · apply fitBdry_oneFit_reduce_to_slice c top w o.hfitA o.hb_notfit
+    intro h z
+    refine c.swap_goal_iff.mp (fitBdry_oneFit_reduce_to_slice c.swap top.swap v p.hfitA p.hb_notfit ?_)
+    intro r y
+    exact c.swap_goal_iff.mpr (fitBdry_double_low_degree top w v o p z y low)
+  by_cases pair : c.Ks.length=2
+  · exact fitBdry_double_pair_middle top w v o p pair (by omega) (by omega)
+  have many : 3≤c.Ks.length := by omega
+  by_cases short : c.D≤9
+  · exact fitBdry_double_selective_funded top w v o p many (.inr (.inr (.inr
+      (fun _ h => fitBdry_omit_two_small_degree top w.hK h short many (by omega)))))
+  by_cases ten : c.D=10
+  · exact fitBdry_double_ten_many top w v o p many ten
+  exact fitBdry_double_eleven_many top w v o p many (by omega)
 
 /-- A one-sided overflow pays all layers, including the degree-five top row. -/
 theorem fitBdry_k0_oneFit_t_gt_w_hnoRedFB (ctx : CaseIICtx) (htop : CaseIITopData ctx)
@@ -150,20 +110,29 @@ theorem fitBdry_k0_oneFit_t_gt_w_hnoRedFB (ctx : CaseIICtx) (htop : CaseIITopDat
           have hV2 : V3 = 2 := by omega
           rw [hU2, hV2] at hle3; exact hle3
       exact fitBdry_open_joint_close htop w overflow hy2_gt hx2_pos h₂ hf3_le h4_ss
-    · have detail := fitBdry_open_multi_residual htop w overflow slice hnoRedFB hy2_gt hy2_ss
-      by_cases moderate : countGe w.b' 2 ≤ w.w_star + 1
-      · cases detail with
-        | zero _ hV _ hyV =>
-          exfalso
-          linarith only [moderate, hyV, countGe_antitone_nat w.b' hV]
-        | high _ hh hn bad _ _ _ _ _ _ =>
-          by_cases short : countGe w.a' 3 + countGe w.b' 2 ≤ w.w_star + 1
-          · exact fitBdry_open_mixed_red_three_close htop w overflow hnoRedFB hlarge short hh hn bad
-          obtain done | wide := fitBdry_open_mixed_wide_or htop w overflow hnoRedFB hlarge
-            moderate hy2_gt hh hn bad
-          · exact done
-          exact fitBdry_open_moderate_close htop w overflow hnoRedFB hlarge hy2_gt moderate
-            (Nat.lt_of_not_ge short) wide
+    · by_cases moderate : countGe w.b' 2 ≤ w.w_star + 1
+      · have red : 1 ≤ countGe w.a' 2 := by
+          obtain ⟨U,V,hu,hv,eq,width⟩ :=
+            fitBdry_nonZO_uv_of_noRedFB htop.hk0 w hnoRedFB hh₁ hnotZO₁
+          by_cases first : U=1
+          · rw [first,show V=h₁ by omega,countGe_one_eq_length w.ha'] at width
+            omega
+          have := countGe_antitone_nat w.a' (show 2≤U by omega)
+          have := countGe_antitone_nat w.b' hv
+          omega
+        have missing : ¬ ∀ h ∈ Icc 4 ctx.D, ¬ IsZOCovered ctx h →
+            layerW ctx.F h + w.w_star ≤ ctx.Δ + (w.a'.length + countGe w.b' h - 1) :=
+          fun good => hy2_ss ⟨red,good⟩
+        push Not at missing
+        obtain ⟨h,hh,hn,bad⟩ := missing
+        by_cases short : countGe w.a' 3 + countGe w.b' 2 ≤ w.w_star + 1
+        · exact fitBdry_open_mixed_red_three_close htop w overflow hnoRedFB hlarge short hh hn
+            (Nat.not_le_of_lt bad)
+        obtain done | wide := fitBdry_open_mixed_wide_or htop w overflow hnoRedFB hlarge
+          moderate hy2_gt hh hn (Nat.not_le_of_lt bad)
+        · exact done
+        exact fitBdry_open_moderate_close htop w overflow hnoRedFB hlarge hy2_gt moderate
+          (Nat.lt_of_not_ge short) wide
       have extreme : w.w_star + 2 ≤ countGe w.b' 2 := Nat.lt_of_not_ge moderate
       by_cases single : ctx.Ks.length=1
       · exact fitBdry_extreme_single_close htop w overflow single h₀ge extreme hx₂ hpack hnoRedFB slice
@@ -178,127 +147,38 @@ theorem fitBdry_k0_oneFit_t_gt_w_hnoRedFB (ctx : CaseIICtx) (htop : CaseIITopDat
       exact fitBdry_blue_five_finish htop w overflow slice hnoRedFB h₀ge extreme hpack hy2_gt
         regime.1 regime.2.1 (by omega)
 
-private theorem fitBdry_oneFit_reduce (ctx : CaseIICtx) (htop : CaseIITopData ctx)
-    (finish : FitBdryRemaining ctx → ctx.Goal) {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hu1 : w.u = 1)
-    (hfitA : excessSum w.a' + 2 * w.a'.length ≤ w.K_star.card)
-    (hnotZO₀ : ¬ IsZOCovered ctx h₀)
-    (hK_max : ∀ K ∈ ctx.Ks, K.card ≤ w.K_star.card)
-    (hb_notfit : w.K_star.card < 2 * w.b'.length + excessSum w.b') :
-    ctx.Goal := by
-  refine fitBdry_oneFit_reduce_to_gt ctx htop w hu1 hfitA hnotZO₀ hb_notfit ?_
-  intro ht_gt h₁ slice
-  have overflow : FitBdryOneFitOverflow w := ⟨hu1, hfitA, hnotZO₀, hK_max, hb_notfit, ht_gt⟩
-  by_cases hnoRedFB : ∀ h ∈ ctx.T, ¬ IsZOCovered ctx h → ∀ w_R : TrappedWitness ctx h, w_R.v ≠ 1
-  · exact fitBdry_k0_oneFit_t_gt_w_hnoRedFB ctx htop w overflow slice hnoRedFB
-  · push Not at hnoRedFB
-    obtain ⟨h_R, _, hnotZO_R, w_R, hv1_R⟩ := hnoRedFB
-    obtain ⟨w_sw0, hu1_sw0, _, hnotZO_sw0⟩ := trappedWitness_swap_blue w_R hv1_R hnotZO_R
-    obtain ⟨w_sw, hu1_sw, hfitA_sw, hK_max_sw⟩ := fitBdry_transfer_to_Kmax w_sw0 hu1_sw0 hnotZO_sw0
-    by_cases hfitB_sw : excessSum w_sw.b' + 2 * w_sw.b'.length ≤ w_sw.K_star.card
-    · exact (ctx.swap_goal_iff).mp
-        (caseII_fitBdry_k0_bothFit_close ctx.swap htop.swap w_sw hu1_sw hfitA_sw hfitB_sw hnotZO_sw0)
-    · have hb_notfit_sw : w_sw.K_star.card < 2 * w_sw.b'.length + excessSum w_sw.b' := by omega
-      refine (ctx.swap_goal_iff).mp
-        (fitBdry_oneFit_reduce_to_gt ctx.swap htop.swap w_sw hu1_sw hfitA_sw hnotZO_sw0 hb_notfit_sw ?_)
-      intro ht_gt_sw r₁ slice_sw
-      have overflow_sw : FitBdryOneFitOverflow w_sw :=
-        ⟨hu1_sw, hfitA_sw, hnotZO_sw0, hK_max_sw, hb_notfit_sw, ht_gt_sw⟩
-      apply ctx.swap_goal_iff.mpr
-      by_cases paid : OppositePayment w w_sw
-      · exact fitBdry_open_opposite_close htop w w_sw overflow overflow_sw paid
-      by_cases bonus : 2*w.w_star ≤ ctx.Bonus+4+firstTailSlack ctx
-      · exact fitBdry_open_opposite_bonus htop w w_sw overflow overflow_sw bonus
-      by_cases single : ctx.Ks.length=1
-      · exact fitBdry_double_single_close htop w w_sw overflow overflow_sw single
-      by_cases matching : OppositeMatchingPayment w w_sw
-      · obtain paid | ⟨raw,paid⟩ := matching
-        · exact fitBdry_double_split_budget htop w w_sw overflow overflow_sw paid
-        · exact fitBdry_double_mixed_budget htop w w_sw overflow overflow_sw raw paid
-      by_cases narrow : w_sw.W₁ ≤ w.W₂+ctx.X.card ∧
-          ¬ ∃ i ∈ ctx.S, ∃ t ∈ ctx.S, t+ctx.X.card+2 ≤ i
-      · exact (narrow.2 (fitBdry_opposite_shift_gap htop.hk0 w w_sw overflow overflow_sw narrow.1)).elim
-      exact finish (.doubleOverflow w w_sw overflow overflow_sw slice slice_sw
-        (fitBdry_double_two_gaps w w_sw htop.hk0 overflow overflow_sw) single
-        (fitBdry_opposite_anchor_counts htop.hk0 w w_sw overflow overflow_sw)
-        ⟨fitBdry_open_anchor_cutoff w htop overflow,fitBdry_open_anchor_cutoff w_sw htop.swap overflow_sw⟩
-        paid (Nat.lt_of_not_ge bonus) matching)
+private theorem fitBdry_goal_or_overflow {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
+    (w : TrappedWitness c j) (one : w.u=1) (uncovered : ¬IsZOCovered c j) :
+    c.Goal ∨ ∃ v : TrappedWitness c j, FitBdryOneFitOverflow v := by
+  obtain ⟨v,unit,red,maximal⟩ := fitBdry_transfer_to_Kmax w one uncovered
+  by_cases blue : excessSum v.b' + 2*v.b'.length ≤ v.K_star.card
+  · exact .inl (caseII_close_of_fitting_lists c top v red blue)
+  have large : v.K_star.card < 2*v.b'.length + excessSum v.b' := by omega
+  by_cases long : v.w_star+1 ≤ v.b'.length
+  · exact .inr ⟨v,unit,red,uncovered,maximal,large,long⟩
+  left
+  exact fitBdry_oneFit_reduce_to_gt c top v unit red uncovered large (fun h => (long h).elim)
 
-/-- `k = 0` `oneFit` dispatcher (`w.a'` fits in `w.K_star`, `w.b'` does not fit). -/
-theorem caseII_fitBdry_k0_oneFit_close (ctx : CaseIICtx) (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hu1 : w.u = 1)
-    (hfitA : excessSum w.a' + 2 * w.a'.length ≤ w.K_star.card)
-    (hnotZO₀ : ¬ IsZOCovered ctx h₀)
-    (hK_max : ∀ K ∈ ctx.Ks, K.card ≤ w.K_star.card)
-    (hb_notfit : w.K_star.card < 2 * w.b'.length + excessSum w.b') :
-    ctx.Goal := by
-  exact fitBdry_oneFit_reduce ctx htop (FitBdryRemaining.close htop) w hu1 hfitA hnotZO₀ hK_max hb_notfit
+private theorem fitBdry_blue_close {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
+    (w : TrappedWitness c j) (one : w.u=1) (uncovered : ¬IsZOCovered c j) : c.Goal := by
+  obtain done | ⟨w,o⟩ := fitBdry_goal_or_overflow top w one uncovered
+  · exact done
+  by_cases noRed : ∀ h ∈ c.T, ¬ IsZOCovered c h → ∀ v : TrappedWitness c h, v.v ≠ 1
+  · exact fitBdry_oneFit_reduce_to_slice c top w o.hfitA o.hb_notfit
+      (fun z => fitBdry_k0_oneFit_t_gt_w_hnoRedFB c top w o z noRed)
+  push Not at noRed
+  obtain ⟨k,_,unc,v,red⟩ := noRed
+  obtain ⟨v,unit,_,unc⟩ := trappedWitness_swap_blue v red unc
+  obtain done | ⟨v,p⟩ := fitBdry_goal_or_overflow top.swap v unit unc
+  · exact c.swap_goal_iff.mp done
+  exact fitBdry_double_overflow_close top w v o p
 
-private theorem fitBdry_blue_reduce {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    (finish : FitBdryRemaining ctx → ctx.Goal) {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hu1 : w.u=1) (hnotZO₀ : ¬IsZOCovered ctx h₀) : ctx.Goal := by
-  obtain ⟨w_max, hu1_max, hfitA_max, hK_max⟩ := fitBdry_transfer_to_Kmax w hu1 hnotZO₀
-  by_cases hfitB : excessSum w_max.b' + 2 * w_max.b'.length ≤ w_max.K_star.card
-  · exact caseII_fitBdry_k0_bothFit_close ctx htop w_max hu1_max hfitA_max hfitB hnotZO₀
-  · exact fitBdry_oneFit_reduce ctx htop finish w_max hu1_max hfitA_max hnotZO₀ hK_max (by omega)
-
-/-- Blue fit-boundary master dispatcher (`w.u = 1`, `w.a'` fits in `w.K_star`, `¬ IsZOCovered ctx h₀`). -/
-theorem caseII_fitBdry_blue_close (ctx : CaseIICtx) (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hu1 : w.u = 1)
-    (hfitA : excessSum w.a' + 2 * w.a'.length ≤ w.K_star.card)
-    (hnotZO₀ : ¬ IsZOCovered ctx h₀) :
-    ctx.Goal := by
-  have _ := hfitA
-  exact fitBdry_blue_reduce htop (FitBdryRemaining.close htop) w hu1 hnotZO₀
-
-private theorem fitBdry_reduce {ctx : CaseIICtx} (htop : CaseIITopData ctx) (hFB : HasFitBdry ctx)
-    (finish : FitBdryRemaining ctx → ctx.Goal) (flipped : FitBdryRemaining ctx.swap → ctx.swap.Goal) :
-    ctx.Goal := by
-  rcases hFB with ⟨h₀, _, hnotZO₀, w, ⟨hu1, _⟩ | ⟨hv1, _⟩⟩
-  · exact fitBdry_blue_reduce htop finish w hu1 hnotZO₀
-  · obtain ⟨w_sw, hu1_sw, _, hnotZO_sw⟩ := trappedWitness_swap_blue w hv1 hnotZO₀
-    exact (ctx.swap_goal_iff).mp (fitBdry_blue_reduce htop.swap flipped w_sw hu1_sw hnotZO_sw)
-
-/-- The fit boundary closes in high degree or when two components can be reserved. -/
-theorem caseII_fitBdry_high_or_reserved {c : CaseIICtx} (top : CaseIITopData c) (fb : HasFitBdry c)
-    (paid : 53≤c.D ∨ c.need+2≤c.Ks.length ∨ c.D≤c.Bonus) : c.Goal :=
-  fitBdry_reduce top fb (FitBdryRemaining.paid top paid) (FitBdryRemaining.paid top.swap paid)
-
-/-- With one extracted component the fitting boundary closes in every degree. -/
-theorem caseII_fitBdry_single_close {c : CaseIICtx} (top : CaseIITopData c) (fb : HasFitBdry c)
-    (single : c.Ks.length=1) : c.Goal :=
-  fitBdry_reduce top fb (FitBdryRemaining.single single) (FitBdryRemaining.single single)
-
-/-- The singleton-source specialization. -/
-theorem caseII_fitBdry_single_source_close {c : CaseIICtx} (top : CaseIITopData c) (fb : HasFitBdry c)
-    (single : c.Ks.length=1) (_one : c.F.card=1) : c.Goal :=
-  caseII_fitBdry_single_close top fb single
-
-/-- The cumulative counts of stars below each height up to half the maximum
-degree have a consistent order in the two source forests. -/
-@[expose]
-def FitBdryLowCountsOrdered (c : CaseIICtx) : Prop :=
-  (∀ h ∈ Icc 2 (c.D/2), c.n.length-countGe c.n h ≤ c.m.length-countGe c.m h) ∨
-  (∀ h ∈ Icc 2 (c.D/2), c.m.length-countGe c.m h ≤ c.n.length-countGe c.n h)
-
-/-- For one component, opposite overflows force the two cumulative low-degree
-counts to cross. -/
-theorem caseII_fitBdry_single_low_counts_close {c : CaseIICtx} (top : CaseIITopData c) (fb : HasFitBdry c)
-    (single : c.Ks.length=1) (_order : FitBdryLowCountsOrdered c) : c.Goal :=
-  caseII_fitBdry_single_close top fb single
-
-/-- The equal-one-star specialization of the low-count criterion. -/
-theorem caseII_fitBdry_single_ordered_close {c : CaseIICtx} (top : CaseIITopData c) (fb : HasFitBdry c)
-    (single : c.Ks.length=1) (ones : c.n.length-countGe c.n 2 = c.m.length-countGe c.m 2)
-    (order : FitBdryLowCountsOrdered c) : c.Goal := by
-  have _ := ones
-  exact caseII_fitBdry_single_low_counts_close top fb single order
-
-/-- **Case II Branch A (`HasFitBdry ctx`) Closure**. -/
+/-- A fitting boundary witness in either orientation pays the edge target. -/
 theorem caseII_fitBdry_close (ctx : CaseIICtx) (htop : CaseIITopData ctx)
     (hFB : HasFitBdry ctx) : ctx.Goal := by
-  exact fitBdry_reduce htop hFB (FitBdryRemaining.close htop) (FitBdryRemaining.close htop.swap)
+  rcases hFB with ⟨h,_,unc,w,⟨blue,_⟩ | ⟨red,_⟩⟩
+  · exact fitBdry_blue_close htop w blue unc
+  · obtain ⟨v,unit,_,unc⟩ := trappedWitness_swap_blue w red unc
+    exact ctx.swap_goal_iff.mp (fitBdry_blue_close htop.swap v unit unc)
 
 end Erdos561

@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap2.CaseII.Gap2CaseIINoTrigB2
 public import Erdos561.Gap2.CaseII.Gap2CaseIITrigMultiCore
 
 public section

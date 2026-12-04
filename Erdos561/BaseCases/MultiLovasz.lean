@@ -40,6 +40,14 @@ lemma deleteVertsEdges_insert {N : ℕ} (G : SimpleGraph (Fin N)) (U : Finset (F
     deleteVertsEdges G (insert v U) = deleteVertexEdges (deleteVertsEdges G U) v := by
   ext x y; simp only [deleteVertsEdges, deleteVertexEdges, Finset.mem_insert, not_or]; tauto
 
+lemma deleteVertsEdges_insert_left {N : ℕ} (G : SimpleGraph (Fin N)) (v : Fin N) (U : Finset (Fin N)) :
+    deleteVertsEdges G (insert v U) = deleteVertsEdges (deleteVertexEdges G v) U := by
+  ext x y; simp only [deleteVertsEdges, deleteVertexEdges, Finset.mem_insert, not_or]; tauto
+
+lemma deleteVertsEdges_empty {N : ℕ} (G : SimpleGraph (Fin N)) :
+    deleteVertsEdges G ∅ = G := by
+  ext x y; simp [deleteVertsEdges]
+
 lemma deleteVertsEdges_degree_le {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
     (U : Finset (Fin N)) [DecidableRel (deleteVertsEdges G U).Adj] (x : Fin N) :
     (deleteVertsEdges G U).degree x ≤ G.degree x :=
@@ -141,8 +149,7 @@ lemma exists_deleteVerts_step_edges {N : ℕ} (G : SimpleGraph (Fin N)) [Decidab
   induction r with
   | zero =>
     refine ⟨∅, Finset.card_empty, ?_⟩
-    have hEq : deleteVertsEdges G ∅ = G := by ext x y; simp [deleteVertsEdges]
-    rw [hEq, zero_mul, add_zero]
+    rw [deleteVertsEdges_empty, zero_mul, add_zero]
   | succ r ih =>
     obtain ⟨U, hUcard, hUedges⟩ := ih (fun U hU => hnoCol U (by omega))
     let GU := deleteVertsEdges G U

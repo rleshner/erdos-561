@@ -27,86 +27,13 @@ private lemma sum_layerW_k0_drop_Cw {D W₁ W₂ r w_star : ℕ} (hD : 3 ≤ D)
       D * Δ' + (excessSum a' + a'.length) + countGe a' 2 +
       (D - B.card - C.card) * (b'.length - 1) +
       B.card * (countGe b' 2 - 1) + C.card * w_star := by
-  intro Δ' a' b'
-  set A_set := (Finset.Icc 2 D) \ (B ∪ C)
-  have hB_sub2 : B ⊆ Finset.Icc 2 D := fun h hh => by
-    have := Finset.mem_Icc.mp (hB_sub hh); exact Finset.mem_Icc.mpr ⟨by omega, this.2⟩
-  have hC_sub2 : C ⊆ Finset.Icc 2 D := fun h hh => by
-    have := Finset.mem_Icc.mp (hC_sub hh); exact Finset.mem_Icc.mpr ⟨by omega, this.2⟩
-  have hBC_sub : B ∪ C ⊆ Finset.Icc 2 D := Finset.union_subset hB_sub2 hC_sub2
-  have hcard_part : B.card + C.card + A_set.card = D - 1 := by
-    have h1 := Finset.card_sdiff_add_card_eq_card hBC_sub
-    have h2 := Finset.card_union_of_disjoint hBC_disj
-    dsimp only [A_set]
-    rw [Nat.card_Icc] at h1; omega
-  have ha'_v : IsValidSeq a' := isValidSeq_drop ha W₁ hW1_lt
-  have ha'_len : a'.length = a.length - W₁ := List.length_drop
-  have hb'_len : b'.length = b.length - (W₂ + r) := List.length_drop
-  have ha'_le_D : ∀ i : Fin a'.length, a'[i] ≤ D := fun i => by
-    have hi' : W₁ + i.val < a.length := by have hlt := i.isLt; simp only [ha'_len] at hlt; omega
-    have hget : a'[i.val]'(i.isLt) = a[W₁ + i.val]'hi' := List.getElem_drop
-    change a'[i.val]'(i.isLt) ≤ D; rw [hget]; exact ha_le_D ⟨W₁ + i.val, hi'⟩
-  have hIcc_split : Finset.Icc 1 D = insert 1 (Finset.Icc 2 D) := by ext x; simp; omega
-  have h1_not : 1 ∉ Finset.Icc 2 D := by simp
-  have hsum_all := sum_countGe_eq_excessSum_add_len ha'_v ha'_le_D
-  have hcg1 : countGe a' 1 = a'.length := ns_countGe_one_eq_length ha'_v
-  have hsum2D : ∑ h ∈ Finset.Icc 2 D, countGe a' h = excessSum a' := by
-    rw [hIcc_split, Finset.sum_insert h1_not, hcg1] at hsum_all; omega
-  have hsum_disj : ∑ h ∈ Finset.Icc 2 D, layerW F h =
-      (∑ h ∈ A_set, layerW F h) + (∑ h ∈ B, layerW F h) + (∑ h ∈ C, layerW F h) := by
-    have h1 := (Finset.sum_sdiff hBC_sub (f := fun h => layerW F h)).symm
-    have h2 := Finset.sum_union hBC_disj (f := fun h => layerW F h)
-    change ∑ h ∈ Finset.Icc 2 D, layerW F h = (∑ h ∈ A_set, layerW F h) + ∑ h ∈ B ∪ C, layerW F h at h1
-    omega
-  have hsum_A : ∑ h ∈ A_set, layerW F h ≤
-      A_set.card * Δ' + (∑ h ∈ A_set, countGe a' h) + A_set.card * (b'.length - 1) := by
-    calc ∑ h ∈ A_set, layerW F h
-        ≤ ∑ h ∈ A_set, (Δ' + countGe a' h + (b'.length - 1)) := Finset.sum_le_sum fun h hh => by
-            have h1 := hWh_A h hh
-            have h2 := countGe_le_add_drop ha.2.2 W₁ h
-            dsimp only [a', Δ'] at h2 ⊢; omega
-      _ = A_set.card * Δ' + (∑ h ∈ A_set, countGe a' h) + A_set.card * (b'.length - 1) := by
-          rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_const, Finset.sum_const,
-              smul_eq_mul, smul_eq_mul]
-  have hsum_B : ∑ h ∈ B, layerW F h ≤
-      B.card * Δ' + (∑ h ∈ B, countGe a' (h - 1)) + B.card * (countGe b' 2 - 1) := by
-    calc ∑ h ∈ B, layerW F h
-        ≤ ∑ h ∈ B, (Δ' + countGe a' (h - 1) + (countGe b' 2 - 1)) := Finset.sum_le_sum fun h hh => by
-            have h1 := hWh_B h hh
-            have h2 := countGe_le_add_drop ha.2.2 W₁ (h - 1)
-            have h3 := countGe_le_add_drop hb.2.2 (W₂ + r) 2
-            dsimp only [a', b', Δ'] at h2 h3 ⊢
-            by_cases hcb : 1 ≤ countGe b' 2
-            · omega
-            · have hcb0 : countGe b' 2 = 0 := by omega
-              rw [hcb0] at h3 ⊢; omega
-      _ = B.card * Δ' + (∑ h ∈ B, countGe a' (h - 1)) + B.card * (countGe b' 2 - 1) := by
-          rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_const, Finset.sum_const,
-              smul_eq_mul, smul_eq_mul]
-  have hsum_C : ∑ h ∈ C, layerW F h ≤ C.card * Δ' + C.card * w_star := by
-    calc ∑ h ∈ C, layerW F h
-        ≤ ∑ _h ∈ C, (Δ' + w_star) := Finset.sum_le_sum fun h hh => hWh_C h hh
-      _ = C.card * Δ' + C.card * w_star := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, Finset.sum_const, smul_eq_mul, smul_eq_mul]
-  have hanti : ∑ h ∈ A_set, countGe a' h + ∑ h ∈ B, countGe a' (h - 1) + ∑ h ∈ C, countGe a' h ≤
-      excessSum a' + (countGe a' 2 - countGe a' D) := by
-    have h1 := antitone_ABC_sum_le hD (fun h => countGe a' h)
-      (fun u v _ huv _ => ns_countGe_antitone a' huv) hB_sub hC_sub hBC_disj
-    rw [if_neg (Finset.nonempty_iff_ne_empty.mp hBne), hsum2D] at h1
-    exact h1
-  have hcaD_le2 : countGe a' D ≤ countGe a' 2 := ns_countGe_antitone a' (by omega)
-  have hW_tot : ∑ h ∈ Finset.Icc 1 D, layerW F h =
-      (Δ' + a'.length + b'.length - 1) + ∑ h ∈ Finset.Icc 2 D, layerW F h := by
-    rw [hIcc_split, Finset.sum_insert h1_not, hW1]; dsimp only [Δ']; omega
-  have hmul_D : D * Δ' = Δ' + A_set.card * Δ' + B.card * Δ' + C.card * Δ' := by
-    have : D = 1 + A_set.card + B.card + C.card := by omega
-    rw [this, Nat.add_mul, Nat.add_mul, Nat.add_mul, one_mul]
-  have hmul_t : (D - B.card - C.card) * (b'.length - 1) =
-      (b'.length - 1) + A_set.card * (b'.length - 1) := by
-    have : D - B.card - C.card = 1 + A_set.card := by omega
-    rw [this, Nat.add_mul, one_mul]
-  have hb'_pos : 1 ≤ b'.length := by omega
-  omega
+  have sub : B ⊆ Finset.Icc 2 D := fun h hh => by
+    obtain ⟨lo, hi⟩ := Finset.mem_Icc.mp (hB_sub hh)
+    exact Finset.mem_Icc.mpr ⟨by omega, hi⟩
+  have two : 2 ∉ B := fun hh => by have := (Finset.mem_Icc.mp (hB_sub hh)).1; omega
+  have bound := (sum_layerW_k0_drop_cap (cap := w_star) (credit := 0) hD ha hb ha_le_D
+    hW1_lt hW2r_lt hW1 sub hC_sub hBC_disj hWh_A hWh_B (by simpa using hWh_C)).2 hBne
+  simpa [two, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using bound
 
 private lemma chit_brA_Cbig_empty_Bne
     {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin N)}

@@ -102,72 +102,6 @@ theorem sub3b_master_a_smallU {N D : ℕ} (hD : 4 ≤ D)
     change matchingNum (H_2 \ R_H) + q ≤ nu + 1 at hRH_bd
     linarith only [h0, hRH_bd, hq_add]
 
-/-- Helper: extract the `2 * EC` lower bound from `starForest_Kstar_H2_nu_bound`'s LHS on `b_x`. -/
-private lemma sub3b_bx_EC_ge {N D : ℕ} (hD : 4 ≤ D)
-    {K_star X : Finset (Fin N)} {Us : ℕ → Finset (Fin N)}
-    {b_x : List ℕ} {a_x_len : ℕ} {C_T : Finset ℕ}
-    (hCT_sub : C_T ⊆ Finset.Icc 3 D) (hCT_ne : C_T.Nonempty)
-    {S_X S_U : Finset (Fin N)} (hSX : S_X ⊆ X) (hSU : S_U ⊆ Us 3)
-    (hCT_gt : ∀ h ∈ C_T, K_star.card / 2 + X.card + (if h ≤ D - 1 then (Us h).card else 0) <
-      a_x_len + countGe b_x h - 1)
-    (hax_le : a_x_len ≤ K_star.card / 2)
-    (heh_ub : ∀ h ∈ Finset.Icc 3 D, countGe b_x h - X.card - (if h ≤ D - 1 then (Us h).card else 0) ≤
-      2 * (K_star.card / 2 - a_x_len + 1)) :
-    let EC := ∑ h ∈ C_T, (a_x_len + countGe b_x h - 1 - (K_star.card / 2 + X.card) -
-      (if h ≤ D - 1 then (Us h).card else 0))
-    let lhs := (countGe b_x 3 - (X.card - S_X.card) - ((Us 3).card - S_U.card)) +
-      (∑ h ∈ Finset.Icc 3 D, (countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)))
-    (3 ∈ C_T → 2 * EC + 2 * (K_star.card / 2 - a_x_len + 1) + 2 * (S_X.card + S_U.card) ≤ lhs) ∧
-    (3 ∉ C_T → 2 * EC + 2 * (countGe b_x 3 - (X.card - S_X.card) - ((Us 3).card - S_U.card)) + S_X.card ≤ lhs) := by
-  intro EC lhs
-  have hSX_le : S_X.card ≤ X.card := Finset.card_le_card hSX
-  have hSU_le : S_U.card ≤ (Us 3).card := Finset.card_le_card hSU
-  have hpt_CT : ∀ h ∈ C_T,
-      2 * (a_x_len + countGe b_x h - 1 - (K_star.card / 2 + X.card) - (if h ≤ D - 1 then (Us h).card else 0)) + S_X.card ≤
-        countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0) := fun h hh => by
-    have hgt := hCT_gt h hh; have hub := heh_ub h (hCT_sub hh)
-    have hUle : (if h ≤ D - 1 then (Us h \ S_U).card else 0) ≤ (if h ≤ D - 1 then (Us h).card else 0) := by
-      split_ifs; exact Finset.card_le_card Finset.sdiff_subset; exact le_rfl
-    clear * - hgt hub hUle hSX_le hax_le; omega
-  constructor
-  · intro h3
-    have hsum_er : 2 * (∑ h ∈ C_T.erase 3,
-        (a_x_len + countGe b_x h - 1 - (K_star.card / 2 + X.card) - (if h ≤ D - 1 then (Us h).card else 0))) ≤
-        ∑ h ∈ C_T.erase 3, (countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)) := by
-      rw [Finset.mul_sum]
-      exact Finset.sum_le_sum (fun h hh => le_trans (Nat.le_add_right ..) (hpt_CT h (Finset.mem_of_mem_erase hh)))
-    have h3_gt := hCT_gt 3 h3; rw [if_pos (by clear * - hD; omega : 3 ≤ D - 1)] at h3_gt
-    have hsum_ge := Finset.sum_le_sum_of_subset (f := fun h =>
-      countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)) hCT_sub
-    have hadd1 := Finset.add_sum_erase C_T
-      (fun h => countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)) h3
-    have hadd2 := Finset.add_sum_erase C_T
-      (fun h => a_x_len + countGe b_x h - 1 - (K_star.card / 2 + X.card) - (if h ≤ D - 1 then (Us h).card else 0)) h3
-    rw [if_pos (by clear * - hD; omega : 3 ≤ D - 1), Finset.card_sdiff_of_subset hSU] at hadd1
-    rw [if_pos (by clear * - hD; omega : 3 ≤ D - 1)] at hadd2
-    change (countGe b_x 3 - (X.card - S_X.card) - ((Us 3).card - S_U.card)) + _ = _ at hadd1
-    change _ + _ = EC at hadd2
-    clear * - hsum_er h3_gt hsum_ge hadd1 hadd2 hSX_le hSU_le hax_le; omega
-  · intro h3not
-    obtain ⟨h0, hh0⟩ := hCT_ne
-    have h1 := Finset.add_sum_erase C_T
-      (fun h => a_x_len + countGe b_x h - 1 - (K_star.card / 2 + X.card) - (if h ≤ D - 1 then (Us h).card else 0)) hh0
-    have h2 := Finset.add_sum_erase C_T
-      (fun h => countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)) hh0
-    have hpt0 := hpt_CT h0 hh0
-    have hrest : 2 * (∑ h ∈ C_T.erase h0,
-        (a_x_len + countGe b_x h - 1 - (K_star.card / 2 + X.card) - (if h ≤ D - 1 then (Us h).card else 0))) ≤
-        ∑ h ∈ C_T.erase h0, (countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)) := by
-      rw [Finset.mul_sum]
-      exact Finset.sum_le_sum (fun h hh => le_trans (Nat.le_add_right ..) (hpt_CT h (Finset.mem_of_mem_erase hh)))
-    have hsub : insert 3 C_T ⊆ Finset.Icc 3 D :=
-      Finset.insert_subset_iff.mpr ⟨Finset.mem_Icc.mpr ⟨le_rfl, by clear * - hD; omega⟩, hCT_sub⟩
-    have hsum_ge := Finset.sum_le_sum_of_subset (f := fun h =>
-      countGe b_x h - (X.card - S_X.card) - (if h ≤ D - 1 then (Us h \ S_U).card else 0)) hsub
-    rw [Finset.sum_insert h3not, if_pos (by clear * - hD; omega : 3 ≤ D - 1), Finset.card_sdiff_of_subset hSU] at hsum_ge
-    change _ + _ = EC at h1
-    clear * - h1 h2 hpt0 hrest hsum_ge; omega
-
 /-- Case 1+A (`a_x.length - 1 ≤ r + U + nu`) `2 * ν` / `2 * e` master bounds on `b_x` across `R1`/`R2`/`R3`. -/
 theorem sub3b_master_b_case1A {N D : ℕ} (hD : 4 ≤ D)
     {G : SimpleGraph (Fin N)} {K_star X : Finset (Fin N)} (hK : OddDegDComp G D K_star)
@@ -232,7 +166,7 @@ theorem sub3b_master_b_case1A {N D : ℕ} (hD : 4 ≤ D)
       intro R_H hRH_le hRH_nu
       have hbd := starForest_Kstar_H2_nu_bound hD hUs_deg hax hbx hG_ax Subset.rfl Subset.rfl hRH_le
         (by clear * - hRH_nu hq_add; omega)
-      have hec := sub3b_bx_EC_ge hD hCT_sub hCT_ne Subset.rfl Subset.rfl hCT_gt hax_le heh_ub
+      have hec := bx_lhs_EC_ge hD hCT_sub hCT_ne Subset.rfl Subset.rfl hCT_gt hax_le heh_ub
       dsimp only at hbd hec
       rw [Nat.sub_self, Nat.sub_self, Nat.sub_zero, Nat.sub_zero, mul_zero, add_zero, add_zero] at hbd
       rw [Nat.sub_self, Nat.sub_self, Nat.sub_zero, Nat.sub_zero] at hec
@@ -262,7 +196,7 @@ theorem sub3b_master_b_case1A {N D : ℕ} (hD : 4 ≤ D)
     obtain ⟨S_U, hSU, hSU_card⟩ := Finset.exists_subset_card_eq (show a_x.length - 1 - r ≤ (Us 3).card by clear * - hR2_hi; omega)
     have hbd := starForest_Kstar_H2_nu_bound (R_H := ⊥) hD hUs_deg hax hbx hG_ax Subset.rfl hSU bot_le
       (by rw [hbot_nu, hSU_card]; clear * - hR2_lo; omega)
-    have hec := sub3b_bx_EC_ge hD hCT_sub hCT_ne Subset.rfl hSU hCT_gt hax_le heh_ub
+    have hec := bx_lhs_EC_ge hD hCT_sub hCT_ne Subset.rfl hSU hCT_gt hax_le heh_ub
     dsimp only at hbd hec
     rw [sdiff_bot, Nat.sub_self, Nat.sub_zero, mul_zero, add_zero] at hbd
     rw [Nat.sub_self, Nat.sub_zero] at hec
@@ -281,7 +215,7 @@ theorem sub3b_master_b_case1A {N D : ℕ} (hD : 4 ≤ D)
     obtain ⟨S_X, hSX, hSX_card⟩ := Finset.exists_subset_card_eq (show a_x.length - 1 ≤ X.card by clear * - hR3; omega)
     have hbd := starForest_Kstar_H2_nu_bound (R_H := ⊥) hD hUs_deg hax hbx hG_ax hSX (Finset.empty_subset _) bot_le
       (by rw [hbot_nu, hSX_card, Finset.card_empty]; omega)
-    have hec := sub3b_bx_EC_ge hD hCT_sub hCT_ne hSX (Finset.empty_subset _) hCT_gt hax_le heh_ub
+    have hec := bx_lhs_EC_ge hD hCT_sub hCT_ne hSX (Finset.empty_subset _) hCT_gt hax_le heh_ub
     dsimp only at hbd hec
     rw [sdiff_bot, Finset.card_empty, Nat.sub_zero] at hbd
     rw [Finset.card_empty, Nat.sub_zero, add_zero] at hec

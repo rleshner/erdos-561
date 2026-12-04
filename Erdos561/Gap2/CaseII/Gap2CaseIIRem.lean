@@ -23,18 +23,18 @@ theorem arrows_exactRemQ_single {N : ℕ} {G : SimpleGraph (Fin N)}
     {X : Finset (Fin N)} {bstar : ℕ}
     (hodd : K_star.card = 2 * (K_star.card / 2) + 1)
     (hbstar : ∑ x ∈ K_star, (delIntEdgesList G Ks).degree x ≤ bstar)
-    (_ha'_pos : 1 ≤ (a.drop (∑ K ∈ Ks₁, K.card / 2)).length)
-    (hb'_pos : 1 ≤ (b.drop ((∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2) + X.card)).length)
+    (_ha'_pos : 1 ≤ (a.drop (∑ K ∈ Ks₁, K.card / 2)).length) :
+    (hb'_pos : 1 ≤ (b.drop ((∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2) + X.card)).length) →
     (hrem_pos : 1 ≤ exactRemQCount
       (b.drop ((∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2) + X.card))
-      (K_star.card / 2) bstar 1) :
+      (K_star.card / 2) bstar 1) →
     let W₁ := ∑ K ∈ Ks₁, K.card / 2
     let W₂ := ∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2
     let a' := a.drop W₁
     let b' := b.drop (W₂ + X.card)
     let H := deleteVertsEdges (delIntEdgesList G Ks) X
     Arrows H (starForestL a') (starForestL (exactRemQ b' (K_star.card / 2) bstar)) := by
-  intro W₁ W₂ a' b' H R_H hRH_le
+  intro _ hrem_pos W₁ W₂ a' b' H R_H hRH_le
   set Ks₂ := (Ks.toFinset.erase K_star) \ Ks₁
   set w := K_star.card / 2
   set b_tilde := exactRemQ b' w bstar

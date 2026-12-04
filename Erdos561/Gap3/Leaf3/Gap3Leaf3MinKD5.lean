@@ -78,64 +78,7 @@ lemma fitBdryL3_bothFit_edge_bound_left (w : FitBdryL3)
     (hlt : Z.card + (deleteVertsEdges w.H Z).edgeSet.ncard < w.b'.length) :
     w.a'.sum + w.a'.length + w.b'.length ≤
       w.K_star.card + 1 + Z.card + (deleteVertsEdges w.H Z).edgeSet.ncard := by
-  have hnu_le : matchingNum w.H ≤ Z.card + (deleteVertsEdges w.H Z).edgeSet.ncard := by
-    obtain ⟨M, hMle, hMdeg, hMcard⟩ := hasMatchingOfSize_matchingNum w.H
-    set H₀ := deleteVertsEdges w.H Z
-    let E_Z := M.edgeFinset.filter (fun e => ∃ v ∈ Z, v ∈ e)
-    let E_0 := M.edgeFinset \ E_Z
-    have hEZ_le : E_Z.card ≤ Z.card := by
-      let pickZ : Sym2 (Fin w.N) → Fin w.N := fun e =>
-        if h : ∃ v ∈ Z, v ∈ e then h.choose else
-          (Finset.card_pos.mp (show 0 < w.K_star.card by
-            have := oddDegDComp_card_eq (w.hcomp w.K_star w.hK); omega)).choose
-      have hinj : Set.InjOn pickZ (E_Z : Set (Sym2 (Fin w.N))) := by
-        intro e₁ he₁ e₂ he₂ heq
-        have h1 : ∃ v ∈ Z, v ∈ e₁ := (Finset.mem_filter.mp he₁).2
-        have h2 : ∃ v ∈ Z, v ∈ e₂ := (Finset.mem_filter.mp he₂).2
-        dsimp only [pickZ] at heq; rw [dif_pos h1, dif_pos h2] at heq
-        set v := h1.choose
-        have hv1 : v ∈ e₁ := h1.choose_spec.2
-        have hv2 : v ∈ e₂ := heq ▸ h2.choose_spec.2
-        have he1M : e₁ ∈ M.edgeFinset := (Finset.mem_filter.mp he₁).1
-        have he2M : e₂ ∈ M.edgeFinset := (Finset.mem_filter.mp he₂).1
-        obtain ⟨u₁, hu₁⟩ := Sym2.mem_iff_exists.mp hv1
-        obtain ⟨u₂, hu₂⟩ := Sym2.mem_iff_exists.mp hv2
-        rw [hu₁] at he1M; rw [hu₂] at he2M
-        have hadj1 : M.Adj v u₁ := mem_edgeFinset.mp he1M
-        have hadj2 : M.Adj v u₂ := mem_edgeFinset.mp he2M
-        have hu_eq : u₁ = u₂ := by
-          by_contra hne
-          have hsub : ({u₁, u₂} : Finset (Fin w.N)) ⊆ M.neighborFinset v := by
-            intro x hx; rw [mem_neighborFinset]
-            rcases Finset.mem_insert.mp hx with rfl | hx2
-            · exact hadj1
-            · rw [Finset.mem_singleton.mp hx2]; exact hadj2
-          have hc := Finset.card_le_card hsub
-          rw [Finset.card_pair hne, M.card_neighborFinset_eq_degree] at hc
-          have := hMdeg v; omega
-        rw [hu₁, hu₂, hu_eq]
-      calc E_Z.card = (E_Z.image pickZ).card := (Finset.card_image_of_injOn hinj).symm
-        _ ≤ Z.card := Finset.card_le_card fun y hy => by
-            rcases Finset.mem_image.mp hy with ⟨e, he, rfl⟩
-            have h1 : ∃ v ∈ Z, v ∈ e := (Finset.mem_filter.mp he).2
-            dsimp only [pickZ]; rw [dif_pos h1]; exact h1.choose_spec.1
-    have hE0_le : E_0.card ≤ H₀.edgeFinset.card := by
-      refine Finset.card_le_card fun e he => ?_
-      have heM := (Finset.mem_sdiff.mp he).1
-      have hnoZ : ¬ ∃ v ∈ Z, v ∈ e := fun h => (Finset.mem_sdiff.mp he).2 (Finset.mem_filter.mpr ⟨heM, h⟩)
-      induction e using Sym2.ind with
-      | _ x y =>
-        rw [mem_edgeFinset] at heM ⊢
-        exact ⟨hMle heM, fun hx => hnoZ ⟨x, hx, Sym2.mem_mk_left x y⟩,
-          fun hy => hnoZ ⟨y, hy, Sym2.mem_mk_right x y⟩⟩
-    have hpart := Finset.card_sdiff_add_card_eq_card (Finset.filter_subset
-      (fun e => ∃ v ∈ Z, v ∈ e) M.edgeFinset)
-    have hm_card : M.edgeFinset.card = M.edgeSet.ncard := by
-      rw [← Set.ncard_coe_finset, coe_edgeFinset]
-    have h0_card : H₀.edgeFinset.card = H₀.edgeSet.ncard := by
-      rw [← Set.ncard_coe_finset, coe_edgeFinset]
-    dsimp only [E_0, E_Z] at hEZ_le hE0_le hpart
-    omega
+  have hnu_le := matchingNum_le_card_add_residual_edges w.H Z
   have hnu := (nu_vertex_isolation w.ha w.hb w.hArr w.hK w.hKs₁ (X := w.X) hs_pos (by
     dsimp only [FitBdryL3.b', FitBdryL3.W₂, FitBdryL3.Ks₂, FitBdryL3.H] at hnu_le hlt; omega)).1
   have ha'_v : IsValidSeq w.a' := isValidSeq_drop w.ha w.W₁ (by

@@ -277,8 +277,7 @@ lemma bounded_skip_payment_five {ctx : CaseIICtx} (htop : CaseIITopData ctx)
   · rcases huv_cases with ⟨h, _⟩ | ⟨_, h⟩ <;> omega
   · omega
 
-/-- `noTrig_close_s1_5` taking `¬ (Even (w₁.u - 1) ∧ Even (w₁.v - 1))` directly instead of
-`¬ IsZOCovered ctx 5`. -/
+/-- Closes a height-five bounded witness when at least one of `w₁.u - 1` and `w₁.v - 1` is odd. -/
 lemma noTrig_close_s1_5_noEE (ctx : CaseIICtx) (htop : CaseIITopData ctx)
     (hallNT : ∀ h ∈ ctx.T, ¬ IsZOCovered ctx h → ∃ w : TrappedWitness ctx h, IsNoTrigBounded w)
     (hlow : ∀ h ∈ Finset.Icc 1 4, layerW ctx.F h ≤ ctx.Δ + layerW ctx.F' h)
@@ -302,18 +301,6 @@ lemma noTrig_close_s1_5_noEE (ctx : CaseIICtx) (htop : CaseIITopData ctx)
   simp only [Finset.sum_const_zero, add_zero]
   change layerW ctx.F 5 + layerW ctx.F s₂ + (if 4 = 3 then 1 else 4 / 2 + 1) ≤ _
   norm_num; omega
-
-/-- Universal `s₁ = 5 (M = 4)` multi-bad closure (independent of `s₂`!). -/
-theorem noTrig_close_s1_5 (ctx : CaseIICtx) (htop : CaseIITopData ctx)
-    (hallNT : ∀ h ∈ ctx.T, ¬ IsZOCovered ctx h → ∃ w : TrappedWitness ctx h, IsNoTrigBounded w)
-    (hlow : ∀ h ∈ Finset.Icc 1 4, layerW ctx.F h ≤ ctx.Δ + layerW ctx.F' h)
-    (w₁ : TrappedWitness ctx 5) (hNT₁ : IsNoTrigBounded w₁) (hnotZO5 : ¬ IsZOCovered ctx 5)
-    {s₂ : ℕ} (hs₂_lo : 6 ≤ s₂) (hs₂_D : s₂ ≤ ctx.D)
-    (hzo_mid : ∀ h ∈ Finset.Icc 6 (s₂ - 1), IsZOCovered ctx h) : ctx.Goal := by
-  refine noTrig_close_s1_5_noEE ctx htop hallNT hlow w₁ hNT₁ ?_ hs₂_lo hs₂_D hzo_mid
-  intro hEE
-  exact hnotZO5 ⟨_, _, by have := w₁.huv; have := hNT₁.1; have := hNT₁.2.1; omega,
-    Or.inr (Or.inr hEE), noTrig_layerW_le_add_tauAB ctx w₁.hhT w₁ hNT₁.1 hNT₁.2.1⟩
 
 /-! ### 3. Complete `s₁ = 4 (M = 3)` & `s₁ = 3 (M = 2)` Multi-Bad Helpers -/
 

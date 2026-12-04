@@ -12,36 +12,12 @@ open scoped Classical
 
 /-! ### 1. Basic `layerW` & Pure Vertex-Set Shift Helpers -/
 
-lemma layerW_eq_zero_of_ellFam_lt {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) {h : ℕ}
-    (hlt : ellFam F 2 < h) : layerW F h = 0 := by
-  unfold layerW
-  rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-  intro j hj
-  have hj2 : 2 ≤ j := (Finset.mem_Icc.mp hj).1
-  have hle : ellFam F j ≤ ellFam F 2 := ellFam_antitone hF le_rfl hj2
-  omega
-
 lemma layerW_le_tauAB_of_arrowsFam {N : ℕ} {H : SimpleGraph (Fin N)}
     {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (hH : ArrowsFam H F)
-    {h : ℕ} (hh : 2 ≤ h) (hpos : 1 ≤ layerW F h) :
-    ∃ α β, α + β = h - 1 ∧ layerW F h ≤ tauAB H α β := by
-  have hFne : F.Nonempty := by
-    by_contra hemp
-    rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    subst hemp
-    have h0 : layerW ∅ h = 0 := by
-      unfold layerW; simp [lenFam]
-    omega
-  obtain ⟨⟨a, b⟩, hp, hpmax⟩ := Finset.exists_mem_eq_sup F hFne
-    (fun q => layerW ({q} : Finset (List ℕ × List ℕ)) h)
-  have hWh_eq : layerW F h = layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h := by
-    rw [layerW_eq_sup_singleton hF h (by omega), hpmax]
-  have hWh_pos' : 1 ≤ layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h := by omega
-  obtain ⟨u, v, hu1, hv1, huv, hAu, hBv, hWeq⟩ :=
-    layerW_singleton_achieved (hF (a, b) hp).1 (hF (a, b) hp).2 (h := h) (by omega) hWh_pos'
-  refine ⟨u - 1, v - 1, by omega, ?_⟩
-  rw [hWh_eq, hWeq]
-  exact tauAB_ge_of_arrows (hH (a, b) hp) hu1 hv1 hAu hBv
+    {h : ℕ} (hh : 2 ≤ h) :
+    (hpos : 1 ≤ layerW F h) →
+    ∃ α β, α + β = h - 1 ∧ layerW F h ≤ tauAB H α β :=
+  fun _ => exists_tauAB_ge_layerW hF hH hh
 
 lemma arrowsFam_shiftFam_deleteVertsEdges {N : ℕ} {H : SimpleGraph (Fin N)}
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d k : ℕ}

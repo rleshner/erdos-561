@@ -53,28 +53,6 @@ theorem fitBdry_violating_three_mass {c : CaseIICtx} {j h : ℕ} (top : CaseIITo
     (three : 3 ≤ z.V) : w.a'.length+6+2*(w.W₂+c.X.card) ≤ w.W₁ := by
   exact three_mass top w o z.hnotZO z.hbound z.hU three
 
-/-- Every non-covered one-sided layer is bounded by a pure blue slice or by
-the mixed slice at blue threshold two whenever the matching mass bound fails. -/
-theorem fitBdry_cpw_blue_layers {c : CaseIICtx} {j h : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w)
-    (hno : ∀ k ∈ c.T, ¬IsZOCovered c k → ∀ v : TrappedWitness c k, v.v ≠ 1)
-    (mass : w.W₁ < w.a'.length+6+2*(w.W₂+c.X.card))
-    (hi : h ∈ Finset.Icc 2 c.D) (hn : ¬IsZOCovered c h) :
-    layerW c.F h+w.w_star ≤ c.Δ+(w.a'.length+countGe w.b' h-1) ∨
-    layerW c.F h+w.w_star ≤ c.Δ+(countGe w.a' (h-1)+countGe w.b' 2-1) := by
-  obtain ⟨U,V,hu,hv,eq,bound⟩ := fitBdry_nonZO_uv_of_noRedFB top.hk0 w hno hi hn
-  by_cases pure : U=1
-  · have vh : V=h := by omega
-    rw [pure,vh,countGe_one_eq_length w.ha'] at bound
-    exact Or.inl bound
-  · have hu2 : 2≤U := by omega
-    have v2 : V=2 := by
-      by_contra ne
-      exact (Nat.not_le_of_lt mass) (three_mass top w o hn bound hu2 (by omega))
-    have uh : U=h-1 := by omega
-    rw [v2,uh] at bound
-    exact Or.inr bound
-
 /-- With one distinguished component, every violating slice has blue degree
 threshold one or two, independently of its trapped height and the red threshold. -/
 theorem fitBdry_single_violating_blue_le_two {c : CaseIICtx} {j h : ℕ} (top : CaseIITopData c)

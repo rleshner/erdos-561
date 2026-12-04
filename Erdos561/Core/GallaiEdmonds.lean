@@ -367,128 +367,29 @@ lemma oddCompCount_deleteVertexEdges_erase_ge {N : ℕ} (G : SimpleGraph (Fin N)
     (A : Finset (Fin N)) (u : Fin N) (hu : u ∈ A) :
     oddCompCount G A + 1 ≤ oddCompCount (deleteVertexEdges G u) (A.erase u) := by
   classical
-  unfold oddCompCount
-  let G_A := ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).coe
-  let G_d := ((⊤ : (deleteVertexEdges G u).Subgraph).deleteVerts ((A.erase u : Finset (Fin N)) : Set (Fin N))).coe
-  let incl : ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).verts →
-      ((⊤ : (deleteVertexEdges G u).Subgraph).deleteVerts ((A.erase u : Finset (Fin N)) : Set (Fin N))).verts :=
-    fun x => ⟨x.1, by
-      have := x.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-        Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and, Finset.mem_erase] at this ⊢
-      exact fun h => this h.2⟩
-  let u_vert : ((⊤ : (deleteVertexEdges G u).Subgraph).deleteVerts ((A.erase u : Finset (Fin N)) : Set (Fin N))).verts :=
-    ⟨u, by simp⟩
-  have hu_iso : ∀ y, ¬ G_d.Adj u_vert y := fun y hadj => hadj.2.2.2.1 rfl
-  have hCu_supp : (G_d.connectedComponentMk u_vert).supp = {u_vert} := by
-    ext y; simp only [ConnectedComponent.mem_supp_iff, Set.mem_singleton_iff]
-    constructor
-    · intro h; obtain ⟨p⟩ := (ConnectedComponent.eq.mp h).symm
-      cases p with | nil => rfl | cons hadj _ => exact absurd hadj (hu_iso _)
-    · rintro rfl; rfl
-  have hCu_odd : G_d.connectedComponentMk u_vert ∈ G_d.oddComponents := by
-    change Odd (G_d.connectedComponentMk u_vert).supp.ncard
-    rw [hCu_supp, Set.ncard_singleton]; exact odd_one
-  let ψ : {C : G_A.ConnectedComponent // C ∈ G_A.oddComponents} → G_d.ConnectedComponent :=
-    fun C => G_d.connectedComponentMk (incl C.1.exists_rep.choose)
-  have hψ_supp : ∀ C, (ψ C).supp = incl '' C.1.supp := by
-    rintro ⟨C, _⟩
-    have hrep := C.exists_rep.choose_spec
-    ext y; simp only [ConnectedComponent.mem_supp_iff, Set.mem_image, ψ]
-    constructor
-    · intro hy
-      have hne_u : y ≠ u_vert := by
-        intro hEq; subst hEq
-        have h2 : incl C.exists_rep.choose ∈ (G_d.connectedComponentMk u_vert).supp := by
-          rw [ConnectedComponent.mem_supp_iff]; exact hy.symm
-        rw [hCu_supp, Set.mem_singleton_iff] at h2
-        have h3 : C.exists_rep.choose.1 = u := congrArg Subtype.val h2
-        have h4 := C.exists_rep.choose.2
-        simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top, Set.mem_sdiff,
-          Set.mem_univ, Finset.mem_coe, true_and] at h4
-        exact h4 (h3 ▸ hu)
-      have hy_notA : y.1 ∉ A := by
-        intro hyA
-        have hy_not_er := y.2
-        simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top, Set.mem_sdiff,
-          Set.mem_univ, Finset.mem_coe, true_and, Finset.mem_erase] at hy_not_er
-        have : y.1 = u := by by_contra hne'; exact hy_not_er ⟨hne', hyA⟩
-        exact hne_u (Subtype.ext this)
-      let y' : ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).verts := ⟨y.1, by simp [hy_notA]⟩
-      refine ⟨y', ?_, Subtype.ext rfl⟩
-      obtain ⟨p⟩ := ConnectedComponent.eq.mp hy
-      have hwalk : ∀ {a b} (q : G_d.Walk a b) (ha : a.1 ∉ A) (hb : b.1 ∉ A),
-          G_A.Reachable ⟨a.1, by simp [ha]⟩ ⟨b.1, by simp [hb]⟩ := by
-        intro a b q
-        induction q with
-        | nil => intro ha _; exact Reachable.refl _
-        | @cons a b c hab q ih =>
-          intro ha hc
-          have hb_ne_u : b.1 ≠ u := hab.2.2.2.2
-          have hb_notA : b.1 ∉ A := by
-            intro hbA; have := b.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-              Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and, Finset.mem_erase] at this
-            exact this ⟨hb_ne_u, hbA⟩
-          have hab' : G_A.Adj ⟨a.1, by simp [ha]⟩ ⟨b.1, by simp [hb_notA]⟩ :=
-            ⟨by simp [ha], by simp [hb_notA], hab.2.2.1⟩
-          exact hab'.reachable.trans (ih hb_notA hc)
-      have hrep_notA : C.exists_rep.choose.1 ∉ A := by
-        have := C.exists_rep.choose.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-          Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and] at this; exact this
-      exact (ConnectedComponent.eq.mpr (hwalk p hy_notA hrep_notA)).trans hrep
-    · rintro ⟨x, hx, rfl⟩
-      obtain ⟨p⟩ := ConnectedComponent.eq.mp (hx.trans hrep.symm)
-      have hwalk : ∀ {a b} (q : G_A.Walk a b), G_d.Reachable (incl a) (incl b) := by
-        intro a b q
-        induction q with
-        | nil => exact Reachable.refl _
-        | @cons a b c hab _ ih =>
-          have ha_ne : a.1 ≠ u := fun h => by
-            have := a.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-              Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and, h] at this; exact this hu
-          have hb_ne : b.1 ≠ u := fun h => by
-            have := b.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-              Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and, h] at this; exact this hu
-          have hab' : G_d.Adj (incl a) (incl b) := ⟨(incl a).2, (incl b).2, hab.2.2, ha_ne, hb_ne⟩
-          exact hab'.reachable.trans ih
-      exact ConnectedComponent.eq.mpr (hwalk p)
-  have hincl_inj : Function.Injective incl := fun a b h => Subtype.ext (show a.1 = b.1 from congrArg (fun z => z.1) h)
-  have hψ_odd : ∀ C, ψ C ∈ G_d.oddComponents := by
-    intro C; change Odd (ψ C).supp.ncard
-    rw [hψ_supp C, Set.ncard_image_of_injective _ hincl_inj]
-    exact C.2
-  have hψ_inj : Function.Injective ψ := by
-    intro C₁ C₂ h
-    have hsupp : incl '' C₁.1.supp = incl '' C₂.1.supp := by rw [← hψ_supp C₁, ← hψ_supp C₂, h]
-    obtain ⟨x, hx⟩ := C₁.1.exists_rep
-    have hx1 : incl x ∈ incl '' C₁.1.supp := ⟨x, by rw [ConnectedComponent.mem_supp_iff]; exact hx, rfl⟩
-    rw [hsupp] at hx1
-    rcases hx1 with ⟨y, hy, hyx⟩
-    have hxy : x = y := Subtype.ext (congrArg Subtype.val hyx).symm
-    subst hxy
-    rw [ConnectedComponent.mem_supp_iff] at hy
-    exact Subtype.ext (hx.symm.trans hy)
-  have hCu_not_im : G_d.connectedComponentMk u_vert ∉ Finset.univ.image ψ := by
-    intro h; rcases Finset.mem_image.mp h with ⟨C, _, hEq⟩
-    have hu_in : u_vert ∈ (ψ C).supp := by rw [hEq, hCu_supp]; exact Set.mem_singleton _
-    rw [hψ_supp C] at hu_in
-    rcases hu_in with ⟨x, _, hxu⟩
-    have hx_eq : x.1 = u := congrArg Subtype.val hxu
-    have hx_notA := x.2
-    simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top, Set.mem_sdiff,
-      Set.mem_univ, Finset.mem_coe, true_and, hx_eq] at hx_notA
-    exact hx_notA hu
-  have hsub : insert (G_d.connectedComponentMk u_vert) (Finset.univ.image ψ) ⊆ G_d.oddComponents.toFinset := by
-    intro K hK; rw [Set.mem_toFinset]
-    rcases Finset.mem_insert.mp hK with rfl | hK'
-    · exact hCu_odd
-    · rcases Finset.mem_image.mp hK' with ⟨C, _, rfl⟩; exact hψ_odd C
-  have h1 := Finset.card_le_card hsub
-  rw [Finset.card_insert_of_notMem hCu_not_im, Finset.card_image_of_injective _ hψ_inj,
-    Finset.card_univ, ← Set.ncard_eq_toFinset_card'] at h1
-  have h2 : Fintype.card {C : G_A.ConnectedComponent // C ∈ G_A.oddComponents} = G_A.oddComponents.ncard := by
-    rw [Set.ncard_eq_toFinset_card', ← Fintype.card_coe]
-    exact Fintype.card_congr (Equiv.subtypeEquivRight (fun _ => Set.mem_toFinset.symm))
-  change G_A.oddComponents.ncard + 1 ≤ G_d.oddComponents.ncard
+  let H := ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).coe
+  let H' := ((⊤ : (deleteVertexEdges G u).Subgraph).deleteVerts ((A.erase u : Finset _) : Set _)).coe
+  let incl : H →g H' :=
+    { toFun a := ⟨a.val, by
+        have ha : a.val ∉ A := a.property.2
+        simp [ha]⟩
+      map_rel' := by
+        intro a b adj
+        exact ⟨⟨trivial, fun h => a.2.2 (Finset.mem_erase.mp h).2⟩,
+          ⟨trivial, fun h => b.2.2 (Finset.mem_erase.mp h).2⟩, adj.2.2,
+          fun eq => a.property.2 (eq ▸ hu), fun eq => b.property.2 (eq ▸ hu)⟩ }
+  have inj : Function.Injective incl := fun _ _ eq => Subtype.ext (congrArg (fun z : ((⊤ : (deleteVertexEdges G u).Subgraph).deleteVerts ((A.erase u : Finset _) : Set _)).verts => z.val) eq)
+  have bound := oddComponents_ncard_le_add_exceptions incl inj ∅ (by
+    intro C _ a b ha adj
+    have outside : b.val ∉ A := fun hb => b.property.2
+      (Finset.mem_erase.mpr ⟨adj.2.2.2.2, hb⟩)
+    let z : ((⊤ : G.Subgraph).deleteVerts (A : Set _)).verts := ⟨b.val, by simp [outside]⟩
+    exact ⟨z, C.mem_supp_of_adj_mem_supp ha ⟨a.property, z.property, adj.2.2.1⟩, Subtype.ext rfl⟩)
+  change oddCompCount G A ≤ oddCompCount (deleteVertexEdges G u) (A.erase u) + 0 at bound
+  have before := oddCompCount_parity G A
+  have after := oddCompCount_parity (deleteVertexEdges G u) (A.erase u)
+  have erased := Finset.card_erase_of_mem hu
+  have positive := Finset.card_pos.mpr ⟨u, hu⟩
   omega
 
 /-- **Gallai–Edmonds Barrier Theorem**:
@@ -531,52 +432,8 @@ theorem tutte_berge_component_sum {N : ℕ} (G : SimpleGraph (Fin N))
     (A : Finset (Fin N)) (hA : 2 * matchingNum G + oddCompCount G A = N + A.card) :
     (∑ C : ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).coe.ConnectedComponent,
       C.supp.ncard / 2) + A.card = matchingNum G := by
-  let G_A := ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).coe
-  let V_A := ((⊤ : G.Subgraph).deleteVerts (A : Set (Fin N))).verts
-  have hV_card : Fintype.card V_A = N - A.card := by
-    have h1 : Fintype.card V_A = (Finset.univ \ A).card := by
-      rw [← Fintype.card_coe]
-      refine Fintype.card_congr ⟨fun x => ⟨x.1, by
-          have hx := x.2
-          exact Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, fun hmem => hx.2 hmem⟩⟩,
-        fun x => ⟨x.1, ⟨Set.mem_univ _, (Finset.mem_sdiff.mp x.2).2⟩⟩,
-        fun ⟨_, _⟩ => rfl, fun ⟨_, _⟩ => rfl⟩
-    have hcard_sdiff : (Finset.univ \ A).card = N - A.card := by
-      have := Finset.card_sdiff_add_card_eq_card (Finset.subset_univ A)
-      simp only [Finset.card_univ, Fintype.card_fin] at this
-      omega
-    rw [h1, hcard_sdiff]
-  have hsum_verts : ∑ C : G_A.ConnectedComponent, C.supp.ncard = N - A.card := by
-    have hpart : (Finset.univ : Finset V_A) =
-        (Finset.univ : Finset G_A.ConnectedComponent).biUnion (fun C => C.supp.toFinset) := by
-      ext v; simp [ConnectedComponent.mem_supp_iff]
-    have hdisj : Set.PairwiseDisjoint (Finset.univ : Finset G_A.ConnectedComponent)
-        (fun C : G_A.ConnectedComponent => C.supp.toFinset) := by
-      intro C₁ _ C₂ _ hne; dsimp only [Function.onFun]; rw [Finset.disjoint_left]
-      intro v h1 h2; rw [Set.mem_toFinset, ConnectedComponent.mem_supp_iff] at h1 h2
-      exact hne (h1.symm.trans h2)
-    calc ∑ C : G_A.ConnectedComponent, C.supp.ncard
-        = ∑ C : G_A.ConnectedComponent, C.supp.toFinset.card :=
-            Finset.sum_congr rfl (fun C _ => Set.ncard_eq_toFinset_card' _)
-      _ = ((Finset.univ : Finset G_A.ConnectedComponent).biUnion (fun C => C.supp.toFinset)).card :=
-            (Finset.card_biUnion hdisj).symm
-      _ = (Finset.univ : Finset V_A).card := by rw [← hpart]
-      _ = Fintype.card V_A := Finset.card_univ
-      _ = N - A.card := hV_card
-  have hodd_sum : ∑ C : G_A.ConnectedComponent, (if Odd C.supp.ncard then 1 else 0) = oddCompCount G A := by
-    unfold oddCompCount
-    rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul, mul_one, Set.ncard_eq_toFinset_card']
-    congr 1; ext C; simp [SimpleGraph.oddComponents]
-  have h2sum : 2 * (∑ C : G_A.ConnectedComponent, C.supp.ncard / 2) + oddCompCount G A = N - A.card := by
-    rw [← hodd_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← hsum_verts]
-    refine Finset.sum_congr rfl (fun C _ => ?_)
-    by_cases hodd : Odd C.supp.ncard
-    · rw [if_pos hodd]; rcases hodd with ⟨r, hr⟩; omega
-    · rw [if_neg hodd]; rcases Nat.not_odd_iff_even.mp hodd with ⟨r, hr⟩; omega
-  have hA_le_N : A.card ≤ N := by
-    calc A.card ≤ (Finset.univ : Finset (Fin N)).card := Finset.card_le_card (Finset.subset_univ _)
-      _ = N := by simp
-  change (∑ C : G_A.ConnectedComponent, C.supp.ncard / 2) + A.card = matchingNum G
+  have paired := twice_component_half_sum_add_odd G A
+  have size : A.card ≤ N := by simpa using Finset.card_le_univ A
   omega
 
 end Erdos561

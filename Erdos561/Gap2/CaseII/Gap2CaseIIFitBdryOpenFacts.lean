@@ -55,16 +55,6 @@ lemma fitBdry_open_nonZO_x_lt {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness
   by_contra hle
   exact hnotZO ⟨h - 1, 0, by omega, Or.inr (Or.inl rfl), by omega⟩
 
-/-- `U_R` non-ZO restriction: a non-ZO layer `h` has
-`y_h + Δ + 1 ≤ ⌊(|K*| + 1 - s' + b*)/(h + 1)⌋ + layerW ctx.F h`. -/
-lemma fitBdry_open_nonZO_UR {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hs_le : w.a'.length ≤ w.w_star) {h : ℕ} (hh2 : 2 ≤ h) (hnotZO : ¬ IsZOCovered ctx h) :
-    countGe w.b' h + ctx.Δ + 1 ≤
-      (w.K_star.card + 1 - w.a'.length + w.b_star) / (h + 1) + layerW ctx.F h := by
-  have hUR := fitBdry_UR_bound w hh2 hs_le
-  by_contra hle
-  exact hnotZO ⟨0, h - 1, by omega, Or.inl rfl, by omega⟩
-
 /-- `F'` realises the witness slice `(h, 1)` through the split `x₀ + W₁`:
 `x_h + (t' - w*) - 1 ≤ layerW ctx.F' h` whenever `x_h ≥ 1` and `w* < t'`. -/
 lemma fitBdry_open_F'_ge {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)

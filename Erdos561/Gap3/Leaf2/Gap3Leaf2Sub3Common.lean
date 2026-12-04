@@ -24,70 +24,17 @@ lemma sub3_layerW_drop_of_achievable {N : ℕ} {n m : List ℕ} (hn : IsValidSeq
     {d : ℕ} {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d)
     {a b : List ℕ} (hmem : (a, b) ∈ shiftFam n m d S 0)
     {K_star X : Finset (Fin N)}
-    {h u v y : ℕ} (_hh : 1 ≤ h) (hu : 1 ≤ u) (_hv : 1 ≤ v) (huv : h + 1 ≤ u + v)
-    (hyA : y ∈ achievableSet [K_star] X)
-    (hy_lt_a : y < countGe a u) (hy_lt_b : (K_star.card / 2 + X.card) - y < countGe b v) :
+    {h u v y : ℕ} (_hh : 1 ≤ h) :
+    (hu : 1 ≤ u) → (_hv : 1 ≤ v) → (huv : h + 1 ≤ u + v) →
+    (hyA : y ∈ achievableSet [K_star] X) →
+    (hy_lt_a : y < countGe a u) → (hy_lt_b : (K_star.card / 2 + X.card) - y < countGe b v) →
     countGe a u + countGe b v - 1 ≤ (K_star.card / 2 + X.card) +
       layerW (shiftFam n m (d + (K_star.card / 2 + X.card))
         (finsetAdd S (achievableSet [K_star] X)) 0) h := by
-  set Δ := K_star.card / 2 + X.card
-  set F' := shiftFam n m (d + Δ) (finsetAdd S (achievableSet [K_star] X)) 0
-  rcases mem_shiftFam_iff.mp hmem with ⟨_, x, hxS, c, hc, ha_eq, hb_eq⟩
-  have hcz : c = 0 := by omega
-  subst hcz
-  rw [dropSeqIter_zero (fun z hz => hn.2.1 z (List.mem_of_mem_drop hz))] at ha_eq
-  rw [Nat.sub_zero, dropSeqIter_zero (fun z hz => hm.2.1 z (List.mem_of_mem_drop hz))] at hb_eq
-  dsimp only at ha_eq hb_eq
-  have hx_le := hS x hxS
-  have hy_le : y ≤ Δ := by
-    have := achievableSet_le_delta (Ks := [K_star]) (List.nodup_singleton _) (X := X) hyA
-    simpa only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, Δ] using this
-  have hca_eq : countGe a u = countGe n u - x := by rw [ha_eq]; exact ns_countGe_drop_antitone hn.2.2 x u
-  have hcb_eq : countGe b v = countGe m v - (d - x) := by rw [hb_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x) v
-  set a' := n.drop (x + y)
-  set b' := m.drop (d + Δ - (x + y))
-  have hca' : countGe a' u = countGe a u - y := by
-    rw [ns_countGe_drop_antitone hn.2.2 (x + y) u]; omega
-  have hcb' : countGe b' v = countGe b v - (Δ - y) := by
-    rw [ns_countGe_drop_antitone hm.2.2 (d + Δ - (x + y)) v]; omega
-  have ha'_len : 1 ≤ a'.length := by
-    have hle : countGe a' u ≤ a'.length := List.length_filter_le ..; omega
-  have hb'_len : 1 ≤ b'.length := by
-    have hle : countGe b' v ≤ b'.length := List.length_filter_le ..; omega
-  have hmem' : (a', b') ∈ F' := by
-    refine mem_shiftFam_iff.mpr ⟨⟨List.ne_nil_of_length_pos ha'_len, List.ne_nil_of_length_pos hb'_len⟩,
-      x + y, (mem_finsetAdd_iff ..).mpr ⟨x, hxS, y, hyA, rfl⟩, 0, le_rfl, ?_, ?_⟩
-    · exact (dropSeqIter_zero (fun z hz => hn.2.1 z (List.mem_of_mem_drop hz))).symm
-    · rw [Nat.sub_zero]
-      exact (dropSeqIter_zero (fun z hz => hm.2.1 z (List.mem_of_mem_drop hz))).symm
-  have ha'_val : IsValidSeq a' := (isValidFam_shiftFam hn hm (d + Δ) _ 0 _ hmem').1
-  have hb'_val : IsValidSeq b' := (isValidFam_shiftFam hn hm (d + Δ) _ 0 _ hmem').2
-  have hlen' : a'.length + b'.length - 1 ≤ lenFam F' :=
-    Finset.le_sup (f := fun r : List ℕ × List ℕ => r.1.length + r.2.length - 1) hmem'
-  have hsub : Finset.Icc 2 (countGe a' u + countGe b' v) ⊆
-      (Finset.Icc 2 (lenFam F' + 1)).filter (fun k => h ≤ ellFam F' k) := by
-    intro k hk; simp only [Finset.mem_Icc, Finset.mem_filter] at hk ⊢
-    have hca'_le : countGe a' u ≤ a'.length := List.length_filter_le ..
-    have hcb'_le : countGe b' v ≤ b'.length := List.length_filter_le ..
-    refine ⟨⟨hk.1, by omega⟩, ?_⟩
-    let iv := min (k - 2) (countGe a' u - 1)
-    let jv := k - 2 - iv
-    have hiv : iv < a'.length := by omega
-    have hjv : jv < b'.length := by omega
-    have hau : u ≤ a'[iv]'hiv := (getElem_ge_iff_lt_countGe ha'_val.2.2 hiv u).mpr (by omega)
-    have hbv : v ≤ b'[jv]'hjv := (getElem_ge_iff_lt_countGe hb'_val.2.2 hjv v).mpr (by omega)
-    have hpk : ((⟨iv, hiv⟩ : Fin a'.length), (⟨jv, hjv⟩ : Fin b'.length)) ∈
-        (Finset.univ : Finset (Fin a'.length × Fin b'.length)).filter
-          (fun q => q.1.val + 1 + (q.2.val + 1) = k) :=
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp only; omega⟩
-    have hs1 := Finset.le_sup (f := fun q : Fin a'.length × Fin b'.length => a'[q.1] + b'[q.2] - 1) hpk
-    have hs2 := Finset.le_sup (f := fun q : List ℕ × List ℕ => ellPair q.1 q.2 k) hmem'
-    change a'[iv]'hiv + b'[jv]'hjv - 1 ≤ ellPair a' b' k at hs1
-    change ellPair a' b' k ≤ ellFam F' k at hs2
-    omega
-  have hc := Finset.card_le_card hsub; rw [Nat.card_Icc] at hc
-  change countGe a' u + countGe b' v + 1 - 2 ≤ layerW F' h at hc
-  omega
+  intro _ _ huv hyA hy_lt_a hy_lt_b
+  have bounded := achievableSet_le_delta (List.nodup_singleton K_star) hyA
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero] at bounded
+  exact layerW_drop_of_split hn hm hS hmem hyA bounded huv hy_lt_a hy_lt_b
 
 /-- Shared helper: 3-way classification of `layerW F h` for every `h ∈ Finset.Icc 3 D`. -/
 lemma sub3_Wh_cases {D w : ℕ}

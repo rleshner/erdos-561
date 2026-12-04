@@ -79,6 +79,109 @@ theorem separator_closed_of_saturation {N D : ℕ} {G : SimpleGraph (Fin N)} {S 
   have hh := Finset.eq_of_subset_of_card_le (hsub u) (by rw [G.card_neighborFinset_eq_degree, hd, he])
   exact (Finset.mem_filter.mp (hh ▸ (mem_neighborFinset ..).mpr hv)).1
 
+lemma vdOddComps_properties {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ) (S : Finset (Fin N)) :
+    ∀ K ∈ vdOddComps G D S,
+      Disjoint K S ∧ Odd K.card ∧ IsConnOn G K ∧ (∀ v ∈ K, G.degree v = D) ∧
+      (∀ u ∈ K, ∀ w : Fin N, G.Adj u w → w ∉ K → w ∈ S) := by
+  let Γ := ((⊤ : G.Subgraph).deleteVerts (S : Set (Fin N))).coe
+  intro K hK
+  rcases Finset.mem_filter.mp hK with ⟨himg, hdegK⟩
+  rcases Finset.mem_image.mp himg with ⟨c, hc, rfl⟩
+  have hc_mem : c ∈ Γ.oddComponents := Set.mem_toFinset.mp hc
+  have hc_odd : Odd c.supp.ncard := hc_mem
+  have hK_card : (c.supp.toFinset.image Subtype.val).card = c.supp.ncard := by
+    rw [Finset.card_image_of_injective _ Subtype.val_injective, Set.ncard_eq_toFinset_card']
+  have hdisjS : Disjoint (c.supp.toFinset.image Subtype.val) S := by
+    rw [Finset.disjoint_left]; intro u hu huS
+    rcases Finset.mem_image.mp hu with ⟨x, _, rfl⟩
+    have hxV := x.2; simp at hxV; exact hxV huS
+  have hconn : IsConnOn G (c.supp.toFinset.image Subtype.val) := by
+    intro A B hAB hdisjAB hAne hBne
+    obtain ⟨u, huA⟩ := hAne; obtain ⟨v, hvB⟩ := hBne
+    rcases Finset.mem_image.mp (hAB ▸ Finset.mem_union_left B huA) with ⟨xu, hxu, rfl⟩
+    rcases Finset.mem_image.mp (hAB ▸ Finset.mem_union_right A hvB) with ⟨xv, hxv, rfl⟩
+    rcases ConnectedComponent.eq.mp (((ConnectedComponent.mem_supp_iff c xu).mp (Set.mem_toFinset.mp hxu)).trans
+       ((ConnectedComponent.mem_supp_iff c xv).mp (Set.mem_toFinset.mp hxv)).symm) with ⟨w⟩
+    have hstep : ∀ {a b : ((⊤ : G.Subgraph).deleteVerts (S : Set (Fin N))).verts},
+        Γ.Walk a b → a ∈ c.supp → a.1 ∈ A → b.1 ∈ B → ∃ x ∈ A, ∃ y ∈ B, G.Adj x y := by
+      intro a b w'; induction w' with
+      | nil => intro _ ha hb; exact absurd hb (Finset.disjoint_left.mp hdisjAB ha)
+      | @cons x y _ hxy _ ih =>
+        intro hx hxA hbB
+        have hy : y ∈ c.supp := by
+          rw [ConnectedComponent.mem_supp_iff] at hx ⊢
+          exact (ConnectedComponent.eq.mpr hxy.reachable.symm).trans hx
+        rcases Finset.mem_union.mp (hAB ▸ Finset.mem_image.mpr ⟨y, Set.mem_toFinset.mpr hy, rfl⟩) with hyA | hyB
+        · exact ih hy hyA hbB
+        · exact ⟨x.1, hxA, y.1, hyB, hxy.2.2⟩
+    exact hstep w (Set.mem_toFinset.mp hxu) huA hvB
+  have hclosed : ∀ u ∈ c.supp.toFinset.image Subtype.val, ∀ w : Fin N,
+      G.Adj u w → w ∉ c.supp.toFinset.image Subtype.val → w ∈ S := by
+    intro u hu w huw hw_notK; by_contra hw_notS
+    rcases Finset.mem_image.mp hu with ⟨xu, hxu, rfl⟩
+    let xw : ((⊤ : G.Subgraph).deleteVerts (S : Set (Fin N))).verts := ⟨w, by simp [hw_notS]⟩
+    have hadj : Γ.Adj xu xw := ⟨xu.2, xw.2, huw⟩
+    have hxw : xw ∈ c.supp := by
+      rw [ConnectedComponent.mem_supp_iff]
+      exact (ConnectedComponent.eq.mpr hadj.reachable.symm).trans
+        ((ConnectedComponent.mem_supp_iff c xu).mp (Set.mem_toFinset.mp hxu))
+    exact hw_notK (Finset.mem_image.mpr ⟨xw, Set.mem_toFinset.mpr hxw, rfl⟩)
+  exact ⟨hdisjS, hK_card.symm ▸ hc_odd, hconn, hdegK, hclosed⟩
+
+lemma vdOddComps_pairwiseDisjoint {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ) (S : Finset (Fin N)) :
+    (vdOddComps G D S : Set (Finset (Fin N))).PairwiseDisjoint id := by
+  intro K₁ hK₁ K₂ hK₂ hne
+  rcases Finset.mem_image.mp (Finset.mem_filter.mp hK₁).1 with ⟨c₁, _, rfl⟩
+  rcases Finset.mem_image.mp (Finset.mem_filter.mp hK₂).1 with ⟨c₂, _, rfl⟩
+  rw [Function.onFun, Finset.disjoint_left]; intro v hv₁ hv₂
+  rcases Finset.mem_image.mp hv₁ with ⟨x₁, hx₁, rfl⟩
+  rcases Finset.mem_image.mp hv₂ with ⟨x₂, hx₂, hEq⟩
+  exact hne (by
+    have hc12 : c₁ = c₂ := ((ConnectedComponent.mem_supp_iff c₁ x₁).mp (Set.mem_toFinset.mp hx₁)).symm.trans
+      ((Subtype.ext hEq.symm : x₁ = x₂) ▸ (ConnectedComponent.mem_supp_iff c₂ x₂).mp (Set.mem_toFinset.mp hx₂))
+    rw [hc12])
+
+lemma vdOddComps_bdry_eq {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ) (S : Finset (Fin N)) :
+    ∀ K ∈ vdOddComps G D S, bdryDef G D K = ∑ v ∈ K, (S.filter (G.Adj v)).card := by
+  intro K hK; rcases vdOddComps_properties G D S K hK with ⟨hdisjS, _, _, hdegK, hclosed⟩
+  unfold bdryDef; refine Finset.sum_congr rfl (fun v hv => ?_)
+  have hvD := hdegK v hv; rw [← G.card_neighborFinset_eq_degree] at hvD
+  have hdisj_nb : Disjoint (K.filter (G.Adj v)) (S.filter (G.Adj v)) :=
+    Finset.disjoint_left.mpr (fun w h1 h2 =>
+      Finset.disjoint_left.mp hdisjS (Finset.mem_filter.mp h1).1 (Finset.mem_filter.mp h2).1)
+  have hunion_nb : K.filter (G.Adj v) ∪ S.filter (G.Adj v) = G.neighborFinset v := by
+    ext w; simp only [Finset.mem_union, Finset.mem_filter, mem_neighborFinset]
+    refine ⟨fun h => h.elim (fun h1 => h1.2) (fun h2 => h2.2), fun hvw => ?_⟩
+    by_cases hwK : w ∈ K
+    · exact Or.inl ⟨hwK, hvw⟩
+    · exact Or.inr ⟨hclosed v hv w hvw hwK, hvw⟩
+  have hcard : (K.filter (G.Adj v)).card + (S.filter (G.Adj v)).card = (G.neighborFinset v).card := by
+    rw [← Finset.card_union_of_disjoint hdisj_nb, hunion_nb]
+  change degIn G K v + (S.filter (G.Adj v)).card = (G.neighborFinset v).card at hcard; omega
+
+/-- Count the same boundary edges from the separator side. -/
+lemma vdOddComps_sum_bdry_eq {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ) (S : Finset (Fin N)) :
+    ∑ K ∈ vdOddComps G D S, bdryDef G D K =
+      ∑ u ∈ S, (((vdOddComps G D S).biUnion id).filter (G.Adj u)).card := by
+  let Cs := vdOddComps G D S
+  rw [show ∑ K ∈ Cs, bdryDef G D K = ∑ v ∈ Cs.biUnion id, (S.filter (G.Adj v)).card by
+    rw [Finset.sum_biUnion (vdOddComps_pairwiseDisjoint G D S)]
+    exact Finset.sum_congr rfl (vdOddComps_bdry_eq G D S)]
+  simp only [Finset.card_filter]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl (fun u _ => Finset.sum_congr rfl (fun v _ => by simp only [G.adj_comm v u]))
+
+lemma vdOddComps_sum_bdry_le {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ) (S : Finset (Fin N))
+    (hdeg : ∀ v, G.degree v ≤ D) : ∑ K ∈ vdOddComps G D S, bdryDef G D K ≤ D * S.card := by
+  let Cs := vdOddComps G D S
+  rw [vdOddComps_sum_bdry_eq]
+  calc ∑ u ∈ S, ((Cs.biUnion id).filter (G.Adj u)).card
+      ≤ ∑ u ∈ S, G.degree u := Finset.sum_le_sum (fun u _ => by
+          rw [← G.card_neighborFinset_eq_degree]
+          exact Finset.card_le_card (fun v hv => by rw [mem_neighborFinset]; exact (Finset.mem_filter.mp hv).2))
+    _ ≤ ∑ _u ∈ S, D := Finset.sum_le_sum (fun u _ => hdeg u)
+    _ = D * S.card := by rw [Finset.sum_const, smul_eq_mul, mul_comm]
+
 /-- If a maximal degree-six barrier has the tight three-component boundary profile,
 the empty separator attains the same maximum. -/
 theorem vd_empty_maximizes_six_profile {N : ℕ} {G : SimpleGraph (Fin N)}
@@ -91,95 +194,12 @@ theorem vd_empty_maximizes_six_profile {N : ℕ} {G : SimpleGraph (Fin N)}
     (hzero : ∃ K ∈ vdOddComps G 6 S, bdryDef G 6 K = 0) :
     ∀ T : Finset (Fin N), (vdOddComps G 6 T).card + N - T.card ≤
       (vdOddComps G 6 ∅).card + N := by
-  let Γ := ((⊤ : G.Subgraph).deleteVerts (S : Set (Fin N))).coe
   let Cs := vdOddComps G 6 S
-  have hK_props : ∀ K ∈ Cs,
-      Disjoint K S ∧ Odd K.card ∧ IsConnOn G K ∧ (∀ v ∈ K, G.degree v = 6) ∧
-      (∀ u ∈ K, ∀ w : Fin N, G.Adj u w → w ∉ K → w ∈ S) := by
-    intro K hK
-    rcases Finset.mem_filter.mp hK with ⟨himg, hdegK⟩
-    rcases Finset.mem_image.mp himg with ⟨c, hc, rfl⟩
-    have hc_mem : c ∈ Γ.oddComponents := Set.mem_toFinset.mp hc
-    have hc_odd : Odd c.supp.ncard := hc_mem
-    have hK_card : (c.supp.toFinset.image Subtype.val).card = c.supp.ncard := by
-      rw [Finset.card_image_of_injective _ Subtype.val_injective, Set.ncard_eq_toFinset_card']
-    have hdisjS : Disjoint (c.supp.toFinset.image Subtype.val) S := by
-      rw [Finset.disjoint_left]; intro u hu huS
-      rcases Finset.mem_image.mp hu with ⟨x, _, rfl⟩
-      have hxV := x.2; simp at hxV; exact hxV huS
-    have hconn : IsConnOn G (c.supp.toFinset.image Subtype.val) := by
-      intro A B hAB hdisjAB hAne hBne
-      obtain ⟨u, huA⟩ := hAne; obtain ⟨v, hvB⟩ := hBne
-      rcases Finset.mem_image.mp (hAB ▸ Finset.mem_union_left B huA) with ⟨xu, hxu, rfl⟩
-      rcases Finset.mem_image.mp (hAB ▸ Finset.mem_union_right A hvB) with ⟨xv, hxv, rfl⟩
-      rcases ConnectedComponent.eq.mp (((ConnectedComponent.mem_supp_iff c xu).mp (Set.mem_toFinset.mp hxu)).trans
-         ((ConnectedComponent.mem_supp_iff c xv).mp (Set.mem_toFinset.mp hxv)).symm) with ⟨w⟩
-      have hstep : ∀ {a b : ((⊤ : G.Subgraph).deleteVerts (S : Set (Fin N))).verts},
-          Γ.Walk a b → a ∈ c.supp → a.1 ∈ A → b.1 ∈ B → ∃ x ∈ A, ∃ y ∈ B, G.Adj x y := by
-        intro a b w'; induction w' with
-        | nil => intro _ ha hb; exact absurd hb (Finset.disjoint_left.mp hdisjAB ha)
-        | @cons x y _ hxy _ ih =>
-          intro hx hxA hbB
-          have hy : y ∈ c.supp := by
-            rw [ConnectedComponent.mem_supp_iff] at hx ⊢
-            exact (ConnectedComponent.eq.mpr hxy.reachable.symm).trans hx
-          rcases Finset.mem_union.mp (hAB ▸ Finset.mem_image.mpr ⟨y, Set.mem_toFinset.mpr hy, rfl⟩) with hyA | hyB
-          · exact ih hy hyA hbB
-          · exact ⟨x.1, hxA, y.1, hyB, hxy.2.2⟩
-      exact hstep w (Set.mem_toFinset.mp hxu) huA hvB
-    have hclosed : ∀ u ∈ c.supp.toFinset.image Subtype.val, ∀ w : Fin N,
-        G.Adj u w → w ∉ c.supp.toFinset.image Subtype.val → w ∈ S := by
-      intro u hu w huw hw_notK; by_contra hw_notS
-      rcases Finset.mem_image.mp hu with ⟨xu, hxu, rfl⟩
-      let xw : ((⊤ : G.Subgraph).deleteVerts (S : Set (Fin N))).verts := ⟨w, by simp [hw_notS]⟩
-      have hadj : Γ.Adj xu xw := ⟨xu.2, xw.2, huw⟩
-      have hxw : xw ∈ c.supp := by
-        rw [ConnectedComponent.mem_supp_iff]
-        exact (ConnectedComponent.eq.mpr hadj.reachable.symm).trans
-          ((ConnectedComponent.mem_supp_iff c xu).mp (Set.mem_toFinset.mp hxu))
-      exact hw_notK (Finset.mem_image.mpr ⟨xw, Set.mem_toFinset.mpr hxw, rfl⟩)
-    exact ⟨hdisjS, hK_card.symm ▸ hc_odd, hconn, hdegK, hclosed⟩
-  have hCs_disj : (Cs : Set (Finset (Fin N))).PairwiseDisjoint id := by
-    intro K₁ hK₁ K₂ hK₂ hne
-    rcases Finset.mem_image.mp (Finset.mem_filter.mp hK₁).1 with ⟨c₁, _, rfl⟩
-    rcases Finset.mem_image.mp (Finset.mem_filter.mp hK₂).1 with ⟨c₂, _, rfl⟩
-    rw [Function.onFun, Finset.disjoint_left]; intro v hv₁ hv₂
-    rcases Finset.mem_image.mp hv₁ with ⟨x₁, hx₁, rfl⟩
-    rcases Finset.mem_image.mp hv₂ with ⟨x₂, hx₂, hEq⟩
-    exact hne (by
-      have hc12 : c₁ = c₂ := ((ConnectedComponent.mem_supp_iff c₁ x₁).mp (Set.mem_toFinset.mp hx₁)).symm.trans
-        ((Subtype.ext hEq.symm : x₁ = x₂) ▸ (ConnectedComponent.mem_supp_iff c₂ x₂).mp (Set.mem_toFinset.mp hx₂))
-      rw [hc12])
-  have hbdry_eq_cross : ∀ K ∈ Cs, bdryDef G 6 K = ∑ v ∈ K, (S.filter (G.Adj v)).card := by
-    intro K hK; rcases hK_props K hK with ⟨hdisjS, _, _, hdegK, hclosed⟩
-    unfold bdryDef; refine Finset.sum_congr rfl (fun v hv => ?_)
-    have hvD := hdegK v hv; rw [← G.card_neighborFinset_eq_degree] at hvD
-    have hdisj_nb : Disjoint (K.filter (G.Adj v)) (S.filter (G.Adj v)) :=
-      Finset.disjoint_left.mpr (fun w h1 h2 =>
-        Finset.disjoint_left.mp hdisjS (Finset.mem_filter.mp h1).1 (Finset.mem_filter.mp h2).1)
-    have hunion_nb : K.filter (G.Adj v) ∪ S.filter (G.Adj v) = G.neighborFinset v := by
-      ext w; simp only [Finset.mem_union, Finset.mem_filter, mem_neighborFinset]
-      refine ⟨fun h => h.elim (fun h1 => h1.2) (fun h2 => h2.2), fun hvw => ?_⟩
-      by_cases hwK : w ∈ K
-      · exact Or.inl ⟨hwK, hvw⟩
-      · exact Or.inr ⟨hclosed v hv w hvw hwK, hvw⟩
-    have hcard : (K.filter (G.Adj v)).card + (S.filter (G.Adj v)).card = (G.neighborFinset v).card := by
-      rw [← Finset.card_union_of_disjoint hdisj_nb, hunion_nb]
-    change degIn G K v + (S.filter (G.Adj v)).card = (G.neighborFinset v).card at hcard; omega
-  have hbdry_sum_le : ∑ K ∈ Cs, bdryDef G 6 K ≤ 6 * S.card := by
-    rw [show ∑ K ∈ Cs, bdryDef G 6 K = ∑ v ∈ Cs.biUnion id, (S.filter (G.Adj v)).card by
-      rw [Finset.sum_biUnion hCs_disj]; exact Finset.sum_congr rfl hbdry_eq_cross]
-    have hswap : ∑ v ∈ Cs.biUnion id, (S.filter (G.Adj v)).card =
-        ∑ u ∈ S, ((Cs.biUnion id).filter (G.Adj u)).card := by
-      simp only [Finset.card_filter]; rw [Finset.sum_comm]
-      exact Finset.sum_congr rfl (fun u _ => Finset.sum_congr rfl (fun v _ => by simp only [G.adj_comm v u]))
-    rw [hswap]
-    calc ∑ u ∈ S, ((Cs.biUnion id).filter (G.Adj u)).card
-        ≤ ∑ u ∈ S, G.degree u := Finset.sum_le_sum (fun u _ => by
-            rw [← G.card_neighborFinset_eq_degree]
-            exact Finset.card_le_card (fun v hv => by rw [mem_neighborFinset]; exact (Finset.mem_filter.mp hv).2))
-      _ ≤ ∑ _u ∈ S, 6 := Finset.sum_le_sum (fun u _ => hdeg u)
-      _ = 6 * S.card := by rw [Finset.sum_const, smul_eq_mul, mul_comm]
+  have hK_props := vdOddComps_properties G 6 S
+  have hCs_disj := vdOddComps_pairwiseDisjoint G 6 S
+  have hbdry_eq_cross := vdOddComps_bdry_eq G 6 S
+  have hbdry_sum_le : ∑ K ∈ Cs, bdryDef G 6 K ≤ 6 * S.card :=
+    vdOddComps_sum_bdry_le G 6 S hdeg
   let Csmall := Cs.filter (fun K => bdryDef G 6 K < 6)
   let Cbig := Cs.filter (fun K => ¬ bdryDef G 6 K < 6)
   have hCs_part : Csmall.card + Cbig.card = Cs.card := Finset.card_filter_add_card_filter_not _
@@ -195,12 +215,8 @@ theorem vd_empty_maximizes_six_profile {N : ℕ} {G : SimpleGraph (Fin N)}
   have hcount : Cs.card = S.card + 2 := by omega
   have htight : ∑ K ∈ Cs, bdryDef G 6 K = 6 * S.card := by omega
   let U := Cs.biUnion id
-  have hcross : 6 * S.card = ∑ u ∈ S, (U.filter (G.Adj u)).card := by
-    rw [← htight, show ∑ K ∈ Cs, bdryDef G 6 K = ∑ v ∈ U, (S.filter (G.Adj v)).card by
-      dsimp only [U]; rw [Finset.sum_biUnion hCs_disj]; exact Finset.sum_congr rfl hbdry_eq_cross]
-    simp only [Finset.card_filter]
-    rw [Finset.sum_comm]
-    exact Finset.sum_congr rfl (fun u _ => Finset.sum_congr rfl (fun v _ => by simp only [G.adj_comm v u]))
+  have hcross : 6 * S.card = ∑ u ∈ S, (U.filter (G.Adj u)).card :=
+    htight.symm.trans (vdOddComps_sum_bdry_eq G 6 S)
   have hSsat := separator_closed_of_saturation hdeg hcross.le
   let V := S ∪ U
   have hSU : Disjoint S U := by

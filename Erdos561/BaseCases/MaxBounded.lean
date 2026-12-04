@@ -7,8 +7,8 @@ public import Erdos561.BaseCases.SmallD
 /-!
 # Maximum-Edge Bounded-Degree Subgraph Lemmas & Upgraded Master Theorem
 
-This file extracts and generalizes the maximum-edge `β`-bounded subgraph + augmentation-swap
-technique from `Erdos561/SmallD.lean` to arbitrary `s, t ≥ 1`:
+This file proves edge bounds for arbitrary `s, t ≥ 1` by exchanging edges in a largest
+`β`-bounded subgraph.
 
 1. `max_bounded_subgraph_exists`: existence of a maximum-edge subgraph `B ≤ G` with `Δ(B) ≤ β`.
 2. `max_bounded_subgraph_endpoint_sat`: for every edge `u w ∈ G \ B`, either `B.degree u = β`
@@ -302,45 +302,6 @@ lemma maxBoundedSubgraph_leaf_indep {N : ℕ} {G B : SimpleGraph (Fin N)} [Decid
 
 /-! ### 2. General Max-Bounded-Subgraph Edge Lower Bound (ALL `s, t ≥ 1`) -/
 
-/-- Any copy of `starForest s n` in `R` uses at least `∑ r : Fin s, n r` edges of `R`. -/
-lemma starForest_edge_card_le {N s : ℕ} (R : SimpleGraph (Fin N)) [DecidableRel R.Adj]
-    (n : Fin s → ℕ) (hcopy : (starForest s n).IsContained R) :
-    ∑ r : Fin s, n r ≤ R.edgeFinset.card := by
-  classical
-  obtain ⟨c⟩ := hcopy
-  let E : Fin s → Finset (Sym2 (Fin N)) := fun r =>
-    (Finset.univ : Finset (Fin (n r))).image (fun l => s(c ⟨r, 0⟩, c ⟨r, l.succ⟩))
-  have hE_card : ∀ r : Fin s, (E r).card = n r := by
-    intro r
-    rw [Finset.card_image_of_injective]
-    · simp
-    · intro l₁ l₂ h
-      rw [Sym2.eq_iff] at h
-      rcases h with ⟨_, h2⟩ | ⟨h1, _⟩
-      · exact Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (c.injective h2)).2)
-      · exfalso
-        have hval := congrArg (fun x : Σ i : Fin s, Fin (n i + 1) => x.2.val) (c.injective h1)
-        simp at hval
-  have hdisj : Set.PairwiseDisjoint (Finset.univ : Finset (Fin s)) E := by
-    intro r₁ _ r₂ _ hne
-    dsimp only [Function.onFun]; rw [Finset.disjoint_left]
-    intro e h1 h2
-    rcases Finset.mem_image.mp h1 with ⟨l₁, _, rfl⟩
-    rcases Finset.mem_image.mp h2 with ⟨l₂, _, heq⟩
-    rw [Sym2.eq_iff] at heq
-    rcases heq with ⟨ha, _⟩ | ⟨ha, _⟩
-    · exact hne (congrArg Sigma.fst (c.injective ha)).symm
-    · exact hne (congrArg Sigma.fst (c.injective ha)).symm
-  have hsub : Finset.univ.biUnion E ⊆ R.edgeFinset := by
-    intro e he
-    rcases Finset.mem_biUnion.mp he with ⟨r, _, her⟩
-    rcases Finset.mem_image.mp her with ⟨l, _, rfl⟩
-    rw [mem_edgeFinset, mem_edgeSet]
-    exact c.toHom.map_rel (starForest_adj_center_leaf r l)
-  calc ∑ r : Fin s, n r = ∑ r : Fin s, (E r).card := Finset.sum_congr rfl (fun r _ => (hE_card r).symm)
-    _ = (Finset.univ.biUnion E).card := (Finset.card_biUnion hdisj).symm
-    _ ≤ R.edgeFinset.card := Finset.card_le_card hsub
-
 /-- **General Maximum-Edge Bounded-Degree Subgraph Edge Lower Bound**:
 For ALL `s, t ≥ 1`, any `n : Fin s → ℕ` (`≥ 1`), `m : Fin t → ℕ` (`≥ 1`), and any graph `G`
 with `Δ(G) ≤ D` and `Arrows G (starForest s n) (starForest t m)`, letting `β = m ⟨0, _⟩ - 1`:
@@ -494,6 +455,31 @@ def MaxBoundedDischarges (s t : ℕ) (n : Fin s → ℕ) (m : Fin t → ℕ) (d 
         2 * (∑ r : Fin (t - b.val), tailSeq m b.val r) +
           (∑ r : Fin (t - b.val), (if D < tailSeq m b.val r + (n a - 1) then tailSeq m b.val r else 1)) * (n a - 1))
 
+/-- A bounded-degree subgraph discharge supplies the local edge bound for one layer. -/
+lemma MaxBoundedDischarges.edge_lower_bound {s t d N : ℕ} {n : Fin s → ℕ} {m : Fin t → ℕ}
+    (hmbs : MaxBoundedDischarges s t n m d) (hn1 : ∀ i, 1 ≤ n i) (hm1 : ∀ j, 1 ≤ m j)
+    (G : SimpleGraph (Fin N)) [DecidableRel G.Adj] (hSim : SimArrows G s t n m d)
+    (hdeg : ∀ v, G.degree v < ell s t n m (d + 2)) : targetL s t n m d ≤ G.edgeSet.ncard := by
+  rcases hmbs with ⟨a, b, hab, hL | hR⟩
+  · have hArr_ab := hSim a.val b.val hab a.isLt b.isLt
+    have hbd := max_bounded_subgraph_edge_lower_bound (by omega) (by omega) G
+      (ell s t n m (d + 2) - 1) (fun v => by have := hdeg v; omega)
+      (tailSeq n a.val) (tailSeq m b.val)
+      (tailSeq_pos hn1 a.val) (tailSeq_pos hm1 b.val) hArr_ab
+    have hmb : tailSeq m b.val ⟨0, by omega⟩ = m b := by
+      simp only [tailSeq, Nat.zero_add]
+    rw [hmb] at hbd
+    omega
+  · have hArr_ab := hSim a.val b.val hab a.isLt b.isLt
+    have hbd := max_bounded_subgraph_edge_lower_bound_right (by omega) (by omega) G
+      (ell s t n m (d + 2) - 1) (fun v => by have := hdeg v; omega)
+      (tailSeq n a.val) (tailSeq m b.val)
+      (tailSeq_pos hn1 a.val) (tailSeq_pos hm1 b.val) hArr_ab
+    have hna : tailSeq n a.val ⟨0, by omega⟩ = n a := by
+      simp only [tailSeq, Nat.zero_add]
+    rw [hna] at hbd
+    omega
+
 /-- **Upgraded Master Unconditional Theorem (`erdos_561_master`)** (All `s, t ≥ 1`, Zero `sorry`s):
 Combines ALL FIVE unconditional mechanisms:
 1. Terminal `1 × 1` (`d = s + t - 2`),
@@ -512,90 +498,9 @@ theorem erdos_561_master (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
       2 * targetL s t n m d ≤ (ell s t n m (d + 2) - 1) * ell s t n m (d + 2) ∨
       MaxBoundedDischarges s t n m d) :
     sizeRamsey (starForest s n) (starForest t m) = targetL s t n m 0 := by
-  classical
-  have hub := erdos_561_upper_bound s t hs ht n m hn hm
-  apply le_antisymm hub
-  apply le_sizeRamsey_of_forall_arrows (exists_host_arrows s t hs ht n m hn hm)
-  intro N F hArr
-  have hsim0 : SimArrows F s t n m 0 := (simArrows_zero_iff hs ht n m).mpr hArr
-  refine simArrows_edge_lower_bound hs ht hn hm (fun d hd M G _ hSim hdeg => ?_) 0 (by omega) N F hsim0
-  by_cases hlast : d = s + t - 2
-  · subst hlast
-    have hArr11 := hSim (s - 1) (t - 1) (by omega) (by omega) (by omega)
-    rw [targetL_last hs ht n m]
-    by_contra hlt; push Not at hlt
-    have hns1 := hn1 ⟨s - 1, by omega⟩
-    have hmt1 := hm1 ⟨t - 1, by omega⟩
-    have hle : G.edgeSet.ncard ≤ (n ⟨s - 1, by omega⟩ - 1) + (m ⟨t - 1, by omega⟩ - 1) := by omega
-    have hcol := hasABColoring_of_edgeSet_ncard_le G (n ⟨s - 1, by omega⟩ - 1) (m ⟨t - 1, by omega⟩ - 1) hle
-    have hα : n ⟨s - 1, by omega⟩ - 1 < tailSeq n (s - 1) ⟨0, by omega⟩ := by simp only [tailSeq, Nat.zero_add]; omega
-    have hβ : m ⟨t - 1, by omega⟩ - 1 < tailSeq m (t - 1) ⟨0, by omega⟩ := by simp only [tailSeq, Nat.zero_add]; omega
-    exact not_arrows_of_hasABColoring (by omega) (by omega) hcol hα hβ hArr11
-  by_cases hpen : d = s + t - 3
-  · subst hpen
-    exact simArrows_penultimate_edge_lower_bound hs ht (by omega) G n m hn hm hn1 hm1 hSim
-  rcases hcond d (by omega) with ⟨i, j, hij, heq, h1 | h2 | ⟨hni_odd, hmj_odd⟩⟩ | hquad | hmbs
-  · exfalso
-    have hArr_ij := hSim i.val j.val (by omega) i.isLt j.isLt
-    have hcol := hasABColoring_left_zero G (m j - 1) (fun v => by have := hdeg v; have := hm1 j; omega)
-    exact not_arrows_of_hasABColoring (by omega) (by omega) hcol
-      (by simp only [tailSeq, Nat.zero_add]; change 0 < n i; have := hn1 i; omega)
-      (by simp only [tailSeq, Nat.zero_add]; change m j - 1 < m j; have := hm1 j; omega) hArr_ij
-  · exfalso
-    have hArr_ij := hSim i.val j.val (by omega) i.isLt j.isLt
-    have hcol := hasABColoring_right_zero G (n i - 1) (fun v => by have := hdeg v; have := hn1 i; omega)
-    exact not_arrows_of_hasABColoring (by omega) (by omega) hcol
-      (by simp only [tailSeq, Nat.zero_add]; change n i - 1 < n i; have := hn1 i; omega)
-      (by simp only [tailSeq, Nat.zero_add]; change 0 < m j; have := hm1 j; omega) hArr_ij
-  · exfalso
-    have hArr_ij := hSim i.val j.val (by omega) i.isLt j.isLt
-    rcases hni_odd with ⟨a, ha⟩; rcases hmj_odd with ⟨b, hb⟩
-    have hcol := hasABColoring_even_even G a b (fun v => by have := hdeg v; omega)
-    exact not_arrows_of_hasABColoring (by omega) (by omega) hcol
-      (by simp only [tailSeq, Nat.zero_add]; change 2 * a < n i; omega)
-      (by simp only [tailSeq, Nat.zero_add]; change 2 * b < m j; omega) hArr_ij
-  · obtain ⟨i, j, hij, heq⟩ := ell_achieved hs ht (n := n) (m := m) (k := d + 2) (by omega) (by omega)
-    have hArr_ij := hSim i.val j.val (by omega) i.isLt j.isLt
-    have hnoCol : ¬ HasABColoring G (n i - 1) (m j - 1) := fun hcol =>
-      not_arrows_of_hasABColoring (by omega) (by omega) hcol
-        (by simp only [tailSeq, Nat.zero_add]; change n i - 1 < n i; have := hn1 i; omega)
-        (by simp only [tailSeq, Nat.zero_add]; change m j - 1 < m j; have := hm1 j; omega) hArr_ij
-    by_cases hni1 : n i = 1
-    · exact absurd (hasABColoring_left_zero G (m j - 1) (fun v => by have := hdeg v; have := hm1 j; omega))
-        (by rw [hni1] at hnoCol; exact hnoCol)
-    · by_cases hmj1 : m j = 1
-      · exact absurd (hasABColoring_right_zero G (n i - 1) (fun v => by have := hdeg v; have := hn1 i; omega))
-          (by rw [hmj1] at hnoCol; exact hnoCol)
-      · have hα1 : 1 ≤ n i - 1 := by have := hn1 i; omega
-        have hβ1 : 1 ≤ m j - 1 := by have := hm1 j; omega
-        have hD : (n i - 1) + (m j - 1) = ell s t n m (d + 2) - 1 := by have := hn1 i; have := hm1 j; omega
-        have hlov := edge_count_ge_of_not_hasABColoring lovasz_ab_factor_criterion G (n i - 1) (m j - 1)
-          hα1 hβ1 (fun v => by have := hdeg v; omega) hnoCol
-        rw [hD] at hlov
-        have hDpos : 1 ≤ ell s t n m (d + 2) := by have := hn1 i; have := hm1 j; omega
-        have hDsucc : ell s t n m (d + 2) - 1 + 1 = ell s t n m (d + 2) := by omega
-        rw [hDsucc] at hlov
-        omega
-  · -- Max-Bounded-Subgraph discharge!
-    rcases hmbs with ⟨a, b, hab, hL | hR⟩
-    · have hArr_ab := hSim a.val b.val hab a.isLt b.isLt
-      have hbd := max_bounded_subgraph_edge_lower_bound (by omega) (by omega) G
-        (ell s t n m (d + 2) - 1) (fun v => by have := hdeg v; omega)
-        (tailSeq n a.val) (tailSeq m b.val)
-        (tailSeq_pos hn1 a.val) (tailSeq_pos hm1 b.val) hArr_ab
-      have hmb : tailSeq m b.val ⟨0, by omega⟩ = m b := by
-        simp only [tailSeq, Nat.zero_add]
-      rw [hmb] at hbd
-      omega
-    · have hArr_ab := hSim a.val b.val hab a.isLt b.isLt
-      have hbd := max_bounded_subgraph_edge_lower_bound_right (by omega) (by omega) G
-        (ell s t n m (d + 2) - 1) (fun v => by have := hdeg v; omega)
-        (tailSeq n a.val) (tailSeq m b.val)
-        (tailSeq_pos hn1 a.val) (tailSeq_pos hm1 b.val) hArr_ab
-      have hna : tailSeq n a.val ⟨0, by omega⟩ = n a := by
-        simp only [tailSeq, Nat.zero_add]
-      rw [hna] at hbd
-      omega
+  apply sizeRamsey_eq_of_layer_bounds s t hs ht n m hn hm hn1 hm1
+  intro d hd
+  exact (hcond d hd).imp_right (Or.imp_right fun h => fun G _ => h.edge_lower_bound hn1 hm1 G)
 
 /-- **Unconditional `F(s, n)` vs `K_{1, c}` Theorem for `n i ≥ s - i + 1` (ALL `s ≥ 1`, ALL Parities)**:
 For arbitrary `s ≥ 1` and `c ≥ 1`, whenever `n i ≥ s - i + 1` for every non-terminal index
@@ -603,70 +508,9 @@ For arbitrary `s ≥ 1` and `c ≥ 1`, whenever `n i ≥ s - i + 1` for every no
 $$\hat{R}(F(s, n), K_{1, c}) = \sum_{i=1}^s (n_i + c - 1).$$ -/
 theorem erdos_561_stars_vs_one_large (s : ℕ) (hs : 1 ≤ s)
     (n : Fin s → ℕ) (m : Fin 1 → ℕ)
-    (hn : Antitone n) (hn1 : ∀ i, 1 ≤ n i) (hm1 : ∀ j, 1 ≤ m j)
-    (hsize : ∀ i : Fin s, i.val + 3 ≤ s → s - i.val + 1 ≤ n i) :
-    sizeRamsey (starForest s n) (starForest 1 m) = targetL s 1 n m 0 := by
-  have hm : Antitone m := fun i j _ => by rw [Fin.eq_zero i, Fin.eq_zero j]
-  refine erdos_561_master s 1 hs le_rfl n m hn hm hn1 hm1 (fun d hd => ?_)
-  right; right
-  refine ⟨⟨d, by omega⟩, 0, by simp, Or.inl ?_⟩
-  -- Compute `ell s 1 n m k = n ⟨k - 2, _⟩ + m 0 - 1` for all `2 ≤ k ≤ s + 1`.
-  have hell : ∀ (k : ℕ) (_ : 2 ≤ k) (hk2 : k ≤ s + 1),
-      ell s 1 n m k = n ⟨k - 2, by omega⟩ + m 0 - 1 := by
-    intro k hk1 hk2
-    apply le_antisymm
-    · obtain ⟨i, j, hij, heq⟩ := ell_achieved hs le_rfl (n := n) (m := m) hk1 hk2
-      have hj : j = 0 := Fin.eq_zero j
-      subst hj
-      have hi : i = ⟨k - 2, by omega⟩ := Fin.ext (by dsimp at hij ⊢; omega)
-      rw [heq, hi]
-    · exact le_ell_of_add ⟨k - 2, by omega⟩ (0 : Fin 1) (by dsimp; omega)
-  have hD : ell s 1 n m (d + 2) - 1 = n ⟨d, by omega⟩ + (m 0 - 1) - 1 := by
-    rw [hell (d + 2) (by omega) (by omega)]
-    have hidx : (⟨d + 2 - 2, by omega⟩ : Fin s) = ⟨d, by omega⟩ := Fin.ext (by dsimp; omega)
-    rw [hidx]; have := hn1 ⟨d, by omega⟩; have := hm1 0; omega
-  have htL : targetL s 1 n m d = (∑ r : Fin (s - d), tailSeq n d r) + (s - d) * (m 0 - 1) := by
-    unfold targetL
-    have hbij : ∑ k ∈ Finset.Icc (d + 2) (s + 1), ell s 1 n m k =
-        ∑ r : Fin (s - d), (tailSeq n d r + (m 0 - 1)) := by
-      refine Finset.sum_bij (fun k hk => ⟨k - (d + 2), by rw [Finset.mem_Icc] at hk; omega⟩)
-        (fun _ _ => Finset.mem_univ _)
-        (fun k₁ hk₁ k₂ hk₂ heq => by
-          rw [Finset.mem_Icc] at hk₁ hk₂
-          have := congrArg Fin.val heq; dsimp at this; omega)
-        (fun r _ => ⟨r.val + d + 2, Finset.mem_Icc.mpr ⟨by omega, by have := r.isLt; omega⟩,
-          Fin.ext (by dsimp; omega)⟩)
-        (fun k hk => by
-          rw [Finset.mem_Icc] at hk
-          rw [hell k (by omega) hk.2]
-          dsimp only [tailSeq]
-          have hidx : (⟨k - 2, by omega⟩ : Fin s) = ⟨k - (d + 2) + d, by omega⟩ := Fin.ext (by dsimp; omega)
-          rw [hidx]; have := hm1 0; omega)
-    rw [hbij, Finset.sum_add_distrib]
-    simp
-  have hsum_ge : 2 * (s - d) ≤ ∑ r : Fin (s - d),
-      (if ell s 1 n m (d + 2) - 1 < tailSeq n d r + (m 0 - 1) then tailSeq n d r else 1) := by
-    have h0 : (⟨0, by omega⟩ : Fin (s - d)) ∈ (Finset.univ : Finset (Fin (s - d))) := Finset.mem_univ _
-    rw [← Finset.add_sum_erase _ _ h0]
-    have hfirst : tailSeq n d ⟨0, by omega⟩ = n ⟨d, by omega⟩ := by
-      simp only [tailSeq, Nat.zero_add]
-    have hlt0 : ell s 1 n m (d + 2) - 1 < tailSeq n d ⟨0, by omega⟩ + (m 0 - 1) := by
-      rw [hD, hfirst]; have := hn1 ⟨d, by omega⟩; omega
-    have hval0 : (if ell s 1 n m (d + 2) - 1 < tailSeq n d ⟨0, by omega⟩ + (m 0 - 1)
-        then tailSeq n d ⟨0, by omega⟩ else 1) = n ⟨d, by omega⟩ := by
-      rw [if_pos hlt0, hfirst]
-    have hrest : s - d - 1 ≤ ∑ r ∈ Finset.univ.erase (⟨0, by omega⟩ : Fin (s - d)),
-        (if ell s 1 n m (d + 2) - 1 < tailSeq n d r + (m 0 - 1) then tailSeq n d r else 1) := by
-      calc s - d - 1 = (Finset.univ.erase (⟨0, by omega⟩ : Fin (s - d))).card := by
-              rw [Finset.card_erase_of_mem h0, Finset.card_univ, Fintype.card_fin]
-        _ = ∑ _r ∈ Finset.univ.erase (⟨0, by omega⟩ : Fin (s - d)), 1 := by simp
-        _ ≤ _ := Finset.sum_le_sum (fun r _ => by split_ifs; exact tailSeq_pos hn1 d r; exact le_rfl)
-    have hnd : s - d + 1 ≤ n ⟨d, by omega⟩ := hsize ⟨d, by omega⟩ (by dsimp; omega)
-    rw [hval0]; omega
-  have hmul := Nat.mul_le_mul_right (m 0 - 1) hsum_ge
-  have h2mul : 2 * ((s - d) * (m 0 - 1)) = (2 * (s - d)) * (m 0 - 1) := by ring
-  dsimp only
-  rw [htL]
-  omega
+    (hn : Antitone n) (hn1 : ∀ i, 1 ≤ n i) (hm1 : ∀ j, 1 ≤ m j) :
+    (hsize : ∀ i : Fin s, i.val + 3 ≤ s → s - i.val + 1 ≤ n i) →
+    sizeRamsey (starForest s n) (starForest 1 m) = targetL s 1 n m 0 :=
+  fun _ => erdos_561_stars_vs_one s hs n m hn hn1 hm1
 
 end Erdos561

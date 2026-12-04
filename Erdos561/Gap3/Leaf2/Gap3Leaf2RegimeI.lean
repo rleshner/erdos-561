@@ -1,7 +1,7 @@
 module
 
-public import Erdos561.Engine.VDTutteBergeCore
-public import Erdos561.Step3.Step3Branch1Resid
+public import Erdos561.Gap3.Leaf2.Gap3Leaf2Sub2Stars
+public import Erdos561.Gap2.CaseII.Gap2CaseIIDeg2Nu
 public import Erdos561.Step3.NonShiftTools
 
 @[expose] public section
@@ -663,6 +663,13 @@ theorem deg_le_two_matching_split_3W1_2eHR {N : ℕ} (H : SimpleGraph (Fin N))
       refine ⟨M, hM_le, fun v => by convert hM_deg v, W₁, fun v => by convert hR_deg v, ?_⟩
       linarith only [hRC_bound, hW₁'bd, he_split, hR_edges, hW_card]
 
+/-- A split of an already affordable matching quota loses at most one blue edge. -/
+theorem deg_le_two_nu_drop_exact_minus_one {N : ℕ} {H : SimpleGraph (Fin N)}
+    (hdeg : ∀ v : Fin N, H.degree v ≤ 2) {q : ℕ} (hq : q ≤ matchingNum H) :
+    ∃ R : SimpleGraph (Fin N), R ≤ H ∧ matchingNum R ≤ q ∧
+      matchingNum (H \ R) + q ≤ matchingNum H + 1 := by
+  simpa only [Nat.min_eq_left hq] using deg_le_two_nu_split_succ H hdeg q
+
 /-- Helper: if `Arrows G (starForestL a) (starForestL b)`, `2 ≤ b[0]`, and `M ≤ G` has `Δ(M) ≤ 1`,
 then `starForestL a ⊑ G \ M`. -/
 lemma copy_left_sdiff_matching {N : ℕ} {G M : SimpleGraph (Fin N)}
@@ -670,23 +677,7 @@ lemma copy_left_sdiff_matching {N : ℕ} {G M : SimpleGraph (Fin N)}
     {a b : List ℕ} (hb : IsValidSeq b) (hb2 : 2 ≤ b[0]'(isValidSeq_length_pos hb))
     (hArr : Arrows G (starForestL a) (starForestL b)) :
     starForestL a ⊑ G \ M := by
-  rcases hArr (G \ M) (fun _ _ h => h.1) with hred | ⟨⟨cB⟩⟩
-  · exact hred
-  · exfalso
-    have hG_sdiff : G \ (G \ M) ≤ M := fun x y ⟨hGxy, hnot⟩ => by
-      by_contra hnotM; exact hnot ⟨hGxy, hnotM⟩
-    let i0 : Fin b.length := ⟨0, isValidSeq_length_pos hb⟩
-    have hsub : (Finset.univ : Finset (Fin b[i0])).image (fun l : Fin b[i0] => cB ⟨i0, l.succ⟩) ⊆
-        M.neighborFinset (cB ⟨i0, 0⟩) := by
-      intro w hw; rcases Finset.mem_image.mp hw with ⟨l, _, rfl⟩
-      exact (mem_neighborFinset ..).mpr (hG_sdiff (cB.toHom.map_rel
-        (starForest_adj_center_leaf (s := b.length) (n := fun r => b[r]) i0 l)))
-    have hinj : Function.Injective (fun l : Fin b[i0] => cB ⟨i0, l.succ⟩) := fun l₁ l₂ h =>
-      Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (cB.injective h)).2)
-    have hc := Finset.card_le_card hsub
-    rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin,
-        M.card_neighborFinset_eq_degree] at hc
-    have := hM_deg (cB ⟨i0, 0⟩); change b[0]'(isValidSeq_length_pos hb) ≤ _ at hc; omega
+  exact sub2_arrows_sdiff_matching hM_deg (isValidSeq_length_pos hb) hb2 hArr
 
 /-- **Tight `a_top` Matching-Split Bounds**:
 For `H_2 = deleteVertsEdges (deleteVertsEdges (delIntEdges G K_star) X) U` with `Δ(H_2) ≤ 2`:

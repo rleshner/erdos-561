@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMatchingSlice
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMatchCounts
 
 public section
@@ -100,75 +99,6 @@ theorem fitBdry_extreme_top_shape {c : CaseIICtx} {j : ℕ} (top : CaseIITopData
   rw [z₁,Nat.zero_add] at len
   rw [z₁,Nat.add_zero] at bound
   exact ⟨A,B,m,ah,red,bgt,len,bound⟩
-
-/-- If the red sequence has at least as many one-stars as the blue sequence,
-one overflowing component already bounds every interior original cell. -/
-theorem fitBdry_mixed_bound_of_one_stars {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (single : c.Ks.length=1)
-    (ones : c.m.length-countGe c.m 2 ≤ c.n.length-countGe c.n 2) :
-    countGe c.n 2+countGe c.m 2 ≤ c.d+c.Δ+1 := by
-  by_contra! mixed
-  obtain ⟨fit,large⟩ := fitBdry_mixed_count_bounds top w o mixed
-  obtain ⟨r,b⟩ := fitBdry_single_rest_zero w single
-  have red : w.a'=w.a := by change w.a.drop w.W₁=w.a; rw [r,List.drop_zero]
-  rw [red] at fit large
-  have blue : countGe w.b' 2 ≤ countGe w.b 2 := by
-    change countGe (w.b.drop _) 2 ≤ _
-    rw [ns_countGe_drop_antitone w.hb.2.2]
-    exact Nat.sub_le ..
-  have eb := mul_countGe_le_excessSum w.hb (by decide : 2≤2)
-  simp only [Nat.reduceSub,Nat.one_mul] at eb
-  have long := ((fitBdry_source_matching_obstruction top w.hmem).1).resolve_left (by omega)
-  obtain ⟨_,_,aw,bw⟩ := fitBdry_k0_witness_shift w top.hk0
-  have sameB := ones_after_drop c.hm bw (by omega : 1≤countGe w.b 2)
-  have redLong {A B : List ℕ} (src : (A,B) ∈ c.F) (two : 1≤countGe A 2) :
-      countGe w.b 2 < A.length := by
-    obtain ⟨_,_,aa,_⟩ := fitBdry_source_drops top.hk0 src
-    have sameA := ones_after_drop c.hn aa two
-    omega
-  have zero : countGe w.a 2=0 := by
-    by_contra nz
-    have := redLong w.hmem (Nat.pos_of_ne_zero nz)
-    omega
-  rw [zero,Nat.zero_add] at large
-  obtain ⟨A,B,src,two,short⟩ :
-      ∃ A B : List ℕ, (A,B)∈c.F ∧ 1≤countGe A 2 ∧ A.length≤w.w_star := by
-    by_cases hj : 3≤j
-    · obtain ⟨A,B,src,two,_,_,len,_⟩ := fitBdry_extreme_top_shape top w o single hj large
-      exact ⟨A,B,src,two,len⟩
-    obtain ⟨A,B,src,ha,hb,_,_⟩ := top.hex_top
-    have va := (c.hF_val _ src).1
-    have vb := (c.hF_val _ src).2
-    have ja : j=2 := by have := w.hh_bounds.1; omega
-    have pa := (getElem_ge_iff_lt_countGe va.2.2 (isValidSeq_length_pos va) 2).mp ha
-    have pb := (getElem_ge_iff_lt_countGe vb.2.2 (isValidSeq_length_pos vb) 2).mp hb
-    have hpos : w.W₂<countGe B j := by rw [b,ja]; exact pb
-    have len := fitBdry_source_high_blue_length w top.hk0 o.hu1 src hpos
-    exact ⟨A,B,src,pa,by simpa only [r,Nat.zero_add] using len⟩
-  have := redLong src two
-  omega
-
-/-- The low-degree comparison holds at every one-component violation when
-the red one-star pool is at least as large as the blue one. -/
-theorem fitBdry_single_violation_low {c : CaseIICtx} {j h : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (z : FitBdryViolatingSlice w h)
-    (single : c.Ks.length=1) (ones : c.m.length-countGe c.m 2 ≤ c.n.length-countGe c.n 2) :
-    c.n.length-countGe c.n h < c.m.length-countGe c.m h :=
-  fitBdry_match_violation_low_counts top.hk0 w
-    (by linarith only [o.hfitA,w.hK_card,Nat.zero_le (excessSum w.a')])
-    ((by decide : 1≤2).trans (mem_Icc.mp z.hh).1)
-    (.inr (fitBdry_mixed_bound_of_one_stars top w o single ones)) z.hgt
-
-theorem fitBdry_extreme_flat_close {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (single : c.Ks.length=1)
-    (hj : 3≤j) (large : w.w_star+2≤countGe w.b' 2) (flat : w.a'.length=w.w_star) : c.Goal := by
-  obtain ⟨A,_,_,nz,_,_,_,bound⟩ := fitBdry_extreme_top_shape top w o single hj large
-  have e := fitBdry_Ea_lt_c w o.hu1 o.hfitA o.hnotZO
-  have x : countGe w.a' 2 ≤ excessSum w.a' := by
-    simpa only [Nat.reduceSub,Nat.one_mul] using mul_countGe_le_excessSum w.ha' (by decide : 2≤2)
-  rw [flat] at e bound
-  exfalso
-  omega
 
 private lemma extreme_top_count {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
     (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (single : c.Ks.length=1)

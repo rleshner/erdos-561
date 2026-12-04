@@ -635,6 +635,57 @@ theorem lovasz_ab_factor_criterion_deficiency
         have := j.isLt; have hdegu : G.degree u = G.degree w := congrArg (fun v => G.degree v) hu; omega
       | parity _ => rw [hx1] at hxbel; exact False.elim hxbel
     exact (hto_m x₁ h1).trans (hto_m x₂ h2).symm
+  -- An edge within S gives an isolated pair of half-edge vertices in the gadget.
+  have halfSS_not_odd {u v : Fin N} (hu : u ∈ S) (hv : v ∈ S) (edge : G.Adj u v)
+      {x : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts} (hx : x.val = .half u v edge) :
+      Γ₁.connectedComponentMk x ∉ OddAll := by
+    have neighbor {i j : Fin N} (hi : i ∈ S) (ij : G.Adj i j)
+        {a b : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts}
+        (ha : a.val = .half i j ij) (adj : Γ₁.Adj a b) : b.val = .half j i ij.symm := by
+      have hab := (hΓ₁_adj a b).mp adj
+      rw [ha] at hab
+      have outside : b.val ∉ U := b.property.2
+      cases hb : b.val with
+      | half p q pq =>
+        rw [hb] at hab
+        obtain ⟨rfl, rfl⟩ := hab
+        rfl
+      | must p k =>
+        rw [hb] at hab outside
+        change i = p at hab
+        subst p
+        exact (outside ((Finset.mem_filter.mp hi).2
+          (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨k, Finset.mem_univ _, rfl⟩)))).elim
+      | flex p k =>
+        rw [hb] at hab outside
+        change i = p at hab
+        subst p
+        exact (outside ((Finset.mem_filter.mp hi).2
+          (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨k, Finset.mem_univ _, rfl⟩)))).elim
+      | parity h => rw [hb] at hab; exact hab.elim
+    have outside : GadgetVert.half (G := G) (α := α) (β := β) v u edge.symm ∉ U :=
+      Finset.disjoint_left.mp (hS_half v hv) (Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩)
+    let y : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts := ⟨.half v u edge.symm, by simp [outside]⟩
+    have adj : Γ₁.Adj x y := (hΓ₁_adj x y).mpr (by rw [hx]; exact ⟨rfl, rfl⟩)
+    have supp : (Γ₁.connectedComponentMk x).supp = {x, y} := by
+      ext z
+      constructor
+      · intro hz
+        apply mem_of_reachable_of_adj_closed (S := {x, y}) _ (Set.mem_insert _ _)
+          (ConnectedComponent.eq.mp hz).symm
+        rintro a b (rfl | h) step
+        · exact Or.inr (Subtype.ext (neighbor hu edge hx step))
+        · obtain rfl : a = y := h
+          exact Or.inl (Subtype.ext ((neighbor hv edge.symm rfl step).trans hx.symm))
+      · rintro (rfl | eq)
+        · rfl
+        · obtain rfl : z = y := eq
+          exact ConnectedComponent.eq.mpr adj.reachable.symm
+    intro odd
+    have ho : Odd (Γ₁.connectedComponentMk x).supp.ncard :=
+      (Set.mem_toFinset.mp odd : Γ₁.connectedComponentMk x ∈ Γ₁.oddComponents)
+    rw [supp, Set.ncard_pair adj.ne] at ho
+    exact (by decide : ¬ Odd 2) ho
   have hproj_ne : ∀ K ∈ OddY, (proj K).Nonempty := by
     intro K hKY
     have hK_all : K ∈ OddAll := (Finset.mem_sdiff.mp hKY).1
@@ -691,69 +742,7 @@ theorem lovasz_ab_factor_criterion_deficiency
               have hvS : v ∈ S := by
                 by_contra hnotS
                 exact hvY (Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, by simp [hnotS, hvT]⟩)
-              have hvu_notU : GadgetVert.half (G := G) (α := α) (β := β) v u h.symm ∉ U :=
-                Finset.disjoint_left.mp (hS_half v hvS) (Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩)
-              let y : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts :=
-                ⟨.half v u h.symm, by simp [hvu_notU]⟩
-              have hne_xy : x ≠ y := by
-                intro heq
-                have h1 := congrArg Subtype.val heq
-                rw [hx1] at h1; injection h1 with huv
-                exact G.ne_of_adj h huv
-              have hsupp_eq : (Γ₁.connectedComponentMk x).supp = {x, y} := by
-                ext z
-                simp only [ConnectedComponent.mem_supp_iff, Set.mem_insert_iff, Set.mem_singleton_iff]
-                constructor
-                · intro hz
-                  have hreach : Γ₁.Reachable x z := (ConnectedComponent.eq.mp hz).symm
-                  obtain ⟨p⟩ := hreach
-                  have hstep : ∀ (a b : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts),
-                      a = x ∨ a = y → Γ₁.Adj a b → b = x ∨ b = y := by
-                    intro a b ha hab
-                    have hab' := (hΓ₁_adj a b).mp hab
-                    have hb_notU : b.1 ∉ U := by
-                      have := b.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-                        Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and] at this; exact this
-                    rcases ha with rfl | rfl
-                    · rw [hx1] at hab'
-                      cases hb1 : b.1 with
-                      | half u' w' h' =>
-                        rw [hb1] at hab'; simp only [Γ, gadgetGraph, gadgetAdj] at hab'
-                        rcases hab' with ⟨rfl, rfl⟩; right; exact Subtype.ext hb1
-                      | must u' i =>
-                        rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                        exact absurd ((Finset.mem_filter.mp huS).2 (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩))) hb_notU
-                      | flex u' j =>
-                        rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                        exact absurd ((Finset.mem_filter.mp huS).2 (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨j, Finset.mem_univ _, rfl⟩))) hb_notU
-                      | parity _ => rw [hb1] at hab'; simp [Γ, gadgetGraph, gadgetAdj] at hab'
-                    · dsimp only [y] at hab'
-                      cases hb1 : b.1 with
-                      | half u' w' h' =>
-                        rw [hb1] at hab'; simp only [Γ, gadgetGraph, gadgetAdj] at hab'
-                        rcases hab' with ⟨rfl, rfl⟩; left; exact Subtype.ext (hb1.trans hx1.symm)
-                      | must u' i =>
-                        rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                        exact absurd ((Finset.mem_filter.mp hvS).2 (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩))) hb_notU
-                      | flex u' j =>
-                        rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                        exact absurd ((Finset.mem_filter.mp hvS).2 (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨j, Finset.mem_univ _, rfl⟩))) hb_notU
-                      | parity _ => rw [hb1] at hab'; simp [Γ, gadgetGraph, gadgetAdj] at hab'
-                  have hwalk : ∀ {a b : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts}
-                      (q : Γ₁.Walk a b), a = x ∨ a = y → b = x ∨ b = y := by
-                    intro a b q
-                    induction q with
-                    | nil => exact id
-                    | cons hab _ ih => intro ha; exact ih (hstep _ _ ha hab)
-                  exact hwalk p (Or.inl rfl)
-                · rintro (rfl | rfl)
-                  · rfl
-                  · exact ConnectedComponent.eq.mpr ((hΓ₁_adj x y).mpr (by rw [hx1]; simp [Γ, gadgetGraph, gadgetAdj, y])).reachable.symm
-              have hOdd : Odd (Γ₁.connectedComponentMk x).supp.ncard := by
-                have hm : Γ₁.connectedComponentMk x ∈ Γ₁.oddComponents := Set.mem_toFinset.mp hK_all
-                simpa [SimpleGraph.oddComponents] using hm
-              rw [hsupp_eq, Set.ncard_pair hne_xy] at hOdd
-              rcases hOdd with ⟨k, hk⟩; omega
+              exact halfSS_not_odd huS hvS h hx1 hK_all
   have hproj_comp : ∀ K ∈ OddY, ∀ u ∈ proj K, ∀ w ∈ Y, G.Adj u w → w ∈ proj K := by
     intro K hKY u hu w hwY hadj
     have huY : u ∈ Y := (Finset.mem_filter.mp hu).1
@@ -889,52 +878,8 @@ theorem lovasz_ab_factor_criterion_deficiency
               by_contra hvnotY
               have hvS : v ∈ S := by
                 by_contra hnotS; exact hvnotY (Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, by simp [hnotS, hvnotT]⟩)
-              obtain ⟨w, hwC⟩ := hproj_ne K hKY
-              have hwY : w ∈ Y := (Finset.mem_filter.mp hwC).1
-              obtain ⟨z, hzK, hzbel⟩ := (Finset.mem_filter.mp hwC).2
-              have hreach : Γ₁.Reachable x' z := ConnectedComponent.eq.mp (hx'K.trans hzK.symm)
-              obtain ⟨p⟩ := hreach
-              have hvu_notU : GadgetVert.half (G := G) (α := α) (β := β) v u h.symm ∉ U :=
-                Finset.disjoint_left.mp (hS_half v hvS) (Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩)
-              let y' : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts := ⟨.half v u h.symm, by simp [hvu_notU]⟩
-              have hstep : ∀ (a b : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts),
-                  a = x' ∨ a = y' → Γ₁.Adj a b → b = x' ∨ b = y' := by
-                intro a b ha hab
-                have hab' := (hΓ₁_adj a b).mp hab
-                have hb_notU : b.1 ∉ U := by
-                  have := b.2; simp only [Subgraph.deleteVerts_verts, Subgraph.verts_top,
-                    Set.mem_sdiff, Set.mem_univ, Finset.mem_coe, true_and] at this; exact this
-                rcases ha with rfl | rfl
-                · rw [hx1] at hab'
-                  cases hb1 : b.1 with
-                  | half u' w' h' =>
-                    rw [hb1] at hab'; simp only [Γ, gadgetGraph, gadgetAdj] at hab'
-                    rcases hab' with ⟨rfl, rfl⟩; right; exact Subtype.ext hb1
-                  | must u' i =>
-                    rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                    exact absurd ((Finset.mem_filter.mp huS).2 (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩))) hb_notU
-                  | flex u' j =>
-                    rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                    exact absurd ((Finset.mem_filter.mp huS).2 (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨j, Finset.mem_univ _, rfl⟩))) hb_notU
-                  | parity _ => rw [hb1] at hab'; simp [Γ, gadgetGraph, gadgetAdj] at hab'
-                · dsimp only [y'] at hab'
-                  cases hb1 : b.1 with
-                  | half u' w' h' =>
-                    rw [hb1] at hab'; simp only [Γ, gadgetGraph, gadgetAdj] at hab'
-                    rcases hab' with ⟨rfl, rfl⟩; left; exact Subtype.ext (hb1.trans hx1.symm)
-                  | must u' i =>
-                    rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                    exact absurd ((Finset.mem_filter.mp hvS).2 (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨i, Finset.mem_univ _, rfl⟩))) hb_notU
-                  | flex u' j =>
-                    rw [hb1] at hab' hb_notU; simp only [Γ, gadgetGraph, gadgetAdj] at hab'; subst hab'
-                    exact absurd ((Finset.mem_filter.mp hvS).2 (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨j, Finset.mem_univ _, rfl⟩))) hb_notU
-                  | parity _ => rw [hb1] at hab'; simp [Γ, gadgetGraph, gadgetAdj] at hab'
-              have hwalk : ∀ {a b : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts}
-                  (q : Γ₁.Walk a b), a = x' ∨ a = y' → b = x' ∨ b = y' := by
-                intro a b q; induction q with | nil => exact id | cons hab _ ih => intro ha; exact ih (hstep _ _ ha hab)
-              rcases hwalk p (Or.inl rfl) with hz_eq | hz_eq
-              · rw [hz_eq, hx1] at hzbel; exact (Finset.mem_sdiff.mp hwY).2 (Finset.mem_union_left _ (hzbel ▸ huS))
-              · rw [hz_eq] at hzbel; exact (Finset.mem_sdiff.mp hwY).2 (Finset.mem_union_left _ (hzbel ▸ hvS))
+              apply halfSS_not_odd huS hvS h hx1
+              rwa [hx'K]
             let y' : ((⊤ : Γ.Subgraph).deleteVerts (U : Set W)).verts :=
               ⟨.half v u h.symm, hY_verts_in v hvY (.half v u h.symm) rfl⟩
             have hxy : Γ₁.Adj x' y' := (hΓ₁_adj x' y').mpr (by rw [hx1]; simp [Γ, gadgetGraph, gadgetAdj, y'])

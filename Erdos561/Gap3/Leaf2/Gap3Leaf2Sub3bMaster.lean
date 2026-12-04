@@ -10,64 +10,6 @@ namespace Erdos561
 
 open scoped Classical
 
-/-- Matching lower bound from stars in a star forest hitting edges of `H'`. -/
-private lemma starForest_hit_matchingNum_le {N : ℕ} {G' H' : SimpleGraph (Fin N)}
-    {b : List ℕ} (c : (starForestL b).Copy G') :
-    ((Finset.univ : Finset (Fin b.length)).filter
-      (fun i => ∃ l : Fin b[i], H'.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩))).card ≤ matchingNum H' := by
-  let starV : Fin b.length → Finset (Fin N) := fun i =>
-    (Finset.univ : Finset (Fin (b[i] + 1))).image (fun l => c ⟨i, l⟩)
-  have hSV_disj : ∀ i j : Fin b.length, i ≠ j → Disjoint (starV i) (starV j) := fun i j hij =>
-    Finset.disjoint_left.mpr (fun u hu1 hu2 => by
-      rcases Finset.mem_image.mp hu1 with ⟨_, _, rfl⟩
-      rcases Finset.mem_image.mp hu2 with ⟨_, _, hEq⟩
-      exact hij (congrArg Sigma.fst (c.injective hEq)).symm)
-  let I_m := (Finset.univ : Finset (Fin b.length)).filter
-    (fun i => ∃ l : Fin b[i], H'.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩))
-  choose l_m hl_m using fun (i : Fin b.length) (hi : i ∈ I_m) => (Finset.mem_filter.mp hi).2
-  let M : SimpleGraph (Fin N) := SimpleGraph.fromEdgeSet
-    ((I_m.attach.image (fun p => s(c ⟨p.1, 0⟩, c ⟨p.1, (l_m p.1 p.2).succ⟩)) : Finset (Sym2 (Fin N))) : Set (Sym2 (Fin N)))
-  have hMle : M ≤ H' := fun x y ⟨hmem, _⟩ => by
-    rcases Finset.mem_image.mp hmem with ⟨⟨i, hi⟩, _, hEq⟩
-    rcases Sym2.eq_iff.mp hEq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact hl_m i hi
-    · exact (hl_m i hi).symm
-  have hMdeg : ∀ v, M.degree v ≤ 1 := fun v => by
-    rw [← M.card_neighborFinset_eq_degree]
-    refine Finset.card_le_one.mpr (fun w₁ hw₁ w₂ hw₂ => ?_)
-    have h1 := (mem_neighborFinset ..).mp hw₁; have h2 := (mem_neighborFinset ..).mp hw₂
-    rcases Finset.mem_image.mp h1.1 with ⟨⟨i₁, hi₁⟩, _, hEq₁⟩
-    rcases Finset.mem_image.mp h2.1 with ⟨⟨i₂, hi₂⟩, _, hEq₂⟩
-    have hv1 : v ∈ starV i₁ := by
-      rcases Sym2.eq_iff.mp hEq₁ with ⟨rfl, _⟩ | ⟨_, rfl⟩
-      · exact Finset.mem_image.mpr ⟨0, Finset.mem_univ _, rfl⟩
-      · exact Finset.mem_image.mpr ⟨(l_m i₁ hi₁).succ, Finset.mem_univ _, rfl⟩
-    have hv2 : v ∈ starV i₂ := by
-      rcases Sym2.eq_iff.mp hEq₂ with ⟨rfl, _⟩ | ⟨_, rfl⟩
-      · exact Finset.mem_image.mpr ⟨0, Finset.mem_univ _, rfl⟩
-      · exact Finset.mem_image.mpr ⟨(l_m i₂ hi₂).succ, Finset.mem_univ _, rfl⟩
-    have hi12 : i₁ = i₂ := by by_contra hne; exact Finset.disjoint_left.mp (hSV_disj i₁ i₂ hne) hv1 hv2
-    subst hi12
-    rcases Sym2.eq_iff.mp (hEq₁.symm.trans hEq₂) with ⟨_, h⟩ | ⟨h, _⟩
-    · exact h
-    · exact absurd h (H'.ne_of_adj (hMle h2))
-  have hinjM : Set.InjOn (fun p : { i // i ∈ I_m } => s(c ⟨p.1, 0⟩, c ⟨p.1, (l_m p.1 p.2).succ⟩))
-      (I_m.attach : Set { i // i ∈ I_m }) := fun p₁ _ p₂ _ hEq => by
-    have hm1 : c ⟨p₁.1, 0⟩ ∈ starV p₁.1 := Finset.mem_image.mpr ⟨0, Finset.mem_univ _, rfl⟩
-    have hm2 : c ⟨p₁.1, 0⟩ ∈ starV p₂.1 := by
-      rcases Sym2.eq_iff.mp hEq with ⟨h1, _⟩ | ⟨h1, _⟩ <;>
-        (rw [h1]; first | exact Finset.mem_image.mpr ⟨0, Finset.mem_univ _, rfl⟩ |
-          exact Finset.mem_image.mpr ⟨(l_m p₂.1 p₂.2).succ, Finset.mem_univ _, rfl⟩)
-    exact Subtype.ext (by by_contra hne; exact Finset.disjoint_left.mp (hSV_disj p₁.1 p₂.1 hne) hm1 hm2)
-  have hMcard : I_m.card ≤ M.edgeSet.ncard := by
-    have hsub : I_m.attach.image (fun p => s(c ⟨p.1, 0⟩, c ⟨p.1, (l_m p.1 p.2).succ⟩)) ⊆ M.edgeFinset := by
-      intro e he; rcases Finset.mem_image.mp he with ⟨⟨i, hi⟩, _, rfl⟩
-      exact mem_edgeFinset.mpr ⟨Finset.mem_image.mpr ⟨⟨i, hi⟩, Finset.mem_attach _ _, rfl⟩, H'.ne_of_adj (hl_m i hi)⟩
-    have hc := Finset.card_le_card hsub
-    rw [Finset.card_image_of_injOn hinjM, Finset.card_attach] at hc
-    rwa [← M.coe_edgeFinset, Set.ncard_coe_finset]
-  exact le_trans hMcard (le_matchingNum_of_hasMatchingOfSize ⟨M, hMle, fun w => by convert hMdeg w, rfl⟩)
-
 /-- Counting stars of degree `≥ h` disjoint from `W` via pairwise disjoint vertex sets `starV`. -/
 private lemma starForest_layer_disj_lb {N : ℕ} {b : List ℕ}
     (starV : Fin b.length → Finset (Fin N))
@@ -339,7 +281,7 @@ theorem starForest_Kstar_H2_nu_bound {N D : ℕ} (hD : 4 ≤ D)
     linarith only [h1, h2]
   have hSm : ∑ i : Fin b.length, (if ∃ l : Fin b[i], H'.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩) then 1 else 0) ≤ matchingNum H' := by
     rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul, mul_one]
-    convert starForest_hit_matchingNum_le (H' := H') c
+    exact starForest_hit_le_matchingNum c (fun _ hi => (Finset.mem_filter.mp hi).2)
   have hSc3 : countGe b 3 - (X.card - S_X.card) - ((Us 3).card - S_U.card) ≤
       ∑ i : Fin b.length, (if 3 ≤ b[i] ∧ Disjoint (starV i) XU' then 1 else 0) := by
     have h1 := starForest_layer_disj_lb starV hSV_disj 3 XU'

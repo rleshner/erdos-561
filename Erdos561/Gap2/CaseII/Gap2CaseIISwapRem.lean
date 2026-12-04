@@ -403,13 +403,6 @@ theorem triggered_reduce_to_red_Kmax_or_swap (ctx : CaseIICtx) (htop : CaseIITop
       exact hhi_ctx j hj'
     exact run_red_Kmax ctx.swap htop.swap hnoFB_sw hnotC1_sw hK_max hK_max_ge hmem_sw hhi_sw hhi_sw_sw blue
 
-theorem triggered_reduce_to_red_Kmax (ctx : CaseIICtx) (htop : CaseIITopData ctx)
-    (hnoFB : ¬ HasFitBdry ctx)
-    (hnotC1 : ¬ ∀ h ∈ Finset.Icc (ctx.T.min' ctx.hT_ne) ctx.D, IsZOCovered ctx h)
-    (hexTrig : ∃ h ∈ ctx.T, ¬ IsZOCovered ctx h ∧ ∀ w : TrappedWitness ctx h, ¬ IsNoTrigBounded w)
-    (hRedClose : ∀ c, RedKmaxRemainder c) : ctx.Goal :=
-  triggered_reduce_to_red_Kmax_or_swap ctx htop hnoFB hnotC1 hexTrig (hRedClose ctx) (hRedClose ctx.swap)
-
 end Erdos561
 
 end

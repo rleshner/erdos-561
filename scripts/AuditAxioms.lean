@@ -12,7 +12,7 @@ elab "#audit_project_axioms" : command => do
   let env := (← getEnv).setExporting false
   let modules := env.header.imports.filter (·.importAll) |>.map (·.module)
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  let mut checked := 0
+  let mut checked : Nat := 0
   let mut sawMain := false
   for (name, _) in env.constants.toList do
     let some index := env.getModuleIdxFor? name | continue
@@ -20,10 +20,10 @@ elab "#audit_project_axioms" : command => do
     let axioms ← collectAxioms name
     let unexpected := axioms.filter fun ax => !allowed.contains ax
     unless unexpected.isEmpty do
-      throwError "{name} depends on disallowed axioms: {unexpected.toList}"
+      throwError m!"{name} depends on disallowed axioms: {unexpected.toList}"
     checked := checked + 1
     if name == `Erdos561.erdos_561 then
       sawMain := true
-      logInfo "{name} depends on {axioms.toList}"
+      logInfo m!"{name} depends on {axioms.toList}"
   unless sawMain do throwError "The audit did not find Erdos561.erdos_561"
-  logInfo "Checked {checked} declarations across {modules.size} modules."
+  logInfo m!"Checked {checked} declarations across {modules.size} modules."

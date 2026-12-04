@@ -1,6 +1,7 @@
 module
 
 public import Erdos561.Engine.IteratedLovasz
+public import Erdos561.Engine.LayerWidths
 
 @[expose] public section
 
@@ -32,18 +33,7 @@ section Step3Foundations
 
 /-! ### 1A. Unconditional Exact Vertex-Disjoint `K_{1, D}` Hitting Lemma (1-Drop Domination) -/
 
-/-- **Unconditional Exact `K_{1, D}` Hitting Lemma** (NO `γ_tot < a.length` hypothesis needed!):
-If `G → (a, b)` with `countGe b D ≥ 1`, `Ks` are `LovaszComp G D 1 (D - 1)`, and
-`Hp := deleteVertsEdges (delIntEdgesList G Ks) X` has `Δ(Hp) ≤ D - 1`, then
-`a.length + countGe b D - 1 ≤ X.card + (Ks.map (domNumOn G)).sum`!
-
-Proof (4-line 1-drop domination):
-Pick `Q_R ⊆ Q_tot` of size `min Q_tot.card (a.length - 1)`, let `Q_B := Q_tot \ Q_R`,
-pick `X_B ⊆ X` of size `min X.card (countGe b D - 1 - Q_B.card)`, and `X_R := X \ X_B`.
-Color `R := R_dom(Q_R) ⊔ Inc_G(X_R)`.
-- Red has vertex cover `Q_R ∪ X_R` of size `≤ a.length - 1` (no `starForestL a`).
-- Blue `G \ R` minus `U_B := X_B ∪ Q_B` (size `≤ countGe b D - 1`) has `Δ ≤ D - 1`, because
-  every `v ∈ K \ U_B` has either a Red edge incident to `Q_R` or an edge to its dominator in `Q_B ⊆ U_B`! -/
+/-- The degree hitting bound for components with parameters 1 and D − 1. -/
 theorem exact_hitting_deg_D_uncond {N : ℕ} {G : SimpleGraph (Fin N)} {D : ℕ} (hD : 3 ≤ D)
     {a b : List ℕ} (ha : IsValidSeq a)
     (hArr : Arrows G (starForestL a) (starForestL b))
@@ -51,162 +41,8 @@ theorem exact_hitting_deg_D_uncond {N : ℕ} {G : SimpleGraph (Fin N)} {D : ℕ}
     (Ks : List (Finset (Fin N)))
     (hcomp : ∀ K ∈ Ks, LovaszComp G D 1 (D - 1) K)
     (X : Finset (Fin N)) (hHdeg : ∀ v : Fin N, (deleteVertsEdges (delIntEdgesList G Ks) X).degree v ≤ D - 1) :
-    a.length + countGe b D - 1 ≤ X.card + (Ks.map (domNumOn G)).sum := by
-  by_contra hlt; push Not at hlt
-  have ha1 : 1 ≤ a.length := isValidSeq_length_pos ha
-  have hexQ : ∀ K : {K // K ∈ Ks}, ∃ Q : Finset (Fin N), IsDomSet G K.1 Q ∧ Q.card = domNumOn G K.1 := fun K =>
-    exists_min_domSet G K.1
-  choose fQ hfQ_dom hfQ_card using hexQ
-  let Q_tot : Finset (Fin N) := Ks.toFinset.attach.biUnion (fun K => fQ ⟨K.1, List.mem_toFinset.mp K.2⟩)
-  have hQ_card : Q_tot.card ≤ (Ks.map (domNumOn G)).sum := by
-    have haux : ∀ (L : List (Finset (Fin N))) (hL : ∀ K ∈ L, K ∈ Ks),
-        (L.toFinset.attach.biUnion (fun K => fQ ⟨K.1, hL K.1 (List.mem_toFinset.mp K.2)⟩)).card ≤
-          (L.map (domNumOn G)).sum := by
-      intro L; induction L with
-      | nil => intro _; simp
-      | cons K L' ihL =>
-        intro hL
-        have hsub : ((K :: L').toFinset.attach.biUnion (fun C => fQ ⟨C.1, hL C.1 (List.mem_toFinset.mp C.2)⟩)) ⊆
-            fQ ⟨K, hL K (List.mem_cons_self ..)⟩ ∪
-              (L'.toFinset.attach.biUnion (fun C => fQ ⟨C.1, hL C.1 (List.mem_cons_of_mem _ (List.mem_toFinset.mp C.2))⟩)) := by
-          intro v hv
-          rcases Finset.mem_biUnion.mp hv with ⟨⟨C, hC⟩, _, hvQ⟩
-          rw [List.mem_toFinset] at hC
-          rcases List.mem_cons.mp hC with rfl | hCL'
-          · exact Finset.mem_union_left _ hvQ
-          · exact Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨⟨C, List.mem_toFinset.mpr hCL'⟩, Finset.mem_attach _ _, hvQ⟩)
-        have hle := le_trans (Finset.card_le_card hsub) (Finset.card_union_le _ _)
-        rw [hfQ_card ⟨K, hL K (List.mem_cons_self ..)⟩] at hle
-        dsimp only at hle
-        rw [List.map_cons, List.sum_cons]
-        have hih := ihL (fun C hC => hL C (List.mem_cons_of_mem _ hC))
-        omega
-    exact haux Ks (fun _ h => h)
-  -- For every `K ∈ Ks` and `v ∈ K`, there exists `u ∈ K` with `G.Adj v u ∧ (v ∈ Q_tot ∨ u ∈ Q_tot)`
-  -- (and if `v ∉ Q_tot`, specifically `u ∈ Q_tot`!)
-  have hdom_edge : ∀ K ∈ Ks, ∀ v ∈ K, ∃ u ∈ K, G.Adj v u ∧ (v ∈ Q_tot ∨ u ∈ Q_tot) := by
-    intro K hK v hv
-    have hQsub : fQ ⟨K, hK⟩ ⊆ Q_tot := fun x hx =>
-      Finset.mem_biUnion.mpr ⟨⟨K, List.mem_toFinset.mpr hK⟩, Finset.mem_attach _ _, hx⟩
-    by_cases hvQ : v ∈ fQ ⟨K, hK⟩
-    · have hdef : D - degIn G K v ≤ bdryDef G D K :=
-        Finset.single_le_sum (f := fun x => D - degIn G K x) (fun _ _ => Nat.zero_le _) hv
-      have hpos : 0 < degIn G K v := by have := (hcomp K hK).hb_le; omega
-      obtain ⟨u, hu⟩ := Finset.card_pos.mp hpos
-      exact ⟨u, (Finset.mem_filter.mp hu).1, (Finset.mem_filter.mp hu).2, Or.inl (hQsub hvQ)⟩
-    · rcases (hfQ_dom ⟨K, hK⟩).2 v hv with h1 | ⟨u, huQ, hadj⟩
-      · exact absurd h1 hvQ
-      · exact ⟨u, (hfQ_dom ⟨K, hK⟩).1 huQ, hadj.symm, Or.inr (hQsub huQ)⟩
-  -- Split `Q_tot = Q_R ⊔ Q_B` with `Q_R.card = min Q_tot.card (a.length - 1)`!
-  obtain ⟨Q_R, hQR_sub, hQR_card⟩ :=
-    Finset.exists_subset_card_eq (show min Q_tot.card (a.length - 1) ≤ Q_tot.card from min_le_left _ _)
-  let Q_B := Q_tot \ Q_R
-  have hQB_card : Q_B.card = Q_tot.card - Q_R.card := Finset.card_sdiff_of_subset hQR_sub
-  -- Split `X = X_R ⊔ X_B` with `X_B.card = min X.card (countGe b D - 1 - Q_B.card)`!
-  obtain ⟨X_B, hXB_sub, hXB_card⟩ :=
-    Finset.exists_subset_card_eq (show min X.card (countGe b D - 1 - Q_B.card) ≤ X.card from min_le_left _ _)
-  let X_R := X \ X_B
-  have hXR_card : X_R.card = X.card - X_B.card := Finset.card_sdiff_of_subset hXB_sub
-  have hRed_cap : Q_R.card + X_R.card ≤ a.length - 1 := by omega
-  have hBlue_cap : X_B.card + Q_B.card ≤ countGe b D - 1 := by omega
-  set G_rem := delIntEdgesList G Ks
-  let R : SimpleGraph (Fin N) :=
-    { Adj := fun x y => (G.Adj x y ∧ ¬ G_rem.Adj x y ∧ (x ∈ Q_R ∨ y ∈ Q_R)) ∨
-        (G.Adj x y ∧ (x ∈ X_R ∨ y ∈ X_R))
-      symm := ⟨fun _ _ h => h.elim (fun ⟨h1, h2, h3⟩ => Or.inl ⟨h1.symm, fun hn => h2 hn.symm, h3.symm⟩)
-        (fun ⟨h1, h2⟩ => Or.inr ⟨h1.symm, h2.symm⟩)⟩
-      loopless := ⟨fun x h => h.elim (fun ⟨h1, _⟩ => G.loopless.irrefl x h1) (fun ⟨h1, _⟩ => G.loopless.irrefl x h1)⟩ }
-  have hRle : R ≤ G := fun _ _ h => h.elim (fun h1 => h1.1) (fun h1 => h1.1)
-  rcases hArr R hRle with hred | hblue
-  · -- Red has vertex cover `Q_R ∪ X_R` of size `≤ a.length - 1`: contradiction!
-    have hle := ge_stars_le_cover_card ⊥ R (Q_R ∪ X_R) a 1 (fun v => by simp) le_rfl
-      (fun x y h => by
-        rcases h with ⟨_, _, hQ⟩ | ⟨_, hX⟩
-        · exact hQ.elim (fun hx => Or.inr (Or.inl (Finset.mem_union_left _ hx)))
-            (fun hy => Or.inr (Or.inr (Finset.mem_union_left _ hy)))
-        · exact hX.elim (fun hx => Or.inr (Or.inl (Finset.mem_union_right _ hx)))
-            (fun hy => Or.inr (Or.inr (Finset.mem_union_right _ hy)))) hred
-    have hA1 : countGe a 1 = a.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun i : Fin a.length => 1 ≤ a[i]) = Finset.univ := by
-        ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos ha i
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    have hUcard : (Q_R ∪ X_R).card ≤ Q_R.card + X_R.card := Finset.card_union_le _ _
-    omega
-  · -- Blue `G \ R` minus `U_B := X_B ∪ Q_B` (`|U_B| ≤ countGe b D - 1`) has `Δ ≤ D - 1`!
-    set U_B := X_B ∪ Q_B
-    set B₀ := deleteVertsEdges (G \ R) U_B
-    have hB₀_deg : ∀ v : Fin N, B₀.degree v ≤ D - 1 := by
-      intro v
-      by_cases hvU : v ∈ U_B
-      · have h0 : B₀.neighborFinset v = ∅ := by
-          ext w; simp only [mem_neighborFinset, Finset.notMem_empty, iff_false]
-          intro hw; exact hw.2.1 hvU
-        rw [← B₀.card_neighborFinset_eq_degree, h0]; simp
-      · by_cases hvK : ∃ K ∈ Ks, v ∈ K
-        · obtain ⟨K, hK, hvK⟩ := hvK
-          obtain ⟨u, huK, hadj, hQ⟩ := hdom_edge K hK v hvK
-          have hnot_rem : ¬ G_rem.Adj v u := by
-            have haux : ∀ L : List (Finset (Fin N)), K ∈ L → ∀ (H : SimpleGraph (Fin N)), ¬ (delIntEdgesList H L).Adj v u := by
-              intro L hKL; induction L with
-              | nil => simp at hKL
-              | cons K' L' ihL =>
-                intro H; rcases List.mem_cons.mp hKL with rfl | hmem
-                · intro h1; exact ((delIntEdges_adj H K v u).mp (delIntEdgesList_le (delIntEdges H K) L' h1)).2 ⟨hvK, huK⟩
-                · exact ihL hmem (delIntEdges H K')
-            exact haux Ks hK G
-          -- Show `u ∈ G.neighborFinset v \ B₀.neighborFinset v`!
-          have hu_in_G : u ∈ G.neighborFinset v := (mem_neighborFinset _ _ _).mpr hadj
-          have hu_not_B₀ : u ∉ B₀.neighborFinset v := by
-            intro hmem
-            have hB := (mem_neighborFinset _ _ _).mp hmem
-            have hv_notQB : v ∉ Q_B := fun h => hvU (Finset.mem_union_right _ h)
-            have hu_notQB : u ∉ Q_B := fun h => hB.2.2 (Finset.mem_union_right _ h)
-            rcases hQ with hvQ | huQ
-            · have hvQR : v ∈ Q_R := by
-                by_contra hnot; exact hv_notQB (Finset.mem_sdiff.mpr ⟨hvQ, hnot⟩)
-              exact hB.1.2 (Or.inl ⟨hadj, hnot_rem, Or.inl hvQR⟩)
-            · have huQR : u ∈ Q_R := by
-                by_contra hnot; exact hu_notQB (Finset.mem_sdiff.mpr ⟨huQ, hnot⟩)
-              exact hB.1.2 (Or.inl ⟨hadj, hnot_rem, Or.inr huQR⟩)
-          have hsub : B₀.neighborFinset v ⊆ (G.neighborFinset v).erase u := fun w hw => by
-            refine Finset.mem_erase.mpr ⟨fun hwu => hu_not_B₀ (hwu ▸ hw), ?_⟩
-            exact (mem_neighborFinset _ _ _).mpr ((mem_neighborFinset _ _ _).mp hw).1.1
-          have hle := Finset.card_le_card hsub
-          rw [Finset.card_erase_of_mem hu_in_G, B₀.card_neighborFinset_eq_degree,
-              G.card_neighborFinset_eq_degree, (hcomp K hK).hdeg_G v hvK] at hle
-          exact hle
-        · push Not at hvK
-          have hsub_H : B₀.neighborFinset v ⊆ (deleteVertsEdges G_rem X).neighborFinset v := fun w hw => by
-            rw [mem_neighborFinset] at hw ⊢
-            have hGvw : G.Adj v w := hw.1.1
-            have hv_notXR : v ∉ X_R := fun hx => hw.1.2 (Or.inr ⟨hGvw, Or.inl hx⟩)
-            have hw_notXR : w ∉ X_R := fun hx => hw.1.2 (Or.inr ⟨hGvw, Or.inr hx⟩)
-            have hv_notX : v ∉ X := fun hx => hv_notXR (Finset.mem_sdiff.mpr ⟨hx, fun h => hw.2.1 (Finset.mem_union_left _ h)⟩)
-            have hw_notX : w ∉ X := fun hx => hw_notXR (Finset.mem_sdiff.mpr ⟨hx, fun h => hw.2.2 (Finset.mem_union_left _ h)⟩)
-            have hrem : G_rem.Adj v w := by
-              have haux : ∀ L : List (Finset (Fin N)), (∀ K ∈ L, v ∉ K) →
-                  ∀ (H : SimpleGraph (Fin N)), H.Adj v w → (delIntEdgesList H L).Adj v w := by
-                intro L; induction L with
-                | nil => intro _ H hH; exact hH
-                | cons K L' ihL =>
-                  intro hnot H hH
-                  refine ihL (fun K' hK' => hnot K' (List.mem_cons_of_mem _ hK')) (delIntEdges H K) ?_
-                  rw [delIntEdges_adj]; exact ⟨hH, fun ⟨hv1, _⟩ => hnot K (List.mem_cons_self ..) hv1⟩
-              exact haux Ks hvK G hGvw
-            exact ⟨hrem, hv_notX, hw_notX⟩
-          have hle := Finset.card_le_card hsub_H
-          rw [B₀.card_neighborFinset_eq_degree, (deleteVertsEdges G_rem X).card_neighborFinset_eq_degree] at hle
-          exact le_trans hle (hHdeg v)
-    have hle := ge_stars_le_cover_card B₀ (G \ R) U_B b D hB₀_deg (by omega)
-      (fun x y h => by
-        by_cases hx : x ∈ U_B
-        · exact Or.inr (Or.inl hx)
-        · by_cases hy : y ∈ U_B
-          · exact Or.inr (Or.inr hy)
-          · exact Or.inl ⟨h, hx, hy⟩) hblue
-    have hUcard : U_B.card ≤ X_B.card + Q_B.card := Finset.card_union_le _ _
-    omega
+    a.length + countGe b D - 1 ≤ X.card + (Ks.map (domNumOn G)).sum :=
+  exact_hitting_deg_D_general hD ha hArr hBq Ks hcomp X hHdeg
 
 /-! ### 1B. `cubic_bridge_domination_full` (`D = 3, b = 1, w ≥ 3 → γ(K) ≤ w - 1`) & `dom_lower_bound_deg` -/
 
@@ -319,7 +155,7 @@ lemma even_cubic_def_le_two_domination {N w' : ℕ} (G : SimpleGraph (Fin N)) (K
       omega
     have hdc : ∑ u ∈ Iso, degIn G K' u = ∑ y ∈ N₀, (Iso.filter (fun u => G.Adj u y)).card := by
       have h1 : ∀ u ∈ Iso, degIn G K' u = (N₀.filter (fun y => G.Adj u y)).card := fun u hu => by
-        unfold degIn; congr 1; ext y; simp only [nbrIn, Finset.mem_filter]
+        unfold degIn; congr 1; ext y; simp only [Finset.mem_filter]
         exact ⟨fun h => ⟨hIso_nbr_sub u hu (Finset.mem_filter.mpr h), h.2⟩, fun h => ⟨hN₀_sub h.1, h.2⟩⟩
       rw [Finset.sum_congr rfl h1]
       simp_rw [Finset.card_filter]
@@ -591,95 +427,15 @@ theorem cubic_bridge_domination_full {N w : ℕ} (G : SimpleGraph (Fin N)) (K : 
 theorem targetLFam_dkFam_shift {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) (d k Δ : ℕ) :
     targetLFam (dkFam n m (d + Δ) k) =
       ∑ h ∈ Finset.Icc 1 (ellFam (dkFam n m d k) 2), (layerW (dkFam n m d k) h - Δ) := by
+  apply targetLFam_of_shifted_rows (isValidFam_dkFam hn hm d k) (isValidFam_dkFam hn hm (d + Δ) k)
   induction Δ with
-  | zero =>
-    simp only [Nat.add_zero, Nat.sub_zero]
-    exact targetLFam_eq_sum_layerW (isValidFam_dkFam hn hm d k)
-  | succ Δ ih =>
-    -- Prove directly from `ellFam (dkFam n m (d + Δ) k) r = ellFam (dkFam n m d k) (r + Δ)`!
-    have hell_shift : ∀ (t : ℕ) (r : ℕ), 2 ≤ r →
-        ellFam (dkFam n m (d + t) k) r = ellFam (dkFam n m d k) (r + t) := by
-      intro t; induction t with
-      | zero => intro r _; simp
-      | succ t iht =>
-        intro r hr
-        have hstep := step1Fam_dkFam hn hm (d + t) k
-        have hval := isValidFam_dkFam hn hm (d + t) k
-        have heq : d + (t + 1) = (d + t) + 1 := by omega
-        rw [heq, ← hstep, ellFam_step1Fam hval hr, iht (r + 1) (by omega)]
-        congr 1; omega
-    -- Compute `targetLFam (dkFam n m (d + (Δ + 1)) k)` via `layerW`:
-    set F := dkFam n m d k
-    set F' := dkFam n m (d + (Δ + 1)) k
-    have hF := isValidFam_dkFam hn hm d k
-    have hF' := isValidFam_dkFam hn hm (d + (Δ + 1)) k
-    have hlen_le : lenFam F' ≤ lenFam F := by
-      have haux : ∀ t, lenFam (dkFam n m (d + t) k) ≤ lenFam (dkFam n m d k) := by
-        intro t; induction t with
-        | zero => simp
-        | succ t iht =>
-          have heq : d + (t + 1) = (d + t) + 1 := by omega
-          rw [heq, ← step1Fam_dkFam hn hm (d + t) k]
-          exact le_trans (lenFam_step1Fam_le _) (le_trans (Nat.sub_le _ _) iht)
-      exact haux (Δ + 1)
-    rw [targetLFam_eq_sum_of_ge (M := lenFam F + 1) (by omega)]
-    have hrewrite : ∀ r ∈ Finset.Icc 2 (lenFam F + 1),
-        ellFam F' r = ∑ h ∈ Finset.Icc 1 (ellFam F 2), if h ≤ ellFam F (r + (Δ + 1)) then 1 else 0 := by
-      intro r hr
-      have hr2 : 2 ≤ r := (Finset.mem_Icc.mp hr).1
-      rw [hell_shift (Δ + 1) r hr2, Finset.sum_boole, Nat.cast_id]
-      have hbd : ellFam F (r + (Δ + 1)) ≤ ellFam F 2 := ellFam_antitone hF (by omega) (by omega)
-      have hflt : (Finset.Icc 1 (ellFam F 2)).filter (fun h => h ≤ ellFam F (r + (Δ + 1))) =
-          Finset.Icc 1 (ellFam F (r + (Δ + 1))) := by
-        ext h; simp only [Finset.mem_filter, Finset.mem_Icc]; omega
-      rw [hflt, Nat.card_Icc]; omega
-    rw [Finset.sum_congr rfl hrewrite, Finset.sum_comm]
-    refine Finset.sum_congr rfl (fun h hh => ?_)
-    have hh1 : 1 ≤ h := (Finset.mem_Icc.mp hh).1
-    rw [Finset.sum_boole, Nat.cast_id]
-    unfold layerW
-    set S := (Finset.Icc 2 (lenFam F + 1)).filter (fun r => h ≤ ellFam F r)
-    set S' := (Finset.Icc 2 (lenFam F + 1)).filter (fun r => h ≤ ellFam F (r + (Δ + 1)))
-    have himg : S'.image (fun r => r + (Δ + 1)) = S.filter (fun u => 2 + (Δ + 1) ≤ u) := by
-      ext u; simp only [S', S, Finset.mem_image, Finset.mem_filter, Finset.mem_Icc]
-      constructor
-      · rintro ⟨r, ⟨⟨hr1, hr2⟩, hle⟩, rfl⟩
-        have hu_le : r + (Δ + 1) ≤ lenFam F + 1 := by
-          by_contra hgt; push Not at hgt
-          have h0 := ellFam_eq_zero_of_gt (F := F) (k := r + (Δ + 1)) (by omega)
-          omega
-        exact ⟨⟨⟨by omega, hu_le⟩, hle⟩, by omega⟩
-      · rintro ⟨⟨⟨hu1, hu2⟩, hle⟩, huge⟩
-        refine ⟨u - (Δ + 1), ⟨⟨by omega, by omega⟩, ?_⟩, by omega⟩
-        have : u - (Δ + 1) + (Δ + 1) = u := by omega
-        rw [this]; exact hle
-    have hcard_S' : S'.card = (S.filter (fun u => 2 + (Δ + 1) ≤ u)).card := by
-      rw [← himg, Finset.card_image_of_injective _ (fun x y h => by omega)]
-    rw [hcard_S']
-    have hS_down : ∀ a b, 2 ≤ a → a ≤ b → b ∈ S → a ∈ S := fun a b ha hab hb => by
-      rcases Finset.mem_filter.mp hb with ⟨hbI, hbh⟩
-      have hb2 := (Finset.mem_Icc.mp hbI).2
-      exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨ha, by omega⟩, le_trans hbh (ellFam_antitone hF ha hab)⟩
-    have hS_eq : S = Finset.Icc 2 (S.card + 1) := by
-      by_cases hSe : S = ∅
-      · rw [hSe]; simp [Finset.Icc_eq_empty]
-      · have hne : S.Nonempty := Finset.nonempty_iff_ne_empty.mpr hSe
-        have hmax := Finset.max'_mem S hne
-        have h2_le : 2 ≤ S.max' hne := (Finset.mem_Icc.mp (Finset.mem_filter.mp hmax).1).1
-        have heq_m : S = Finset.Icc 2 (S.max' hne) := by
-          ext x; constructor
-          · intro hx; exact Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp (Finset.mem_filter.mp hx).1).1, Finset.le_max' S x hx⟩
-          · intro hx; rcases Finset.mem_Icc.mp hx with ⟨h1, h2⟩; exact hS_down x (S.max' hne) h1 h2 hmax
-        have hcm : S.card = (Finset.Icc 2 (S.max' hne)).card := congrArg Finset.card heq_m
-        rw [Nat.card_Icc] at hcm
-        have hmax_eq : S.max' hne = S.card + 1 := by omega
-        exact heq_m.trans (by rw [hmax_eq])
-    have hflt_eq : S.filter (fun u => 2 + (Δ + 1) ≤ u) = Finset.Icc (2 + (Δ + 1)) (S.card + 1) := by
-      have hS_mem : ∀ u, u ∈ S ↔ 2 ≤ u ∧ u ≤ S.card + 1 := fun u => by
-        conv_lhs => rw [hS_eq]
-        exact Finset.mem_Icc
-      ext u; simp only [Finset.mem_filter, Finset.mem_Icc, hS_mem]; omega
-    rw [hflt_eq, Nat.card_Icc]; omega
+  | zero => simp
+  | succ t ih =>
+    intro i hi
+    rw [← Nat.add_assoc, ← step1Fam_dkFam hn hm, ellFam_step1Fam (isValidFam_dkFam hn hm _ _) hi,
+      ih (i + 1) (by omega)]
+    congr 1
+    omega
 
 /-- **Even-`D` `k = 0` Lemma**: If `G → dkFam n m d k`, `Δ(G) ≤ D := ellFam (dkFam n m d k) 2 - 1`,
 `3 ≤ D`, and `Even D`, then **`k = 0`**! -/
@@ -849,16 +605,8 @@ theorem dkFam_even_D_k_zero {N : ℕ} {G : SimpleGraph (Fin N)}
 
 /-! ### 1D. Analytic Lower Bounds on `exactRemSeq` and `layerW` -/
 
-lemma greedyAbsorbCount_le_c (L : List ℕ) (v c : ℕ) : greedyAbsorbCount L v c ≤ c := by
-  induction L generalizing v c with
-  | nil => simp [greedyAbsorbCount]
-  | cons s rest ih =>
-    cases c with
-    | zero => simp [greedyAbsorbCount]
-    | succ c =>
-      simp only [greedyAbsorbCount]; split_ifs
-      · have := ih (v - (s + 1)) c; omega
-      · omega
+lemma greedyAbsorbCount_le_c (L : List ℕ) (v c : ℕ) : greedyAbsorbCount L v c ≤ c :=
+  greedyAbsorbCount_le_cap L v c
 
 lemma greedyAbsorbCount_le_div {L : List ℕ} {z : ℕ} (hL : ∀ s ∈ L, z ≤ s) (v c : ℕ) :
     greedyAbsorbCount L v c * (z + 1) ≤ v := by
@@ -1302,10 +1050,11 @@ lemma greedyAbsorbCount_lt_length_of_sum_gt (L : List ℕ) (v c : ℕ)
         omega
       · omega
 
-lemma remCountAt_ge_vertex_surplus {a : List ℕ} (ha : IsValidSeq a) {u v c D : ℕ}
-    (hu : 1 ≤ u) (hua : u ≤ a.headD 0) (hD : a.headD 0 ≤ D)
-    (hv : v < ((a.filter (fun x => decide (u ≤ x))).map (· + 1)).sum) :
+lemma remCountAt_ge_vertex_surplus {a : List ℕ} (ha : IsValidSeq a) {u v c D : ℕ} :
+    (hu : 1 ≤ u) → (hua : u ≤ a.headD 0) → (hD : a.headD 0 ≤ D) →
+    (hv : v < ((a.filter (fun x => decide (u ≤ x))).map (· + 1)).sum) →
     1 ≤ remCountAt a v c D 0 u := by
+  intro _ hua hD hv
   unfold remCountAt
   have hmem : u ∈ Finset.Icc u (a.headD 0) := Finset.mem_Icc.mpr ⟨le_rfl, hua⟩
   have hle := Finset.le_sup (f := fun z => countGe a z - greedyAbsorbCount (eligList a z D 0) v c) hmem

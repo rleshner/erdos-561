@@ -353,87 +353,8 @@ theorem fitBdry_k0_bothFit_lp_close {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedW
 /-! ### 2. Symmetric `a'` Max-Cut & Degree-`≥ 2` Packing (Absorbing `X`-Boundary in Blue) -/
 
 lemma countGe_eq_card_filter_fin_mb (l : List ℕ) (h : ℕ) :
-    countGe l h = (Finset.univ.filter (fun i : Fin l.length => h ≤ l[i])).card := by
-  induction l with
-  | nil => simp [countGe]
-  | cons x xs ih =>
-    unfold countGe at ih ⊢
-    rw [List.filter_cons]
-    have hsplit : (Finset.univ.filter (fun i : Fin (x :: xs).length => h ≤ (x :: xs)[i])).card =
-        (if h ≤ x then 1 else 0) + (Finset.univ.filter (fun i : Fin xs.length => h ≤ xs[i])).card := by
-      have hcard := Fin.sum_univ_succ (f := fun i : Fin (x :: xs).length => if h ≤ (x :: xs)[i] then (1 : ℕ) else 0)
-      simp only [Finset.card_filter] at hcard ⊢
-      exact hcard
-    rw [hsplit, ← ih]
-    by_cases hx : h ≤ x
-    · simp only [decide_eq_true hx, ↓reduceIte, if_pos hx, List.length_cons]; omega
-    · simp only [decide_eq_false hx, Bool.false_eq_true, ↓reduceIte, if_neg hx]; omega
-
-private lemma cut_score_symm_mb {N : ℕ} (G : SimpleGraph (Fin N)) (K A : Finset (Fin N)) :
-    ∑ u ∈ K \ A, (A.filter (fun v => G.Adj u v)).card =
-      ∑ u ∈ A, ((K \ A).filter (fun v => G.Adj u v)).card := by
-  calc ∑ u ∈ K \ A, (A.filter (fun v => G.Adj u v)).card
-      = ∑ u ∈ K \ A, ∑ v ∈ A, if G.Adj u v then 1 else 0 :=
-        Finset.sum_congr rfl (fun u _ => by rw [Finset.sum_boole, Nat.cast_id])
-    _ = ∑ v ∈ A, ∑ u ∈ K \ A, if G.Adj v u then 1 else 0 := by
-        rw [Finset.sum_comm]; exact Finset.sum_congr rfl (fun v _ => Finset.sum_congr rfl (fun u _ => by
-          by_cases h : G.Adj u v
-          · simp [h, h.symm]
-          · have h' : ¬ G.Adj v u := fun h2 => h h2.symm
-            simp [h, h']))
-    _ = ∑ v ∈ A, ((K \ A).filter (fun u => G.Adj v u)).card :=
-        Finset.sum_congr rfl (fun v _ => by rw [Finset.sum_boole, Nat.cast_id])
-
-private lemma maxcut_same_le_half_mb {N : ℕ} (G : SimpleGraph (Fin N)) (K A : Finset (Fin N))
-    (hAK : A ⊆ K)
-    (hmax : ∀ B ⊆ K, ∑ u ∈ B, ((K \ B).filter (fun w => G.Adj u w)).card ≤
-      ∑ u ∈ A, ((K \ A).filter (fun w => G.Adj u w)).card)
-    {v : Fin N} (hvA : v ∈ A) :
-    2 * (A.filter (fun u => G.Adj v u)).card ≤ (K.filter (fun u => G.Adj v u)).card := by
-  have hvK : v ∈ K := hAK hvA
-  let A' := A.erase v
-  have hA'K : A' ⊆ K := Finset.Subset.trans (Finset.erase_subset ..) hAK
-  have hle := hmax A' hA'K
-  have hKA'_eq : K \ A' = insert v (K \ A) := by
-    ext x; simp only [A', Finset.mem_sdiff, Finset.mem_erase, Finset.mem_insert]
-    constructor
-    · rintro ⟨hxK, hnot⟩
-      by_cases hxv : x = v
-      · exact Or.inl hxv
-      · exact Or.inr ⟨hxK, fun hxA => hnot ⟨hxv, hxA⟩⟩
-    · rintro (rfl | ⟨hxK, hxA⟩)
-      · exact ⟨hvK, fun h => h.1 rfl⟩
-      · exact ⟨hxK, fun h => hxA h.2⟩
-  have hv_notKA : v ∉ K \ A := fun h => (Finset.mem_sdiff.mp h).2 hvA
-  have hsum_A : ∑ u ∈ A, ((K \ A).filter (fun w => G.Adj u w)).card =
-      ((K \ A).filter (fun w => G.Adj v w)).card +
-      ∑ u ∈ A', ((K \ A).filter (fun w => G.Adj u w)).card := (Finset.add_sum_erase A _ hvA).symm
-  have hsum_A' : ∑ u ∈ A', ((K \ A').filter (fun w => G.Adj u w)).card =
-      (A.filter (fun u => G.Adj v u)).card +
-      ∑ u ∈ A', ((K \ A).filter (fun w => G.Adj u w)).card := by
-    have hper : ∀ u ∈ A', ((K \ A').filter (fun w => G.Adj u w)).card =
-        (if G.Adj v u then 1 else 0) + ((K \ A).filter (fun w => G.Adj u w)).card := fun u _ => by
-      rw [hKA'_eq, Finset.filter_insert]
-      by_cases hvu : G.Adj v u
-      · rw [if_pos hvu.symm, if_pos hvu,
-            Finset.card_insert_of_notMem (fun hm => hv_notKA (Finset.mem_filter.mp hm).1)]; omega
-      · rw [if_neg (fun h => hvu h.symm), if_neg hvu]; omega
-    rw [Finset.sum_congr rfl hper, Finset.sum_add_distrib, Finset.sum_boole, Nat.cast_id]
-    congr 1
-    have hfilt : A'.filter (fun u => G.Adj v u) = A.filter (fun u => G.Adj v u) := by
-      ext u; simp only [Finset.mem_filter, A', Finset.mem_erase]
-      exact ⟨fun ⟨⟨_, hA⟩, hadj⟩ => ⟨hA, hadj⟩,
-        fun ⟨hA, hadj⟩ => ⟨⟨fun heq => G.loopless.irrefl v (heq ▸ hadj), hA⟩, hadj⟩⟩
-    rw [hfilt]
-  have hsplit : (A.filter (fun u => G.Adj v u)).card + ((K \ A).filter (fun u => G.Adj v u)).card =
-      (K.filter (fun u => G.Adj v u)).card := by
-    rw [← Finset.card_union_of_disjoint (by
-      rw [Finset.disjoint_left]; intro u h1 h2
-      exact (Finset.mem_sdiff.mp (Finset.mem_filter.mp h2).1).2 (Finset.mem_filter.mp h1).1)]
-    congr 1; ext u; simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_sdiff]
-    exact ⟨by rintro (⟨hA, h⟩ | ⟨⟨hK, _⟩, h⟩); exact ⟨hAK hA, h⟩; exact ⟨hK, h⟩,
-      fun ⟨hK, h⟩ => by by_cases hA : u ∈ A; exact Or.inl ⟨hA, h⟩; exact Or.inr ⟨⟨hK, hA⟩, h⟩⟩
-  omega
+    countGe l h = (Finset.univ.filter (fun i : Fin l.length => h ≤ l[i])).card :=
+  countGe_eq_card_fin l h
 
 lemma disjoint_h_stars_in_H_le_tau_red {N h : ℕ} (hN : 0 < N) (hh : 2 ≤ h)
     {H G' : SimpleGraph (Fin N)} {a : List ℕ} (cR : (starForestL a).Copy G')
@@ -515,16 +436,18 @@ lemma fitBdry_blue_vc_gives_red {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitne
     have hlen : (b.drop (w.W₂ + ctx.X.card)).length = b.length - (w.W₂ + ctx.X.card) := List.length_drop ..
     omega
 
-/-- Symmetric max-cut sum bound on `a' = a.drop w.W₁` over `Icc (ctx.D / 2 + 1) (ctx.D - 1)`. -/
-lemma fitBdry_maxcut_a'_hi_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
+/-- Truncated max-cut sum bound on `a' = a.drop w.W₁` over `Icc (ctx.D / 2 + 1) M`
+for any `M ∈ Icc (ctx.D / 2 + 1) (ctx.D - 1)`. -/
+lemma fitBdry_maxcut_a'_M_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
     {a b : List ℕ} (hmem : (a, b) ∈ ctx.F)
     (ht_pos : 1 ≤ (b.drop (w.W₂ + ctx.X.card)).length)
     (ht_le : (b.drop (w.W₂ + ctx.X.card)).length ≤ w.w_star)
+    {M : ℕ} (hM_lo : ctx.D / 2 + 1 ≤ M) (hM_hi : M ≤ ctx.D - 1)
     (z : ℕ → ℕ) (htau : ∀ h ∈ Finset.Icc 2 ctx.D, tauAB ctx.H (h - 1) 0 ≤ z h) :
     ∃ B_hi : ℕ, 2 * B_hi ≤ (w.b_star + 1) * w.b_star ∧
-      ∑ h ∈ Finset.Icc (ctx.D / 2 + 1) (ctx.D - 1), countGe (a.drop w.W₁) h ≤
-        (ctx.D - 1 - ctx.D / 2) * (w.w_star + 1 - (b.drop (w.W₂ + ctx.X.card)).length) + B_hi +
-          ∑ h ∈ Finset.Icc (ctx.D / 2 + 1) (ctx.D - 1), z h := by
+      ∑ h ∈ Finset.Icc (ctx.D / 2 + 1) M, countGe (a.drop w.W₁) h ≤
+        (M - ctx.D / 2) * (w.w_star + 1 - (b.drop (w.W₂ + ctx.X.card)).length) + B_hi +
+          ∑ h ∈ Finset.Icc (ctx.D / 2 + 1) M, z h := by
   have hD5 := ctx.hD5
   have hNpos : 0 < ctx.N := by
     have := w.hK_card; have : w.K_star.card ≤ ctx.N := by simpa using Finset.card_le_univ w.K_star
@@ -533,34 +456,9 @@ lemma fitBdry_maxcut_a'_hi_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWit
   set t := (b.drop (w.W₂ + ctx.X.card)).length
   set c := w.w_star + 1 - t
   set Ks₂ := (ctx.Ks.toFinset.erase w.K_star) \ w.Ks₁
-  let cutScore : Finset (Fin ctx.N) → ℕ := fun B =>
-    ∑ u ∈ B, ((w.K_star \ B).filter (fun v => ctx.G.Adj u v)).card
-  obtain ⟨A₀, hA₀_mem, hA₀_max⟩ := Finset.exists_max_image w.K_star.powerset cutScore
-    ⟨∅, Finset.mem_powerset.mpr (Finset.empty_subset _)⟩
-  have hA₀_sub : A₀ ⊆ w.K_star := Finset.mem_powerset.mp hA₀_mem
-  let A : Finset (Fin ctx.N) := if A₀.card ≤ w.w_star then A₀ else w.K_star \ A₀
-  have hA_sub : A ⊆ w.K_star := by dsimp only [A]; split_ifs; exact hA₀_sub; exact Finset.sdiff_subset
-  have hA_card : A.card ≤ w.w_star := by
-    have := w.hK_card; have := Finset.card_sdiff_add_card_eq_card hA₀_sub
-    dsimp only [A]; split_ifs <;> omega
-  have hA_max : ∀ B ⊆ w.K_star, cutScore B ≤ cutScore A := fun B hB => by
-    have hle := hA₀_max B (Finset.mem_powerset.mpr hB)
-    dsimp only [A]; split_ifs
-    · exact hle
-    · change cutScore B ≤ cutScore (w.K_star \ A₀)
-      have hs := cut_score_symm_mb ctx.G w.K_star A₀
-      have hss : w.K_star \ (w.K_star \ A₀) = A₀ := Finset.sdiff_sdiff_eq_self hA₀_sub
-      dsimp only [cutScore]; rw [hss, hs]; exact hle
-  have hdeg_same : ∀ v ∈ w.K_star,
-      2 * ((if v ∈ A then A else w.K_star \ A).filter (fun u => ctx.G.Adj v u)).card ≤
-      (w.K_star.filter (fun u => ctx.G.Adj v u)).card := fun v hv => by
-    by_cases hvA : v ∈ A
-    · simp only [hvA, ↓reduceIte]; exact maxcut_same_le_half_mb ctx.G w.K_star A hA_sub hA_max hvA
-    · simp only [hvA, ↓reduceIte]
-      exact maxcut_same_le_half_mb ctx.G w.K_star (w.K_star \ A) Finset.sdiff_subset (fun B hB => by
-        have hs := cut_score_symm_mb ctx.G w.K_star A
-        have hss : w.K_star \ (w.K_star \ A) = A := Finset.sdiff_sdiff_eq_self hA_sub
-        rw [hss, hs]; exact hA_max B hB) (Finset.mem_sdiff.mpr ⟨hv, hvA⟩)
+  obtain ⟨A, hA_sub, hA_card, hdeg_same⟩ := exists_maxCut_half_both ctx.G w.K_star
+  rw [w.hK_card] at hA_card
+  unfold degIn at hdeg_same
   obtain ⟨S, hSA, hS_card⟩ := Finset.exists_subset_card_eq (Nat.min_le_left A.card (t - 1))
   let T₀ := A \ S
   have hT₀_card : T₀.card ≤ c := by
@@ -599,9 +497,9 @@ lemma fitBdry_maxcut_a'_hi_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWit
           Finset.sum_le_sum_of_subset (Finset.filter_subset ..)
       _ ≤ w.b_star := w.hbstar_deg
   obtain ⟨hdeg_eq_K, _, _, _⟩ := fitBdry_K_deg_props ctx w.hK
-  set I_hi := Finset.Icc (ctx.D / 2 + 1) (ctx.D - 1)
-  set I_bad := I_hi.filter (fun h => 2 * h ≤ ctx.D + w.b_star)
-  have hper : ∀ h ∈ I_hi,
+  set I_M := Finset.Icc (ctx.D / 2 + 1) M
+  set I_bad := I_M.filter (fun h => 2 * h ≤ ctx.D + w.b_star)
+  have hper : ∀ h ∈ I_M,
       countGe (a.drop w.W₁) h ≤ c + (if 2 * h ≤ ctx.D + w.b_star then w.b_star else 0) + z h := by
     intro h hh
     have hh_Icc : h ∈ Finset.Icc 2 ctx.D := Finset.mem_Icc.mpr
@@ -640,7 +538,7 @@ lemma fitBdry_maxcut_a'_hi_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWit
       let x := cR ⟨i, 0⟩
       let L := (Finset.univ : Finset (Fin a[i])).image (fun j : Fin a[i] => cR ⟨i, j.succ⟩)
       have hL_card : h ≤ L.card := by
-        have hinj : Function.Injective (fun j : Fin a[i] => cR ⟨i, j.succ⟩) := fun j₁ j₂ heq =>
+        have hinj : Function.Injective (fun j : Fin a[i] => cR ⟨i, j.succ⟩) := fun _ _ heq =>
           Fin.succ_injective _ (eq_of_heq (Sigma.mk.inj (cR.injective heq)).2)
         rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin]
         exact hai_ge
@@ -731,11 +629,23 @@ lemma fitBdry_maxcut_a'_hi_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWit
       _ ≤ (w.b_star + 1) * w.b_star := Nat.mul_le_mul_right _ hbad_card
   · have hsum := Finset.sum_le_sum hper
     simp only [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul] at hsum
-    have hIhi_card : I_hi.card = ctx.D - 1 - ctx.D / 2 := by
-      dsimp only [I_hi]; rw [Nat.card_Icc]; omega
-    have hite : ∑ h ∈ I_hi, (if 2 * h ≤ ctx.D + w.b_star then w.b_star else 0) = I_bad.card * w.b_star := by
+    have hIM_card : I_M.card = M - ctx.D / 2 := by
+      dsimp only [I_M]; rw [Nat.card_Icc]; omega
+    have hite : ∑ h ∈ I_M, (if 2 * h ≤ ctx.D + w.b_star then w.b_star else 0) = I_bad.card * w.b_star := by
       rw [← Finset.sum_filter]; simp [I_bad]
-    rw [hIhi_card, hite] at hsum; exact hsum
+    rw [hIM_card, hite] at hsum; exact hsum
+
+/-- Symmetric max-cut sum bound on `a' = a.drop w.W₁` over `Icc (ctx.D / 2 + 1) (ctx.D - 1)`. -/
+lemma fitBdry_maxcut_a'_hi_sum_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
+    {a b : List ℕ} (hmem : (a, b) ∈ ctx.F)
+    (ht_pos : 1 ≤ (b.drop (w.W₂ + ctx.X.card)).length)
+    (ht_le : (b.drop (w.W₂ + ctx.X.card)).length ≤ w.w_star)
+    (z : ℕ → ℕ) (htau : ∀ h ∈ Finset.Icc 2 ctx.D, tauAB ctx.H (h - 1) 0 ≤ z h) :
+    ∃ B_hi : ℕ, 2 * B_hi ≤ (w.b_star + 1) * w.b_star ∧
+      ∑ h ∈ Finset.Icc (ctx.D / 2 + 1) (ctx.D - 1), countGe (a.drop w.W₁) h ≤
+        (ctx.D - 1 - ctx.D / 2) * (w.w_star + 1 - (b.drop (w.W₂ + ctx.X.card)).length) + B_hi +
+          ∑ h ∈ Finset.Icc (ctx.D / 2 + 1) (ctx.D - 1), z h := by
+  exact fitBdry_maxcut_a'_M_sum_ab w hmem ht_pos ht_le (by have := ctx.hD5; omega) le_rfl z htau
 
 /-! ### 3. Unified `a'` Packing, `1 ≤ countGe a' D` Closure, and `b₁.length ≤ W₂ + X` Closure -/
 
@@ -1055,52 +965,49 @@ lemma fitBdry_pack_a'_combined_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWit
   · exact le_trans hanti (Nat.mul_le_mul_left _ hpack3)
   · rw [hShi_eq] at hmax; dsimp only [m, a', t] at hmax ⊢; omega
 
-/-- Closes `ctx.Goal` for `Mb` when `1 ≤ countGe w.a' ctx.D` and `hMb_full` holds. -/
-theorem fitBdry_k0_bothFit_Mb_xD_pos {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
-    (hfitA : excessSum w.a' + 2 * w.a'.length ≤ w.K_star.card)
-    (hfitB : excessSum w.b' + 2 * w.b'.length ≤ w.K_star.card)
-    (hMb : ∀ h ∈ Finset.Icc 2 ctx.D, layerW ctx.F h + (w.w_star + 1 - w.b'.length) ≤ ctx.Δ + countGe w.a' h)
-    (hxD1 : 1 ≤ countGe w.a' ctx.D) :
+/-- Parameterized `1 ≤ countGe a' ctx.D` `Mb` closure for any `(a, b) ∈ ctx.F`. -/
+theorem fitBdry_k0_bothFit_Mb_xD_pos_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
+    {a b : List ℕ} (hmem : (a, b) ∈ ctx.F)
+    (hs_pos : 1 ≤ (a.drop w.W₁).length)
+    (ht_pos : 1 ≤ (b.drop (w.W₂ + ctx.X.card)).length)
+    (hfitA : excessSum (a.drop w.W₁) + 2 * (a.drop w.W₁).length ≤ w.K_star.card)
+    (hfitB : excessSum (b.drop (w.W₂ + ctx.X.card)) + 2 * (b.drop (w.W₂ + ctx.X.card)).length ≤ w.K_star.card)
+    (hMb : ∀ h ∈ Finset.Icc 2 ctx.D,
+      layerW ctx.F h + (w.w_star + 1 - (b.drop (w.W₂ + ctx.X.card)).length) ≤
+        ctx.Δ + countGe (a.drop w.W₁) h)
+    (hxD1 : 1 ≤ countGe (a.drop w.W₁) ctx.D) :
     ctx.Goal := by
   have hD5 := ctx.hD5
   have hKcard := w.hK_card
   have hKb := ctx.hK_bounds w.hK
   have hDb_par := (ctx.hcomp w.K_star w.hK).hb_par
-  have ht_pos : 1 ≤ w.b'.length := isValidSeq_length_pos w.hb'
-  have ht_le : w.b'.length ≤ w.w_star := by omega
-  have h6xD : 6 * countGe w.a' ctx.D ≤ 2 * w.w_star + 1 := by
+  have ha_val : IsValidSeq a := (ctx.hF_val (a, b) hmem).1
+  have hb_val : IsValidSeq b := (ctx.hF_val (a, b) hmem).2
+  have hArr : Arrows ctx.G (starForestL a) (starForestL b) := ctx.hG (a, b) hmem
+  set a' := a.drop w.W₁
+  set b' := b.drop (w.W₂ + ctx.X.card)
+  have ha'_val : IsValidSeq a' := isValidSeq_drop ha_val w.W₁ (by rw [List.length_drop] at hs_pos; omega)
+  have ht_le : b'.length ≤ w.w_star := by omega
+  have h6xD : 6 * countGe a' ctx.D ≤ 2 * w.w_star + 1 := by
     rw [← hKcard]
-    have hsum : w.a'.sum = w.a'.length + excessSum w.a' := list_sum_eq_len_add_excessSum w.ha'
-    have hge : ctx.D * countGe w.a' ctx.D ≤ w.a'.sum := by
-      have h1 : ∀ l : List ℕ, ctx.D * countGe l ctx.D ≤ l.sum := by
-        intro l; induction l with
-        | nil => simp [countGe]
-        | cons x xs ih =>
-          unfold countGe at ih ⊢; rw [List.filter_cons, List.sum_cons]
-          by_cases hx : ctx.D ≤ x
-          · simp only [decide_eq_true hx, ↓reduceIte, List.length_cons, Nat.mul_add, mul_one]; omega
-          · simp only [decide_eq_false hx, Bool.false_eq_true, ↓reduceIte]; omega
-      exact h1 w.a'
-    have hlen : countGe w.a' ctx.D ≤ w.a'.length := by unfold countGe; exact List.length_filter_le ..
-    have h5 : 5 * countGe w.a' ctx.D ≤ ctx.D * countGe w.a' ctx.D := Nat.mul_le_mul_right _ hD5
-    omega
+    exact six_mul_countGe_le_of_fit ha'_val hD5 hfitA
   obtain ⟨_, hdeg4, hdef, hsum_deg⟩ := fitBdry_K_deg_props ctx w.hK
   obtain ⟨U_dom, hUdom_sub, hUdom_dom, hUdom_card⟩ :=
     exists_dom_set_deg5 ctx.G w.K_star w.b_star hdeg4 hdef
-  have ht_le_Udom : w.b'.length ≤ U_dom.card := by
+  have ht_le_Udom : b'.length ≤ U_dom.card := by
     by_contra hlt; push Not at hlt
-    have h0 := dominating_kills_top_star_symm (by omega) ctx.hdegG w.ha w.hb w.hArr
+    have h0 := dominating_kills_top_star_symm (by omega) ctx.hdegG ha_val hb_val hArr
       w.hK w.hKs₁ ctx.hdegH hUdom_sub hUdom_dom hlt
-    change countGe w.a' ctx.D = 0 at h0; omega
-  have hdom : 1000000 * w.b'.length ≤ 417649 * (2 * w.w_star + 1) + 50421 * w.b_star := by
+    change countGe a' ctx.D = 0 at h0; omega
+  have hdom : 1000000 * b'.length ≤ 417649 * (2 * w.w_star + 1) + 50421 * w.b_star := by
     rw [← hKcard]; exact le_trans (Nat.mul_le_mul_left _ ht_le_Udom) hUdom_card
   obtain ⟨U_pdom, hUp_sub, hUp_unc, hUp_card⟩ :=
     exists_partial_dom_set_deg5 ctx.G w.K_star w.b_star hsum_deg hxD1 (by rw [hKcard]; exact h6xD)
-  have ht_le_Up : w.b'.length ≤ U_pdom.card := by
+  have ht_le_Up : b'.length ≤ U_pdom.card := by
     by_contra hlt; push Not at hlt
-    exact partial_dom_kills_top_star_red (by omega) ctx.hdegG w.ha w.hb w.hArr
+    exact partial_dom_kills_top_star_red (by omega) ctx.hdegG ha_val hb_val hArr
       w.hKs₁ ctx.hdegH hUp_sub hlt hUp_unc
-  have hpdom : 360 * w.b'.length + 360 * countGe w.a' ctx.D ≤
+  have hpdom : 360 * b'.length + 360 * countGe a' ctx.D ≤
       149 * (2 * w.w_star + 1) + 48 * w.b_star + 360 := by
     rw [← hKcard]; have := Nat.mul_le_mul_left 360 ht_le_Up; omega
   obtain ⟨Z, z, hH₀_deg, _, hz2, _, hpeel_eq, htau_all, hhit_le_z⟩ :=
@@ -1109,14 +1016,15 @@ theorem fitBdry_k0_bothFit_Mb_xD_pos {ctx : CaseIICtx} {h₀ : ℕ} (w : Trapped
     htau_all h hh (h - 1) 0 (by omega) (Or.inr (Or.inl rfl))
   obtain ⟨S_lo_in, S_hi_in, z2_eff, Z_hi_eff, S_H_extra, B_hi,
       hsum_a', hz_sum, hpack, hmax, hBhi⟩ :=
-    fitBdry_pack_a'_combined_ab w w.hmem ht_pos ht_le Z z hH₀_deg hz2 htau hhit_le_z
-  change (∑ h ∈ Finset.Icc 2 ctx.D, countGe w.a' h) =
-    S_lo_in + S_hi_in + countGe w.a' ctx.D + S_H_extra at hsum_a'
-  change (ctx.D / 2 + 1) * S_lo_in + (ctx.D / 2 - 1) * (S_hi_in + countGe w.a' ctx.D) ≤
-    (ctx.D / 2 - 1) * (w.w_star + 1 + (w.w_star + 1 - w.b'.length) + w.b_star + z2_eff) at hpack
-  change S_hi_in ≤ (ctx.D - 1 - ctx.D / 2) * (w.w_star + 1 - w.b'.length) + B_hi + Z_hi_eff at hmax
+    fitBdry_pack_a'_combined_ab w hmem ht_pos ht_le Z z hH₀_deg hz2 htau hhit_le_z
+  change (∑ h ∈ Finset.Icc 2 ctx.D, countGe a' h) =
+    S_lo_in + S_hi_in + countGe a' ctx.D + S_H_extra at hsum_a'
+  change (ctx.D / 2 + 1) * S_lo_in + (ctx.D / 2 - 1) * (S_hi_in + countGe a' ctx.D) ≤
+    (ctx.D / 2 - 1) * (w.w_star + 1 + (w.w_star + 1 - b'.length) + w.b_star + z2_eff) at hpack
+  change S_hi_in ≤ (ctx.D - 1 - ctx.D / 2) * (w.w_star + 1 - b'.length) + B_hi + Z_hi_eff at hmax
   have harith := fitBdry_k0_bothFit_yD_pos_arith hD5 (by omega) hKb.1 hDb_par (by omega)
     ht_pos ht_le hxD1 h6xD hdom hpdom hpack hmax hBhi
+  clear hUdom_card hdom hpdom hpack hmax
   have hsum_2D : ∑ h ∈ Finset.Icc 2 ctx.D, layerW ctx.F h ≤
       (ctx.D - 1) * ctx.Δ + ∑ h ∈ Finset.Icc 2 ctx.D, z h := by
     have h1 := Finset.sum_le_sum hMb
@@ -1139,5 +1047,15 @@ theorem fitBdry_k0_bothFit_Mb_xD_pos {ctx : CaseIICtx} {h₀ : ℕ} (w : Trapped
   change (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤ ctx.G.edgeSet.ncard
   change ctx.D * ctx.Δ + ctx.E_const + ctx.H.edgeSet.ncard ≤ ctx.G.edgeSet.ncard at he_tot
   omega
+
+/-- Closes `ctx.Goal` for `Mb` when `1 ≤ countGe w.a' ctx.D` and `hMb_full` holds. -/
+theorem fitBdry_k0_bothFit_Mb_xD_pos {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
+    (hfitA : excessSum w.a' + 2 * w.a'.length ≤ w.K_star.card)
+    (hfitB : excessSum w.b' + 2 * w.b'.length ≤ w.K_star.card)
+    (hMb : ∀ h ∈ Finset.Icc 2 ctx.D, layerW ctx.F h + (w.w_star + 1 - w.b'.length) ≤ ctx.Δ + countGe w.a' h)
+    (hxD1 : 1 ≤ countGe w.a' ctx.D) :
+    ctx.Goal := by
+  exact fitBdry_k0_bothFit_Mb_xD_pos_ab w w.hmem (isValidSeq_length_pos w.ha')
+    (isValidSeq_length_pos w.hb') hfitA hfitB hMb hxD1
 
 end Erdos561

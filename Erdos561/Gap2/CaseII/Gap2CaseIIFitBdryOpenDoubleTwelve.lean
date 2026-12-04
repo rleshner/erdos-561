@@ -1,7 +1,6 @@
 module
 
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenTerminalTwelve
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenTerminalThirteen
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenTerminalFourteen
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenSixTerminal
 
@@ -26,8 +25,6 @@ theorem fitBdry_double_twelve {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData c
   · exact FitBdryDegreeBounds.double_nineteen top w v o p two high
   by_cases mid : 14 ≤ c.D
   · exact FitBdryDegreeBounds.multi_fourteen top w v o p two mid (by omega)
-  by_cases twelve : c.D = 12
-  · exact FitBdryDegreeBounds.multi_12 top w v o p two twelve
-  exact FitBdryDegreeBounds.multi_13 top w v o p two (by omega)
+  exact FitBdryDegreeBounds.multi_twelve_thirteen top w v o p two large (by omega)
 
 end Erdos561

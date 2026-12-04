@@ -17,17 +17,6 @@ private lemma layerW_singleton_lb {a b : List ℕ} (ha : IsValidSeq a) (hb : IsV
     countGe a u + countGe b v - 1 ≤ layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h := by
   exact (layerW_singleton_ge_of_countGe ha hb hcu hcv).trans (layerW_antitone_h _ (by omega))
 
-private lemma targetLFam_le_of_subset {F₁ F₂ : Finset (List ℕ × List ℕ)} (hsub : F₁ ⊆ F₂) :
-    targetLFam F₁ ≤ targetLFam F₂ := by
-  unfold targetLFam
-  have hlen : lenFam F₁ ≤ lenFam F₂ := Finset.sup_mono hsub
-  calc ∑ j ∈ Finset.Icc 2 (lenFam F₁ + 1), ellFam F₁ j
-      ≤ ∑ j ∈ Finset.Icc 2 (lenFam F₁ + 1), ellFam F₂ j :=
-        Finset.sum_le_sum (fun j _ => Finset.sup_mono hsub)
-    _ ≤ ∑ j ∈ Finset.Icc 2 (lenFam F₂ + 1), ellFam F₂ j :=
-        Finset.sum_le_sum_of_subset (fun j hj => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hj).1, by
-          have := (Finset.mem_Icc.mp hj).2; omega⟩)
-
 set_option maxHeartbeats 400000 in
 /-- **Gap 3 Case II Subcase 1.2 (`|Ks| = 1`, `2 ∉ T`, `C ∩ T = ∅`, ALL `D ≥ 4`, ALL `r ≥ 0`)**:
 Closes `targetLFam F ≤ G.edgeSet.ncard` via `greedy_peel_downwards`, `kstar_forced_absorb_bound`,

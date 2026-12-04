@@ -13,59 +13,6 @@ namespace Erdos561
 
 open scoped Classical
 
-/-- Any valid star forest `starForestL a` has NO copy in any graph `R` with
-`matchingNum R < a.length`. -/
-lemma not_copy_starForest_of_matchingNum_lt {N : ℕ} {R : SimpleGraph (Fin N)}
-    {a : List ℕ} (ha : IsValidSeq a) (hlt : matchingNum R < a.length) :
-    ¬ (starForestL a ⊑ R) := by
-  rintro ⟨c⟩
-  let M : SimpleGraph (Fin N) :=
-    { Adj := fun x y => ∃ i : Fin a.length,
-        (x = c ⟨i, 0⟩ ∧ y = c ⟨i, (⟨0, isValidSeq_pos ha i⟩ : Fin a[i]).succ⟩) ∨
-        (x = c ⟨i, (⟨0, isValidSeq_pos ha i⟩ : Fin a[i]).succ⟩ ∧ y = c ⟨i, 0⟩)
-      symm := ⟨fun _ _ ⟨i, h⟩ => ⟨i, h.elim (fun ⟨h1, h2⟩ => Or.inr ⟨h2, h1⟩)
-        (fun ⟨h1, h2⟩ => Or.inl ⟨h2, h1⟩)⟩⟩
-      loopless := ⟨fun x ⟨i, h⟩ => by
-        let l0 : Fin a[i] := ⟨0, isValidSeq_pos ha i⟩
-        rcases h with ⟨rfl, h2⟩ | ⟨rfl, h2⟩
-        · exact Fin.succ_ne_zero l0 (eq_of_heq (Sigma.ext_iff.mp (c.injective h2.symm)).2)
-        · exact Fin.succ_ne_zero l0 (eq_of_heq (Sigma.ext_iff.mp (c.injective h2)).2)⟩ }
-  have hMle : M ≤ R := by
-    rintro x y ⟨i, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩
-    · exact c.toHom.map_rel (starForest_adj_center_leaf (s := a.length) (n := fun r => a[r]) i _)
-    · exact (c.toHom.map_rel (starForest_adj_center_leaf (s := a.length) (n := fun r => a[r]) i _)).symm
-  have hMdeg : ∀ v : Fin N, M.degree v ≤ 1 := by
-    intro v; rw [← M.card_neighborFinset_eq_degree]
-    refine Finset.card_le_one.mpr (fun w₁ hw₁ w₂ hw₂ => ?_)
-    rw [mem_neighborFinset] at hw₁ hw₂
-    rcases hw₁ with ⟨i₁, ⟨h1, rfl⟩ | ⟨h1, rfl⟩⟩ <;> rcases hw₂ with ⟨i₂, ⟨h2, rfl⟩ | ⟨h2, rfl⟩⟩
-    · have hi : i₁ = i₂ := congrArg Sigma.fst (c.injective (h1.symm.trans h2)); subst hi; rfl
-    · exfalso; have hsig := c.injective (h2.symm.trans h1)
-      have hi : i₂ = i₁ := congrArg Sigma.fst hsig; subst hi
-      let l0 : Fin a[i₂] := ⟨0, isValidSeq_pos ha i₂⟩
-      exact Fin.succ_ne_zero l0 (eq_of_heq (Sigma.ext_iff.mp hsig).2)
-    · exfalso; have hsig := c.injective (h1.symm.trans h2)
-      have hi : i₁ = i₂ := congrArg Sigma.fst hsig; subst hi
-      let l0 : Fin a[i₁] := ⟨0, isValidSeq_pos ha i₁⟩
-      exact Fin.succ_ne_zero l0 (eq_of_heq (Sigma.ext_iff.mp hsig).2)
-    · have hi : i₁ = i₂ := congrArg Sigma.fst (c.injective (h1.symm.trans h2)); subst hi; rfl
-  let efn : Fin a.length → Sym2 (Fin N) := fun i =>
-    s(c ⟨i, 0⟩, c ⟨i, (⟨0, isValidSeq_pos ha i⟩ : Fin a[i]).succ⟩)
-  have hefn_inj : Function.Injective efn := fun i₁ i₂ hEq => by
-    rcases Sym2.eq_iff.mp hEq with ⟨h0, _⟩ | ⟨h0, _⟩
-    · exact congrArg Sigma.fst (c.injective h0)
-    · exact congrArg Sigma.fst (c.injective h0)
-  have hMcard : a.length ≤ M.edgeSet.ncard := by
-    have hsub : (Finset.univ : Finset (Fin a.length)).image efn ⊆ M.edgeFinset := by
-      intro e he; rcases Finset.mem_image.mp he with ⟨i, _, rfl⟩
-      exact mem_edgeFinset.mpr ⟨i, Or.inl ⟨rfl, rfl⟩⟩
-    have hc := Finset.card_le_card hsub
-    rw [Finset.card_image_of_injective _ hefn_inj, Finset.card_univ, Fintype.card_fin] at hc
-    rw [← M.coe_edgeFinset, Set.ncard_coe_finset]; exact hc
-  have hle : M.edgeSet.ncard ≤ matchingNum R :=
-    le_matchingNum_of_hasMatchingOfSize ⟨M, hMle, fun v => by convert hMdeg v, rfl⟩
-  omega
-
 /-- Direct `(1, v)` peeling bound: if `deleteVertsEdges H W` has max degree `≤ v - 1`
 (`1 ≤ v`), `Arrows H (starForestL a') (starForestL b')`, and `1 ≤ countGe b' v`, then
 `a'.length + countGe b' v - 1 ≤ W.card`. -/
@@ -213,7 +160,6 @@ theorem clique_red_blue_vstar_bound_exact {N : ℕ} {G R : SimpleGraph (Fin N)}
     omega
   omega
 
-set_option maxHeartbeats 400000 in
 /-- **Subgraph Removal Bound for `Δ(H) ≤ 2`**:
 For EVERY graph `H` with `∀ v, H.degree v ≤ 2` and EVERY `q : ℕ`, there exists `R ≤ H` such that:
 1. `matchingNum R ≤ q`, and
@@ -222,254 +168,21 @@ theorem deg_le_two_subgraph_remove {N : ℕ} (H : SimpleGraph (Fin N))
     (hdeg : ∀ v : Fin N, H.degree v ≤ 2) (q : ℕ) :
     ∃ R : SimpleGraph (Fin N), R ≤ H ∧ matchingNum R ≤ q ∧
       matchingNum (H \ R) + min q (matchingNum H) + tauK H 1 ≤ H.edgeSet.ncard := by
-  suffices hmain : ∀ m : ℕ, ∀ (H : SimpleGraph (Fin N)), H.edgeSet.ncard = m →
-      (∀ v : Fin N, H.degree v ≤ 2) → ∀ q : ℕ,
-      ∃ R : SimpleGraph (Fin N), R ≤ H ∧ matchingNum R ≤ q ∧
-        matchingNum (H \ R) + min q (matchingNum H) + tauK H 1 ≤ H.edgeSet.ncard by
-    exact hmain H.edgeSet.ncard H rfl hdeg q
-  intro m
-  induction m using Nat.strongRecOn with
-  | ind m ih =>
-    intro H hm hdegH q
-    by_cases hbase : q = 0 ∨ H.edgeSet.ncard = 0
-    · refine ⟨⊥, bot_le, ?_, ?_⟩
-      · obtain ⟨M, hMle, _, hMc⟩ := hasMatchingOfSize_matchingNum (⊥ : SimpleGraph (Fin N))
-        have hMe : M.edgeSet.ncard = 0 := by
-          have := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hMle) (Set.toFinite _)
-          simp at this; omega
-        omega
-      · have hEq : H \ ⊥ = H := by ext x y; simp
-        rw [hEq]
-        have hnt := matchingNum_add_tauK_one_le_edges H
-        rcases hbase with rfl | h0
-        · simp only [Nat.zero_min, add_zero]; exact hnt
-        · have hnu0 : matchingNum H = 0 := by
-            obtain ⟨M, hMle, _, hMc⟩ := hasMatchingOfSize_matchingNum H
-            have := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hMle) (Set.toFinite _)
-            omega
-          rw [hnu0, Nat.min_zero, add_zero]; omega
-    · push Not at hbase
-      rcases hbase with ⟨hq_pos, hm_pos⟩
-      by_cases hex2 : ∃ u : Fin N, H.degree u = 2
-      · obtain ⟨u, hu2⟩ := hex2
-        let R₀ : SimpleGraph (Fin N) :=
-          { Adj := fun x y => H.Adj x y ∧ (x = u ∨ y = u)
-            symm := ⟨fun _ _ ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩⟩
-            loopless := ⟨fun x h => H.loopless.irrefl x h.1⟩ }
-        set H' := deleteVertsEdges H {u}
-        have hH'_deg : ∀ v : Fin N, H'.degree v ≤ 2 := fun v =>
-          le_trans (degree_le_of_le (v := v) (deleteVertsEdges_le H {u})) (hdegH v)
-        have hE_split : H'.edgeSet.ncard + 2 = H.edgeSet.ncard := by
-          have hdisj : Disjoint H'.edgeFinset R₀.edgeFinset := by
-            rw [Finset.disjoint_left]; intro e he1 he2
-            induction e using Sym2.ind with | _ a b =>
-            have h1 := mem_edgeFinset.mp he1; have h2 := mem_edgeFinset.mp he2
-            rcases h2.2 with rfl | rfl
-            · exact h1.2.1 (Finset.mem_singleton_self _)
-            · exact h1.2.2 (Finset.mem_singleton_self _)
-          have hunion : H'.edgeFinset ∪ R₀.edgeFinset = H.edgeFinset := by
-            ext e; induction e using Sym2.ind with | _ a b =>
-            simp only [Finset.mem_union, SimpleGraph.mem_edgeFinset]
-            constructor
-            · rintro (h1 | h2)
-              · exact h1.1
-              · exact h2.1
-            · intro h1
-              by_cases hau : a = u
-              · exact Or.inr ⟨h1, Or.inl hau⟩
-              · by_cases hbu : b = u
-                · exact Or.inr ⟨h1, Or.inr hbu⟩
-                · exact Or.inl ⟨h1, by simp [hau], by simp [hbu]⟩
-          have hR0_card : R₀.edgeFinset.card = 2 := by
-            have hbi : R₀.edgeFinset = (H.neighborFinset u).image (fun w => s(u, w)) := by
-              ext e; induction e using Sym2.ind with | _ a b =>
-              simp only [mem_edgeFinset, Finset.mem_image, mem_neighborFinset, R₀]
-              constructor
-              · rintro ⟨hab, rfl | rfl⟩
-                · exact ⟨b, hab, rfl⟩
-                · exact ⟨a, hab.symm, Sym2.eq_swap⟩
-              · rintro ⟨w, huw, hEq⟩
-                rcases Sym2.eq_iff.mp hEq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                · exact ⟨huw, Or.inl rfl⟩
-                · exact ⟨huw.symm, Or.inr rfl⟩
-            rw [hbi, Finset.card_image_of_injOn (fun w₁ _ w₂ _ hEq => by
-              rcases Sym2.eq_iff.mp hEq with ⟨_, h⟩ | ⟨h1, h2⟩
-              · exact h
-              · exact h2.trans h1),
-              H.card_neighborFinset_eq_degree, hu2]
-          have hc := Finset.card_union_of_disjoint hdisj
-          rw [hunion, hR0_card] at hc
-          rw [← H'.coe_edgeFinset, ← H.coe_edgeFinset, Set.ncard_coe_finset, Set.ncard_coe_finset]
-          exact hc.symm
-        have htau_le : tauK H 1 ≤ tauK H' 1 + 1 := by
-          have h1 := tauK_one_le_add_deleteVertsEdges H {u}
-          simpa only [Finset.card_singleton, add_comm] using h1
-        have hnu_le : matchingNum H ≤ matchingNum H' + 1 := by
-          obtain ⟨M, hMle, hMdeg, hMc⟩ := hasMatchingOfSize_matchingNum H
-          let M' : SimpleGraph (Fin N) := deleteVertsEdges M {u}
-          have hM'le : M' ≤ H' := fun _ _ ⟨h1, h2, h3⟩ => ⟨hMle h1, h2, h3⟩
-          have hM'deg : ∀ v, M'.degree v ≤ 1 := fun v =>
-            le_trans (degree_le_of_le (v := v) (deleteVertsEdges_le M {u})) (hMdeg v)
-          have hM'_le_nu : M'.edgeSet.ncard ≤ matchingNum H' :=
-            le_matchingNum_of_hasMatchingOfSize ⟨M', hM'le, fun v => by convert hM'deg v, rfl⟩
-          have hinc : (M.edgeFinset \ M'.edgeFinset).card ≤ 1 := by
-            have hsub : M.edgeFinset \ M'.edgeFinset ⊆
-                (M.neighborFinset u).image (fun w => s(u, w)) := by
-              intro e he; rcases Finset.mem_sdiff.mp he with ⟨heM, heM'⟩
-              induction e using Sym2.ind with | _ a b =>
-              have hab := mem_edgeFinset.mp heM
-              have hnot : ¬ (a ≠ u ∧ b ≠ u) := fun ⟨ha, hb⟩ =>
-                heM' (mem_edgeFinset.mpr ⟨hab, by simp [ha], by simp [hb]⟩)
-              by_cases hau : a = u
-              · subst hau; exact Finset.mem_image.mpr ⟨b, (mem_neighborFinset ..).mpr hab, rfl⟩
-              · have hbu : b = u := by tauto
-                subst hbu; exact Finset.mem_image.mpr ⟨a, (mem_neighborFinset ..).mpr hab.symm, Sym2.eq_swap⟩
-            calc (M.edgeFinset \ M'.edgeFinset).card
-                ≤ ((M.neighborFinset u).image (fun w => s(u, w))).card := Finset.card_le_card hsub
-              _ ≤ (M.neighborFinset u).card := Finset.card_image_le
-              _ = M.degree u := M.card_neighborFinset_eq_degree u
-              _ ≤ 1 := hMdeg u
-          have hsubM : M'.edgeFinset ⊆ M.edgeFinset := fun e he => by
-            induction e using Sym2.ind with | _ a b =>
-            exact mem_edgeFinset.mpr (deleteVertsEdges_le M {u} (mem_edgeFinset.mp he))
-          have hcard := Finset.card_sdiff_add_card_eq_card hsubM
-          have hMeq : M.edgeFinset.card = M.edgeSet.ncard := by rw [← M.coe_edgeFinset, Set.ncard_coe_finset]
-          have hM'eq : M'.edgeFinset.card = M'.edgeSet.ncard := by rw [← M'.coe_edgeFinset, Set.ncard_coe_finset]
-          omega
-        obtain ⟨R', hR'le, hR'nu, hR'bd⟩ := ih H'.edgeSet.ncard (by omega) H' rfl hH'_deg (q - 1)
-        let R := R₀ ⊔ R'
-        have hRle : R ≤ H := sup_le (fun _ _ h => h.1) (le_trans hR'le (deleteVertsEdges_le H {u}))
-        have hRnu : matchingNum R ≤ q := by
-          obtain ⟨M, hMle, hMdeg, hMc⟩ := hasMatchingOfSize_matchingNum R
-          let M' : SimpleGraph (Fin N) := deleteVertsEdges M {u}
-          have hM'le : M' ≤ R' := fun _ _ ⟨h1, h2, h3⟩ => by
-            rcases hMle h1 with ⟨_, rfl | rfl⟩ | hR'
-            · exact absurd (Finset.mem_singleton_self _) h2
-            · exact absurd (Finset.mem_singleton_self _) h3
-            · exact hR'
-          have hM'deg : ∀ v, M'.degree v ≤ 1 := fun v =>
-            le_trans (degree_le_of_le (v := v) (deleteVertsEdges_le M {u})) (hMdeg v)
-          have hM'_le_nu : M'.edgeSet.ncard ≤ matchingNum R' :=
-            le_matchingNum_of_hasMatchingOfSize ⟨M', hM'le, fun v => by convert hM'deg v, rfl⟩
-          have hinc : (M.edgeFinset \ M'.edgeFinset).card ≤ 1 := by
-            have hsub : M.edgeFinset \ M'.edgeFinset ⊆
-                (M.neighborFinset u).image (fun w => s(u, w)) := by
-              intro e he; rcases Finset.mem_sdiff.mp he with ⟨heM, heM'⟩
-              induction e using Sym2.ind with | _ a b =>
-              have hab := mem_edgeFinset.mp heM
-              have hnot : ¬ (a ≠ u ∧ b ≠ u) := fun ⟨ha, hb⟩ =>
-                heM' (mem_edgeFinset.mpr ⟨hab, by simp [ha], by simp [hb]⟩)
-              by_cases hau : a = u
-              · subst hau; exact Finset.mem_image.mpr ⟨b, (mem_neighborFinset ..).mpr hab, rfl⟩
-              · have hbu : b = u := by tauto
-                subst hbu; exact Finset.mem_image.mpr ⟨a, (mem_neighborFinset ..).mpr hab.symm, Sym2.eq_swap⟩
-            calc (M.edgeFinset \ M'.edgeFinset).card
-                ≤ ((M.neighborFinset u).image (fun w => s(u, w))).card := Finset.card_le_card hsub
-              _ ≤ (M.neighborFinset u).card := Finset.card_image_le
-              _ = M.degree u := M.card_neighborFinset_eq_degree u
-              _ ≤ 1 := hMdeg u
-          have hsubM : M'.edgeFinset ⊆ M.edgeFinset := fun e he => by
-            induction e using Sym2.ind with | _ a b =>
-            exact mem_edgeFinset.mpr (deleteVertsEdges_le M {u} (mem_edgeFinset.mp he))
-          have hcard := Finset.card_sdiff_add_card_eq_card hsubM
-          have hMeq : M.edgeFinset.card = M.edgeSet.ncard := by rw [← M.coe_edgeFinset, Set.ncard_coe_finset]
-          have hM'eq : M'.edgeFinset.card = M'.edgeSet.ncard := by rw [← M'.coe_edgeFinset, Set.ncard_coe_finset]
-          omega
-        have hsdiff_eq : H \ R = H' \ R' := by
-          ext x y
-          simp only [sdiff_adj, R, sup_adj, R₀, H', deleteVertsEdges, Finset.mem_singleton]
-          tauto
-        refine ⟨R, hRle, hRnu, ?_⟩
-        rw [hsdiff_eq]
-        omega
-      · -- No vertex of degree 2: `H` is a matching (`∀ v, H.degree v ≤ 1`)!
-        push Not at hex2
-        have hdeg1 : ∀ v : Fin N, H.degree v ≤ 1 := fun v => by have := hdegH v; have := hex2 v; omega
-        have hne_e : H.edgeFinset.Nonempty := Finset.card_pos.mp (by
-          rw [← H.coe_edgeFinset, Set.ncard_coe_finset] at hm_pos; exact Nat.pos_of_ne_zero hm_pos)
-        obtain ⟨e₀, he₀⟩ := hne_e
-        induction e₀ using Sym2.ind with
-        | _ u v =>
-          have huv : H.Adj u v := mem_edgeFinset.mp he₀
-          let R₀ : SimpleGraph (Fin N) :=
-            { Adj := fun x y => (x = u ∧ y = v) ∨ (x = v ∧ y = u)
-              symm := ⟨fun _ _ h => h.elim (fun ⟨h1, h2⟩ => Or.inr ⟨h2, h1⟩) (fun ⟨h1, h2⟩ => Or.inl ⟨h2, h1⟩)⟩
-              loopless := ⟨fun x h => by
-                rcases h with ⟨rfl, h2⟩ | ⟨rfl, h2⟩
-                · exact huv.ne h2
-                · exact huv.ne.symm h2⟩ }
-          set H' := H \ R₀
-          have hH'_deg : ∀ w : Fin N, H'.degree w ≤ 1 := fun w =>
-            le_trans (degree_le_of_le (v := w) (fun _ _ h => h.1)) (hdeg1 w)
-          have hH'_deg2 : ∀ w : Fin N, H'.degree w ≤ 2 := fun w => le_trans (hH'_deg w) (by omega)
-          have hE_split : H'.edgeSet.ncard + 1 = H.edgeSet.ncard := by
-            have hR0_e : R₀.edgeFinset = {s(u, v)} := by
-              ext e; induction e using Sym2.ind with | _ a b =>
-              simp only [mem_edgeFinset, Finset.mem_singleton, Sym2.eq_iff, R₀]
-              rfl
-            have hsub : R₀.edgeFinset ⊆ H.edgeFinset := by
-              rw [hR0_e, Finset.singleton_subset_iff]; exact he₀
-            have hH'_e : H'.edgeFinset = H.edgeFinset \ R₀.edgeFinset := by
-              ext e; induction e using Sym2.ind with | _ a b =>
-              simp only [mem_edgeFinset, Finset.mem_sdiff, H']
-              rfl
-            have hc := Finset.card_sdiff_add_card_eq_card hsub
-            rw [← hH'_e, hR0_e, Finset.card_singleton] at hc
-            rw [← H'.coe_edgeFinset, ← H.coe_edgeFinset, Set.ncard_coe_finset, Set.ncard_coe_finset]
-            exact hc
-          have htau0 : tauK H 1 = 0 := by
-            have hle : tauK H 1 ≤ (∅ : Finset (Fin N)).card := by
-              unfold tauK
-              exact Nat.sInf_le ⟨∅, rfl, (hasABColoring_zero_iff _ 1).mpr (fun w => by
-                have hEq : deleteVertsEdges H ∅ = H := by ext x y; simp [deleteVertsEdges]
-                rw [hEq]; exact hdeg1 w)⟩
-            simp at hle; exact hle
-          have hnuH : matchingNum H = H.edgeSet.ncard := by
-            apply le_antisymm
-            · obtain ⟨M, hMle, _, hMc⟩ := hasMatchingOfSize_matchingNum H
-              have := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hMle) (Set.toFinite _)
-              omega
-            · exact le_matchingNum_of_hasMatchingOfSize ⟨H, le_rfl, fun w => by convert hdeg1 w, rfl⟩
-          have hnuH' : matchingNum H' = H'.edgeSet.ncard := by
-            apply le_antisymm
-            · obtain ⟨M, hMle, _, hMc⟩ := hasMatchingOfSize_matchingNum H'
-              have := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hMle) (Set.toFinite _)
-              omega
-            · exact le_matchingNum_of_hasMatchingOfSize ⟨H', le_rfl, fun w => by convert hH'_deg w, rfl⟩
-          obtain ⟨R', hR'le, hR'nu, hR'bd⟩ := ih H'.edgeSet.ncard (by omega) H' rfl
-            (fun w => by convert hH'_deg2 w) (q - 1)
-          let R := R₀ ⊔ R'
-          have hRle : R ≤ H := sup_le (fun _ _ h => by rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩; exact huv; exact huv.symm)
-            (le_trans hR'le (fun _ _ h => h.1))
-          have hRnu : matchingNum R ≤ q := by
-            obtain ⟨M, hMle, hMdeg, hMc⟩ := hasMatchingOfSize_matchingNum R
-            let M' : SimpleGraph (Fin N) := M \ R₀
-            have hM'le : M' ≤ R' := fun _ _ ⟨h1, h2⟩ => (hMle h1).resolve_left h2
-            have hM'deg : ∀ w, M'.degree w ≤ 1 := fun w =>
-              le_trans (degree_le_of_le (v := w) (fun _ _ h => h.1)) (hMdeg w)
-            have hM'_le_nu : M'.edgeSet.ncard ≤ matchingNum R' :=
-              le_matchingNum_of_hasMatchingOfSize ⟨M', hM'le, fun w => by convert hM'deg w, rfl⟩
-            have hdiff : (M.edgeFinset \ M'.edgeFinset).card ≤ 1 := by
-              have hsub : M.edgeFinset \ M'.edgeFinset ⊆ {s(u, v)} := by
-                intro e he; rcases Finset.mem_sdiff.mp he with ⟨heM, heM'⟩
-                induction e using Sym2.ind with | _ a b =>
-                have hab := mem_edgeFinset.mp heM
-                have hR0ab : R₀.Adj a b := by
-                  by_contra hno; exact heM' (mem_edgeFinset.mpr ⟨hab, hno⟩)
-                simp only [Finset.mem_singleton, Sym2.eq_iff]; exact hR0ab
-              calc (M.edgeFinset \ M'.edgeFinset).card ≤ ({s(u, v)} : Finset _).card := Finset.card_le_card hsub
-                _ = 1 := Finset.card_singleton _
-            have hsubM : M'.edgeFinset ⊆ M.edgeFinset := fun e he => by
-              induction e using Sym2.ind with | _ a b => exact mem_edgeFinset.mpr (mem_edgeFinset.mp he).1
-            have hcard := Finset.card_sdiff_add_card_eq_card hsubM
-            have hMeq : M.edgeFinset.card = M.edgeSet.ncard := by rw [← M.coe_edgeFinset, Set.ncard_coe_finset]
-            have hM'eq : M'.edgeFinset.card = M'.edgeSet.ncard := by rw [← M'.coe_edgeFinset, Set.ncard_coe_finset]
-            omega
-          have hsdiff_eq : H \ R = H' \ R' := by
-            ext x y; simp only [sdiff_adj, R, sup_adj, H']; tauto
-          refine ⟨R, hRle, hRnu, ?_⟩
-          rw [hsdiff_eq, htau0, hnuH]
-          omega
+  obtain ⟨W, hW, drop⟩ := deg_le_two_matching_drop H hdeg (min q (matchingNum H))
+  let R := H \ deleteVertsEdges H W
+  have cover : ∀ x y, R.Adj x y → x ∈ W ∨ y ∈ W := by
+    intro x y edge
+    by_contra! away
+    exact edge.2 ⟨edge.1, away.1, away.2⟩
+  refine ⟨R, fun _ _ h => h.1,
+    ((matchingNum_le_card_of_vertexCover R W cover).trans hW).trans (min_le_left ..), ?_⟩
+  have remainder : H \ R = deleteVertsEdges H W :=
+    sdiff_sdiff_eq_self (deleteVertsEdges_le H W)
+  rw [remainder]
+  rcases drop with zero | paid
+  · have total := matchingNum_add_tauK_one_le_edges H
+    omega
+  · omega
 
 /-- Reusable matching extraction from a star forest copy: if `I` is a set of star indices
 each using an edge of `H_sub`, then `I.card ≤ matchingNum H_sub`. -/
@@ -519,6 +232,16 @@ lemma starForest_hit_le_matchingNum {N : ℕ} {G H_sub : SimpleGraph (Fin N)}
     rw [Finset.card_image_of_injective _ hefn_inj, Finset.card_univ, Fintype.card_coe] at hc
     rw [← M.coe_edgeFinset, Set.ncard_coe_finset]; exact hc
   exact le_trans hMcard (le_matchingNum_of_hasMatchingOfSize ⟨M, hMle, fun v => by convert hMdeg v, rfl⟩)
+
+/-- Any valid star forest `starForestL a` has NO copy in any graph `R` with
+`matchingNum R < a.length`. -/
+lemma not_copy_starForest_of_matchingNum_lt {N : ℕ} {R : SimpleGraph (Fin N)}
+    {a : List ℕ} (ha : IsValidSeq a) (hlt : matchingNum R < a.length) :
+    ¬ (starForestL a ⊑ R) := by
+  rintro ⟨c⟩
+  have bound := starForest_hit_le_matchingNum (H_sub := R) (I := Finset.univ) c
+    (fun i _ => ⟨⟨0, isValidSeq_pos ha i⟩, c.toHom.map_rel (starForest_adj_center_leaf i _)⟩)
+  exact (not_le_of_gt hlt) (by simpa only [Finset.card_univ, Fintype.card_fin] using bound)
 
 set_option maxHeartbeats 400000 in
 /-- **Zero-`b*`, Zero-Extra-`U` Blue `b_x` Matching-and-Excess Bound**:
@@ -842,104 +565,61 @@ theorem layerW_F'_dichotomy {N : ℕ} {G : SimpleGraph (Fin N)}
     let F' := shiftFam n m (d + Δ) (finsetAdd S (achievableSet [K_star] X)) 0
     layerW F' h ≤ W_h.card ∨ Δ + layerW F' h ≤ max (countGe a_top (h - 1)) (countGe a_top 2 - 1) := by
   intro Δ F'
-  have hF'_val : IsValidFam F' := isValidFam_shiftFam hn hm (d + Δ) _ 0
-  set H := deleteVertsEdges (delIntEdges G K_star) X
-  have htau_le : tauK H (h - 1) ≤ W_h.card := by
-    unfold tauK
-    exact Nat.sInf_le ⟨W_h, rfl, (hasABColoring_zero_iff (deleteVertsEdges H W_h) (h - 1)).mpr hWh_deg⟩
-  by_cases hW0 : layerW F' h = 0
-  · left; omega
-  · have hne_W : ((Finset.Icc 2 (lenFam F' + 1)).filter (fun k => h ≤ ellFam F' k)).Nonempty :=
-      Finset.card_pos.mp (by unfold layerW at hW0; omega)
-    obtain ⟨k_max, hk_mem, hk_ge⟩ := Finset.exists_max_image _ id hne_W
-    have hk_lb : layerW F' h + 1 ≤ k_max := by
-      have hsub : (Finset.Icc 2 (lenFam F' + 1)).filter (fun k => h ≤ ellFam F' k) ⊆ Finset.Icc 2 k_max :=
-        fun j hj => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp (Finset.mem_filter.mp hj).1).1, hk_ge j hj⟩
-      have hc := Finset.card_le_card hsub; rw [Nat.card_Icc] at hc
-      change layerW F' h ≤ k_max + 1 - 2 at hc; omega
-    have hk_ell : h ≤ ellFam F' k_max := (Finset.mem_filter.mp hk_mem).2
-    have hF'_ne : F'.Nonempty := by
-      by_contra hne; rw [Finset.not_nonempty_iff_eq_empty] at hne
-      have : ellFam F' k_max = 0 := by simp [ellFam, hne]
+  by_cases zero : layerW F' h = 0
+  · exact .inl (zero ▸ Nat.zero_le _)
+  obtain ⟨z, hz, u, v, mem, hu, hv, level, red, blue, width⟩ :=
+    layerW_achieved_pair_k0 hn hm (by omega : 1 ≤ h) (by omega : 1 ≤ layerW F' h)
+  change layerW F' h ≤ _ at width
+  let H := deleteVertsEdges (delIntEdges G K_star) X
+  have arrow := hArr_F' _ mem
+  have valid := isValidFam_shiftFam hn hm (d + Δ) _ 0 _ mem
+  have peel : tauK H (h - 1) ≤ W_h.card := Nat.sInf_le
+    ⟨W_h, rfl, (hasABColoring_zero_iff (deleteVertsEdges H W_h) (h-1)).mpr hWh_deg⟩
+  by_cases pureRed : v = 1
+  · subst v
+    have eq : u = h := by omega
+    subst u
+    have bound := tauK_ge_of_arrows_left valid.2 arrow (k := h-1)
+      (by rwa [show h-1+1=h by omega])
+    rw [show h-1+1=h by omega] at bound
+    rw [ns_countGe_one_eq_length valid.2] at width
+    exact .inl (width.trans (bound.trans peel))
+  by_cases pureBlue : u = 1
+  · subst u
+    have eq : v = h := by omega
+    subst v
+    have bound := tauK_ge_of_arrows_right valid.1 arrow (k := h-1)
+      (by rwa [show h-1+1=h by omega])
+    rw [show h-1+1=h by omega] at bound
+    rw [ns_countGe_one_eq_length valid.1] at width
+    exact .inl (width.trans (bound.trans peel))
+  right
+  obtain ⟨x, hx, y, hy, rfl⟩ := mem_finsetAdd_iff.mp hz
+  have bound := achievableSet_le_delta (List.nodup_singleton K_star) hy
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero] at bound
+  change y ≤ Δ at bound
+  have xd := hS x hx
+  have x₀d := hS x₀ hx₀S
+  rw [ns_countGe_drop_antitone hn.2.2] at red width
+  rw [ns_countGe_drop_antitone hm.2.2] at blue width
+  by_cases two : v = 2
+  · subst v
+    have eq : u = h - 1 := by omega
+    subst u
+    refine le_trans ?_ (le_max_left ..)
+    rw [ha_eq, ns_countGe_drop_antitone hn.2.2]
+    rw [hb_eq, ns_countGe_drop_antitone hm.2.2] at hcb2
+    omega
+  · have a₂ := ns_countGe_antitone n (by omega : 2 ≤ u)
+    have b₃ := ns_countGe_antitone m (by omega : 3 ≤ v)
+    have none : countGe b_top 3 = 0 := by
+      by_contra! pos
+      have head := (getElem_ge_iff_lt_countGe hb_val.2.2 (i := 0) (isValidSeq_length_pos hb_val) 3).mpr (by omega)
       omega
-    obtain ⟨p, hpF', hp_ell⟩ := Finset.exists_mem_eq_sup F' hF'_ne (fun q : List ℕ × List ℕ => ellPair q.1 q.2 k_max)
-    have hp_ell' : h ≤ ellPair p.1 p.2 k_max := by
-      change ellFam F' k_max = ellPair p.1 p.2 k_max at hp_ell; omega
-    let S_k := (Finset.univ : Finset (Fin p.1.length × Fin p.2.length)).filter
-      (fun q => q.1.val + 1 + (q.2.val + 1) = k_max)
-    have hSk_ne : S_k.Nonempty := by
-      by_contra hne; rw [Finset.not_nonempty_iff_eq_empty] at hne
-      have : ellPair p.1 p.2 k_max = 0 := by unfold ellPair ell; change S_k.sup _ = 0; rw [hne]; simp
-      omega
-    obtain ⟨⟨i, j⟩, hij, hij_eq⟩ := Finset.exists_mem_eq_sup S_k hSk_ne (fun q => p.1[q.1] + p.2[q.2] - 1)
-    have hk_eq : i.val + 1 + (j.val + 1) = k_max := (Finset.mem_filter.mp hij).2
-    have hval : h ≤ p.1[i] + p.2[j] - 1 := by
-      change ellPair p.1 p.2 k_max = p.1[i] + p.2[j] - 1 at hij_eq; omega
-    have hp1_v := (hF'_val p hpF').1
-    have hp2_v := (hF'_val p hpF').2
-    by_cases hu_h : h ≤ p.1[i]
-    · left
-      have hi_lt : i.val < countGe p.1 h := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt h).mp hu_h
-      have htau := tauK_ge_of_arrows_left hp2_v (hArr_F' p hpF') (k := h - 1)
-        (by rw [show h - 1 + 1 = h by omega]; omega)
-      rw [show h - 1 + 1 = h by omega] at htau
-      omega
-    · by_cases hv_h : h ≤ p.2[j]
-      · left
-        have hj_lt : j.val < countGe p.2 h := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt h).mp hv_h
-        have htau := tauK_ge_of_arrows_right hp1_v (hArr_F' p hpF') (k := h - 1)
-          (by rw [show h - 1 + 1 = h by omega]; omega)
-        rw [show h - 1 + 1 = h by omega] at htau
-        omega
-      · right
-        have hu2 : 2 ≤ p.1[i] := by omega
-        have hv2 : 2 ≤ p.2[j] := by omega
-        rcases mem_shiftFam_iff.mp hpF' with ⟨_, z, hz_add, c0, hc0, hp1_eq, hp2_eq⟩
-        have hc0z : c0 = 0 := by omega
-        subst hc0z
-        rw [dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))] at hp1_eq
-        rw [Nat.sub_zero, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))] at hp2_eq
-        rcases (mem_finsetAdd_iff ..).mp hz_add with ⟨x, hxS, y, hyA, rfl⟩
-        have hx_le := hS x hxS
-        have hy_le : y ≤ Δ := by
-          have := achievableSet_le_delta (Ks := [K_star]) (List.nodup_singleton _) (X := X) hyA
-          simpa only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, Δ] using this
-        have hcb2' : countGe b_top 2 = countGe m 2 - (d - x₀) := by
-          rw [hb_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x₀) 2
-        have hcm2 : countGe m 2 = d - x₀ + 1 := by omega
-        by_cases hv3 : 3 ≤ p.2[j]
-        · have hi_lt : i.val < countGe p.1 2 := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt 2).mp hu2
-          have hj_lt : j.val < countGe p.2 3 := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt 3).mp hv3
-          have hcp1 : countGe p.1 2 = countGe n 2 - (x + y) := by
-            rw [hp1_eq]; exact ns_countGe_drop_antitone hn.2.2 (x + y) 2
-          have hcp2 : countGe p.2 3 = countGe m 3 - (d + Δ - (x + y)) := by
-            rw [hp2_eq]; exact ns_countGe_drop_antitone hm.2.2 (d + Δ - (x + y)) 3
-          have hca2 : countGe a_top 2 = countGe n 2 - x₀ := by
-            rw [ha_eq]; exact ns_countGe_drop_antitone hn.2.2 x₀ 2
-          have hcb3_0 : countGe b_top 3 = 0 := by
-            by_contra hpos
-            have h0lt : 0 < b_top.length := isValidSeq_length_pos hb_val
-            have hb0_ge3 : 3 ≤ b_top[0]'h0lt :=
-              (getElem_ge_iff_lt_countGe hb_val.2.2 h0lt 3).mpr (by omega)
-            omega
-          have hcm3 : countGe m 3 ≤ d - x₀ := by
-            have h1 : countGe b_top 3 = countGe m 3 - (d - x₀) := by
-              rw [hb_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x₀) 3
-            omega
-          have hx₀_le := hS x₀ hx₀S
-          omega
-        · -- `p.2[j] = 2`, so `h - 1 ≤ p.1[i]`!
-          have hu_hm1 : h - 1 ≤ p.1[i] := by omega
-          have hi_lt : i.val < countGe p.1 (h - 1) := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt (h - 1)).mp hu_hm1
-          have hj_lt : j.val < countGe p.2 2 := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt 2).mp hv2
-          have hcp1 : countGe p.1 (h - 1) = countGe n (h - 1) - (x + y) := by
-            rw [hp1_eq]; exact ns_countGe_drop_antitone hn.2.2 (x + y) (h - 1)
-          have hcp2 : countGe p.2 2 = countGe m 2 - (d + Δ - (x + y)) := by
-            rw [hp2_eq]; exact ns_countGe_drop_antitone hm.2.2 (d + Δ - (x + y)) 2
-          have hca_hm1 : countGe a_top (h - 1) = countGe n (h - 1) - x₀ := by
-            rw [ha_eq]; exact ns_countGe_drop_antitone hn.2.2 x₀ (h - 1)
-          have hx₀_le := hS x₀ hx₀S
-          omega
+    rw [hb_eq, ns_countGe_drop_antitone hm.2.2] at none
+    refine le_trans ?_ (le_max_right ..)
+    rw [ha_eq, ns_countGe_drop_antitone hn.2.2]
+    omega
 
 /-- Antitonicity helper for `x₀ < x` in `shiftFam n m d S 0`:
 `countGe (m.drop (d - x)) 2 = (x - x₀) + 1`, `countGe (m.drop (d - x)) h ≤ x - x₀` for `3 ≤ h`,
@@ -999,115 +679,56 @@ theorem shiftFam_layerW_h_cases {n m : List ℕ} (hn : IsValidSeq n) (hm : IsVal
       1 ≤ countGe (n.drop x) u ∧ 1 ≤ countGe (m.drop (d - x)) v ∧
       layerW F h ≤ countGe (n.drop x) u + countGe (m.drop (d - x)) v - 1) := by
   intro F
-  have hF_val : IsValidFam F := isValidFam_shiftFam hn hm d S 0
-  by_cases hW0 : layerW F h = 0
-  · left; omega
-  · have hne_W : ((Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k)).Nonempty :=
-      Finset.card_pos.mp (by unfold layerW at hW0; omega)
-    obtain ⟨k_max, hk_mem, hk_ge⟩ := Finset.exists_max_image _ id hne_W
-    have hk_lb : layerW F h + 1 ≤ k_max := by
-      have hsub : (Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k) ⊆ Finset.Icc 2 k_max :=
-        fun j hj => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp (Finset.mem_filter.mp hj).1).1, hk_ge j hj⟩
-      have hc := Finset.card_le_card hsub; rw [Nat.card_Icc] at hc
-      change layerW F h ≤ k_max + 1 - 2 at hc; omega
-    have hk_ell : h ≤ ellFam F k_max := (Finset.mem_filter.mp hk_mem).2
-    have hF_ne : F.Nonempty := by
-      by_contra hne; rw [Finset.not_nonempty_iff_eq_empty] at hne
-      have : ellFam F k_max = 0 := by simp [ellFam, hne]
+  by_cases zero : layerW F h = 0
+  · exact Or.inl (zero ▸ Nat.zero_le _)
+  obtain ⟨x, hx, u, v, mem, hu, hv, level, red, blue, width⟩ :=
+    layerW_achieved_pair_k0 hn hm (by omega : 1 ≤ h) (by omega : 1 ≤ layerW F h)
+  change layerW F h ≤ _ at width
+  have valid := isValidFam_shiftFam hn hm d S 0 _ mem
+  have hx_le := hS x hx
+  have hx₀_le := hS x₀ hx₀S
+  have top_pos := isValidSeq_length_pos hb_val
+  have total_two : countGe m 2 = d-x₀+1 := by
+    rw [hb_eq, ns_countGe_drop_antitone hm.2.2] at hcb2
+    omega
+  by_cases one : v = 1
+  · subst v
+    have same : u = h := by omega
+    subst u
+    rw [ns_countGe_one_eq_length valid.2] at blue width
+    left
+    apply le_trans ?_ (le_max_left ..)
+    rw [ha_eq, hb_eq, ns_countGe_drop_antitone hn.2.2, List.length_drop]
+    rw [hb_eq, List.length_drop] at top_pos
+    rw [ns_countGe_drop_antitone hn.2.2] at red width
+    rw [List.length_drop] at blue width
+    omega
+  by_cases two : v = 2
+  · subst v
+    have same : u = h-1 := by omega
+    subst u
+    left
+    apply le_trans ?_ (le_max_right ..)
+    rw [ha_eq, ns_countGe_drop_antitone hn.2.2]
+    rw [ns_countGe_drop_antitone hn.2.2] at red width
+    rw [ns_countGe_drop_antitone hm.2.2] at blue width
+    omega
+  have more : x₀ < x := by
+    have three := blue.trans (ns_countGe_antitone _ (by omega : 3 ≤ v))
+    rw [ns_countGe_drop_antitone hm.2.2] at three
+    have none : countGe b_top 3 = 0 := by
+      by_contra! pos
+      have ge := (getElem_ge_iff_lt_countGe hb_val.2.2 (i:=0) (isValidSeq_length_pos hb_val) 3).mpr (by omega)
       omega
-    obtain ⟨p, hpF, hp_ell⟩ := Finset.exists_mem_eq_sup F hF_ne (fun q : List ℕ × List ℕ => ellPair q.1 q.2 k_max)
-    have hp_ell' : h ≤ ellPair p.1 p.2 k_max := by
-      change ellFam F k_max = ellPair p.1 p.2 k_max at hp_ell; omega
-    let S_k := (Finset.univ : Finset (Fin p.1.length × Fin p.2.length)).filter
-      (fun q => q.1.val + 1 + (q.2.val + 1) = k_max)
-    have hSk_ne : S_k.Nonempty := by
-      by_contra hne; rw [Finset.not_nonempty_iff_eq_empty] at hne
-      have : ellPair p.1 p.2 k_max = 0 := by unfold ellPair ell; change S_k.sup _ = 0; rw [hne]; simp
-      omega
-    obtain ⟨⟨i, j⟩, hij, hij_eq⟩ := Finset.exists_mem_eq_sup S_k hSk_ne (fun q => p.1[q.1] + p.2[q.2] - 1)
-    have hk_eq : i.val + 1 + (j.val + 1) = k_max := (Finset.mem_filter.mp hij).2
-    have hval : h ≤ p.1[i] + p.2[j] - 1 := by
-      change ellPair p.1 p.2 k_max = p.1[i] + p.2[j] - 1 at hij_eq; omega
-    have hp1_v := (hF_val p hpF).1
-    have hp2_v := (hF_val p hpF).2
-    rcases mem_shiftFam_iff.mp hpF with ⟨_, x, hxS, c0, hc0, hp1_eq, hp2_eq⟩
-    have hc0z : c0 = 0 := by omega
-    subst hc0z
-    rw [dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))] at hp1_eq
-    rw [Nat.sub_zero, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))] at hp2_eq
-    have hp_mem : (n.drop x, m.drop (d - x)) ∈ F := by
-      have : p = (n.drop x, m.drop (d - x)) := Prod.ext hp1_eq hp2_eq
-      rwa [← this]
-    have hx_le := hS x hxS
-    have hx₀_le := hS x₀ hx₀S
-    have hcb2' : countGe b_top 2 = countGe m 2 - (d - x₀) := by
-      rw [hb_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x₀) 2
-    have hcm2 : countGe m 2 = d - x₀ + 1 := by omega
-    have hcb3_0 : countGe b_top 3 = 0 := by
-      by_contra hpos
-      have h0lt : 0 < b_top.length := isValidSeq_length_pos hb_val
-      have hb0_ge3 : 3 ≤ b_top[0]'h0lt :=
-        (getElem_ge_iff_lt_countGe hb_val.2.2 h0lt 3).mpr (by omega)
-      omega
-    have hcm3 : countGe m 3 ≤ d - x₀ := by
-      have h1 : countGe b_top 3 = countGe m 3 - (d - x₀) := by
-        rw [hb_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x₀) 3
-      omega
-    -- Case split on `p.2[j]`: `1`, `2`, or `≥ 3`!
-    have hp2_pos := isValidSeq_pos hp2_v j
-    have hp1_pos := isValidSeq_pos hp1_v i
-    by_cases hv1 : p.2[j] = 1
-    · left
-      have hu_h : h ≤ p.1[i] := by omega
-      have hi_lt : i.val < countGe p.1 h := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt h).mp hu_h
-      have hcp1 : countGe p.1 h = countGe n h - x := by rw [hp1_eq]; exact ns_countGe_drop_antitone hn.2.2 x h
-      have hca_h : countGe a_top h = countGe n h - x₀ := by rw [ha_eq]; exact ns_countGe_drop_antitone hn.2.2 x₀ h
-      have hp2_len : p.2.length = m.length - (d - x) := by rw [hp2_eq, List.length_drop]
-      have hbt_len : b_top.length = m.length - (d - x₀) := by rw [hb_eq, List.length_drop]
-      have hbt_pos := isValidSeq_length_pos hb_val
-      omega
-    · by_cases hv2 : p.2[j] = 2
-      · left
-        have hu_hm1 : h - 1 ≤ p.1[i] := by omega
-        have hi_lt : i.val < countGe p.1 (h - 1) := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt (h - 1)).mp hu_hm1
-        have hj_lt : j.val < countGe p.2 2 := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt 2).mp (le_of_eq hv2.symm)
-        have hcp1 : countGe p.1 (h - 1) = countGe n (h - 1) - x := by
-          rw [hp1_eq]; exact ns_countGe_drop_antitone hn.2.2 x (h - 1)
-        have hca_hm1 : countGe a_top (h - 1) = countGe n (h - 1) - x₀ := by
-          rw [ha_eq]; exact ns_countGe_drop_antitone hn.2.2 x₀ (h - 1)
-        have hcp2 : countGe p.2 2 = countGe m 2 - (d - x) := by
-          rw [hp2_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x) 2
-        omega
-      · -- `3 ≤ p.2[j]`, which forces `x₀ < x`!
-        have hv3 : 3 ≤ p.2[j] := by omega
-        have hj_lt3 : j.val < countGe p.2 3 := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt 3).mp hv3
-        have hcp2_3 : countGe p.2 3 = countGe m 3 - (d - x) := by
-          rw [hp2_eq]; exact ns_countGe_drop_antitone hm.2.2 (d - x) 3
-        have hx_gt : x₀ < x := by omega
-        by_cases hv_h : h ≤ p.2[j]
-        · right; left
-          have hj_h : j.val < countGe p.2 h := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt h).mp hv_h
-          have hlen1 : p.1.length = (n.drop x).length := congrArg List.length hp1_eq
-          have hcg2 : countGe p.2 h = countGe (m.drop (d - x)) h := congrArg (fun l => countGe l h) hp2_eq
-          have hi_lt : i.val < (n.drop x).length := hlen1 ▸ i.isLt
-          rw [hcg2] at hj_h
-          exact ⟨x, hxS, hx_gt, hp_mem, by omega, by omega⟩
-        · right; right
-          have hh4 : 4 ≤ h := by omega
-          have hu_ge2 : 2 ≤ p.1[i] := by omega
-          set u := min p.1[i] (h - 2)
-          set v := h + 1 - u
-          have hu2 : 2 ≤ u := by omega
-          have hv3' : 3 ≤ v := by omega
-          have huv : u + v = h + 1 := by omega
-          have hv_le : v ≤ p.2[j] := by omega
-          have hu_le : u ≤ p.1[i] := Nat.min_le_left ..
-          have hi_u : i.val < countGe p.1 u := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt u).mp hu_le
-          have hj_v : j.val < countGe p.2 v := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt v).mp hv_le
-          have hcg1 : countGe p.1 u = countGe (n.drop x) u := congrArg (fun l => countGe l u) hp1_eq
-          have hcg2 : countGe p.2 v = countGe (m.drop (d - x)) v := congrArg (fun l => countGe l v) hp2_eq
-          rw [hcg1] at hi_u; rw [hcg2] at hj_v
-          exact ⟨x, hxS, u, v, hx_gt, hp_mem, hu2, hv3', huv, by omega, by omega, by omega⟩
+    rw [hb_eq, ns_countGe_drop_antitone hm.2.2] at none
+    omega
+  by_cases pure : u = 1
+  · subst u
+    have same : v = h := by omega
+    subst v
+    rw [ns_countGe_one_eq_length valid.1] at width
+    exact .inr (.inl ⟨x,hx,more,mem,blue,width⟩)
+  · exact .inr (.inr ⟨x,hx,u,v,more,mem,by omega,by omega,level,red,blue,width⟩)
 
 /-- **Branch 0 (`T = ∅`) Closure**: If `∀ h ∈ Icc 1 D, layerW F h ≤ Δ + layerW F' h`,
 then `targetLFam F ≤ G.edgeSet.ncard`. -/

@@ -1,6 +1,6 @@
 module
 
-public import Erdos561.Engine.IteratedLovasz
+public import Erdos561.Gap2.Core.Gap2Peel
 
 @[expose] public section
 
@@ -30,21 +30,13 @@ lemma mul_countGe_le_excessSum {a' : List ℕ} (_ha' : IsValidSeq a') {U : ℕ} 
 noncomputable def bdryEdgeCount {N : ℕ} (H : SimpleGraph (Fin N)) (K : Finset (Fin N)) : ℕ :=
   (H.edgeFinset.filter (fun e => ∃ v ∈ K, v ∈ e)).card
 
-lemma deleteVertsEdges_insert_left {N : ℕ} (G : SimpleGraph (Fin N)) (v : Fin N) (U : Finset (Fin N)) :
-    deleteVertsEdges G (insert v U) = deleteVertsEdges (deleteVertexEdges G v) U := by
-  ext x y; simp only [deleteVertsEdges, deleteVertexEdges, Finset.mem_insert, not_or]; tauto
-
-lemma deleteVertsEdges_empty {N : ℕ} (G : SimpleGraph (Fin N)) :
-    deleteVertsEdges G ∅ = G := by
-  ext x y; simp [deleteVertsEdges]
-
 /-! ### 1. Greedy Degree Peeling & Boundary-Free Star-Cover -/
 
 /-- Greedily peel up to `p` vertices of degree `≥ d_min` (`1 ≤ d_min`) from `H`. -/
-theorem greedy_peel_deg_ge {N : ℕ} (H : SimpleGraph (Fin N)) {d_min : ℕ} (hd : 1 ≤ d_min) (p : ℕ) :
+theorem greedy_peel_deg_ge_exact {N : ℕ} (H : SimpleGraph (Fin N)) {d_min : ℕ} (hd : 1 ≤ d_min) (p : ℕ) :
     ∃ U : Finset (Fin N),
       U.card ≤ p ∧
-      (∀ u ∈ U, 1 ≤ H.degree u) ∧
+      (∀ u ∈ U, d_min ≤ H.degree u) ∧
       d_min * U.card + (deleteVertsEdges H U).edgeSet.ncard ≤ H.edgeSet.ncard ∧
       (U.card = p ∨ ∀ v : Fin N, (deleteVertsEdges H U).degree v ≤ d_min - 1) := by
   induction p generalizing H with
@@ -78,35 +70,24 @@ theorem greedy_peel_deg_ge {N : ℕ} (H : SimpleGraph (Fin N)) {d_min : ℕ} (hd
       exact ⟨∅, Nat.zero_le _, fun _ h => by simp at h, by simp [deleteVertsEdges_empty],
         Or.inr (fun v => by rw [deleteVertsEdges_empty]; have := hex v; omega)⟩
 
+theorem greedy_peel_deg_ge {N : ℕ} (H : SimpleGraph (Fin N)) {d_min : ℕ} (hd : 1 ≤ d_min) (p : ℕ) :
+    ∃ U : Finset (Fin N),
+      U.card ≤ p ∧
+      (∀ u ∈ U, 1 ≤ H.degree u) ∧
+      d_min * U.card + (deleteVertsEdges H U).edgeSet.ncard ≤ H.edgeSet.ncard ∧
+      (U.card = p ∨ ∀ v : Fin N, (deleteVertsEdges H U).degree v ≤ d_min - 1) := by
+  obtain ⟨U, size, deg, edges, stop⟩ := greedy_peel_deg_ge_exact H hd p
+  exact ⟨U, size, fun u hu => hd.trans (deg u hu), edges, stop⟩
+
 /-- Boundary-free star cover: greedy deletion of vertices of degree `≥ 2` leaves `Δ(H - U₂) ≤ 1`
 with `2 * U₂.card + e(H - U₂) ≤ e(H)`. -/
 theorem exists_starCover_deg_le_one {N : ℕ} (H : SimpleGraph (Fin N)) :
     ∃ U₂ : Finset (Fin N),
       (∀ v : Fin N, (deleteVertsEdges H U₂).degree v ≤ 1) ∧
       2 * U₂.card + (deleteVertsEdges H U₂).edgeSet.ncard ≤ H.edgeSet.ncard := by
-  suffices hmain : ∀ m (G : SimpleGraph (Fin N)), G.edgeSet.ncard ≤ m →
-      ∃ U₂ : Finset (Fin N),
-        (∀ v : Fin N, (deleteVertsEdges G U₂).degree v ≤ 1) ∧
-        2 * U₂.card + (deleteVertsEdges G U₂).edgeSet.ncard ≤ G.edgeSet.ncard from
-    hmain H.edgeSet.ncard H le_rfl
-  intro m; induction m with
-  | zero =>
-    intro G h0
-    have hdeg0 : ∀ v : Fin N, G.degree v ≤ 1 := fun v => by
-      have := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v; omega
-    exact ⟨∅, fun v => by rw [deleteVertsEdges_empty]; exact hdeg0 v, by simp [deleteVertsEdges_empty]⟩
-  | succ m ih =>
-    intro G hm
-    by_cases hdeg : ∃ v : Fin N, 2 ≤ G.degree v
-    · obtain ⟨v, hv⟩ := hdeg
-      have hev := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v
-      obtain ⟨U', hU'deg, hU'e⟩ := ih (deleteVertexEdges G v) (by omega)
-      refine ⟨insert v U', fun w => by rw [deleteVertsEdges_insert_left]; exact hU'deg w, ?_⟩
-      rw [deleteVertsEdges_insert_left]
-      have hcard := Finset.card_insert_le v U'
-      omega
-    · push Not at hdeg
-      exact ⟨∅, fun v => by rw [deleteVertsEdges_empty]; have := hdeg v; omega, by simp [deleteVertsEdges_empty]⟩
+  obtain ⟨U, _, _, edges, stop⟩ := greedy_peel_deg_ge_exact H (d_min := 2) (by decide) (N + 1)
+  have size : U.card ≤ N := (Finset.card_le_univ U).trans_eq (by simp)
+  exact ⟨U, stop.resolve_left (by omega), edges⟩
 
 /-- Any `starForestL b` copy inside a graph whose edges are covered by `E(Ks₂) ∪ Inc(X ∪ U₂) ∪ E(H₂)`
 has length `≤ (∑ K ∈ Ks₂, K.card / 2) + X.card + U₂.card + H₂.edgeSet.ncard`. -/
@@ -722,39 +703,6 @@ theorem smart_u1_matching_bound {N : ℕ} {G H₂ : SimpleGraph (Fin N)}
       exact hnotE1 (Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨heH, hno⟩))
     exact ⟨U₁, hU₁card.trans hE₁card, by omega, Or.inr hbdry_all⟩
 
-private lemma tauK_one_add_matchingNum_le_edges {N : ℕ} (H : SimpleGraph (Fin N))
-    (hdeg : ∀ v : Fin N, H.degree v ≤ 2) :
-    tauK H 1 + matchingNum H ≤ H.edgeSet.ncard := by
-  suffices hmain : ∀ m (G : SimpleGraph (Fin N)), (∀ v, G.degree v ≤ 2) → G.edgeSet.ncard ≤ m →
-      tauK G 1 + matchingNum G ≤ G.edgeSet.ncard from hmain H.edgeSet.ncard H hdeg le_rfl
-  intro m; induction m with
-  | zero =>
-    intro G _ h0
-    have hdeg0 : ∀ v : Fin N, G.degree v ≤ 1 := fun v => by
-      have := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v; omega
-    have htau0 : tauK G 1 = 0 := tauK_eq_zero_of_deg_le hdeg0
-    have hnu0 : matchingNum G = 0 := by
-      obtain ⟨M, hMG, _, hMcard⟩ := hasMatchingOfSize_matchingNum G
-      have hle := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hMG) (Set.toFinite _); omega
-    omega
-  | succ m ih =>
-    intro G hG hm
-    by_cases hex2 : ∃ v : Fin N, G.degree v = 2
-    · obtain ⟨v, hv⟩ := hex2
-      have hev := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v
-      have hdeg' : ∀ w, (deleteVertexEdges G v).degree w ≤ 2 := fun w =>
-        le_trans (degree_le_of_le (deleteVertexEdges_le G v)) (hG w)
-      have hih := ih (deleteVertexEdges G v) hdeg' (by omega)
-      have htau_le := tauK_deleteVertex_le G v 1
-      have hnu_le := matchingNum_le_deleteVertexEdges_succ G v
-      omega
-    · have hdeg1 : ∀ v, G.degree v ≤ 1 := fun v => by
-        have hv2 := hG v; have hne : G.degree v ≠ 2 := fun h => hex2 ⟨v, h⟩; omega
-      have htau0 : tauK G 1 = 0 := tauK_eq_zero_of_deg_le hdeg1
-      obtain ⟨M, hMG, _, hMcard⟩ := hasMatchingOfSize_matchingNum G
-      have hle := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hMG) (Set.toFinite _)
-      omega
-
 /-- **15-Line Universal Matching-Drop Inequality for `Δ(H) ≤ 2`**:
 For EVERY graph `H` with `Δ(H) ≤ 2` and EVERY `p : ℕ`, there exists `W ⊆ V(H)` with `|W| ≤ p`
 such that EITHER `matchingNum (H - W) = 0` OR `tauK H 1 + matchingNum (H - W) + p ≤ H.edgeSet.ncard`! -/
@@ -766,7 +714,8 @@ theorem deg_le_two_matching_drop {N : ℕ} (H : SimpleGraph (Fin N))
   induction p generalizing H with
   | zero =>
     refine ⟨∅, le_rfl, Or.inr ?_⟩
-    simpa [deleteVertsEdges_empty] using tauK_one_add_matchingNum_le_edges H hdeg
+    simpa only [deleteVertsEdges_empty, Nat.add_zero, Nat.zero_add, Nat.add_comm] using
+      matchingNum_add_tauK_one_le_edges H
   | succ p ih =>
     by_cases he0 : H.edgeSet.ncard = 0
     · refine ⟨∅, Nat.zero_le _, Or.inl ?_⟩

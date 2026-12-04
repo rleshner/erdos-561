@@ -247,12 +247,4 @@ theorem fitBdry_open_wide_nonZO_three_close {c : CaseIICtx} (top : CaseIITopData
     have y := (countGe_antitone_nat w.b' hv).trans hw
     exact fitBdry_open_mixed_three_donor top w o hno big hit (by linarith only [size,x,y]) hw dom
 
-/-- A witness anchored at three supplies the local pure, non-covered layer automatically. -/
-theorem fitBdry_open_wide_three_close {c : CaseIICtx} (top : CaseIITopData c) (w : TrappedWitness c 3)
-    (o : FitBdryOneFitOverflow w)
-    (hno : ∀ h ∈ c.T, ¬IsZOCovered c h → ∀ r : TrappedWitness c h, r.v ≠ 1)
-    (big : 2*w.w_star+4 < 3*countGe w.b' 2) (hit : gap2Q w.w_star w.b_star 2 < countGe w.b' 2)
-    (hw : countGe w.b' 2 ≤ w.w_star+1) (wide : FitBdryMixedWide w) : c.Goal :=
-  fitBdry_open_wide_pure_three_close top w o hno big hit hw wide o.hnotZO (fitBdry_open_mixed_anchor_eq w o.hu1).le
-
 end Erdos561

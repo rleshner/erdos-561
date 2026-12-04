@@ -210,21 +210,8 @@ lemma telescoping_antitone_sub_le {f : ℕ → ℕ} (hanti : ∀ {a b}, a ≤ b 
 
 /-- Generic `∑ h ∈ Icc 1 D, layerW F h ≤ targetLFam F` for any valid family `F`. -/
 lemma sum_layerW_Icc_le_targetLFam_l3 {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (D : ℕ) :
-    ∑ h ∈ Finset.Icc 1 D, layerW F h ≤ targetLFam F := by
-  rw [targetLFam_eq_sum_layerW hF]
-  have hsub1 : (Finset.Icc 1 D).filter (fun h => h ≤ ellFam F 2) ⊆ Finset.Icc 1 (ellFam F 2) :=
-    fun h hh => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp (Finset.mem_filter.mp hh).1).1, (Finset.mem_filter.mp hh).2⟩
-  calc ∑ h ∈ Finset.Icc 1 D, layerW F h
-      = ∑ h ∈ (Finset.Icc 1 D).filter (fun h => h ≤ ellFam F 2), layerW F h := by
-        rw [Finset.sum_subset (Finset.filter_subset ..)]
-        intro h hh hnot
-        have hgt : ellFam F 2 < h := by
-          by_contra hle; push Not at hle; exact hnot (Finset.mem_filter.mpr ⟨hh, hle⟩)
-        unfold layerW; rw [Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
-        intro j hj; rcases Finset.mem_filter.mp hj with ⟨hjI, hj_ell⟩
-        have hanti := ellFam_antitone hF le_rfl (Finset.mem_Icc.mp hjI).1
-        omega
-    _ ≤ ∑ h ∈ Finset.Icc 1 (ellFam F 2), layerW F h := Finset.sum_le_sum_of_subset hsub1
+    ∑ h ∈ Finset.Icc 1 D, layerW F h ≤ targetLFam F :=
+  sum_layerW_Icc_le_targetLFam hF D
 
 /-- For any list `L` of `Finset (Fin N)`, `2 * ∑ K ∈ L, (D - bdryDef G D K) / 2 ≤ D * L.length`. -/
 lemma two_mul_econst_le_D_mul_len {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ)
@@ -236,73 +223,6 @@ lemma two_mul_econst_le_D_mul_len {N : ℕ} (G : SimpleGraph (Fin N)) (D : ℕ)
     simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.mul_add]
     have h1 : 2 * ((D - bdryDef G D K) / 2) ≤ D := by omega
     linarith
-
-/-- **Layer-`h` Achiever Extraction (`layerW_achieved_pair_k0`)**:
-For any `shiftFam n m d S 0` and `h ≥ 1` with `1 ≤ layerW F h`, there exist `x ∈ S` and
-`u, v ≥ 1` with `u + v = h + 1`, `1 ≤ countGe (n.drop x) u`, `1 ≤ countGe (m.drop (d - x)) v`,
-and `layerW F h = countGe (n.drop x) u + countGe (m.drop (d - x)) v - 1` (with `(n.drop x, m.drop (d - x)) ∈ F`). -/
-theorem layerW_achieved_pair_k0 {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
-    {d : ℕ} {S : Finset ℕ} {h : ℕ} (hh : 1 ≤ h)
-    (hpos : 1 ≤ layerW (shiftFam n m d S 0) h) :
-    ∃ x ∈ S, ∃ u v : ℕ,
-      (n.drop x, m.drop (d - x)) ∈ shiftFam n m d S 0 ∧
-      1 ≤ u ∧ 1 ≤ v ∧ u + v = h + 1 ∧
-      1 ≤ countGe (n.drop x) u ∧ 1 ≤ countGe (m.drop (d - x)) v ∧
-      layerW (shiftFam n m d S 0) h ≤ countGe (n.drop x) u + countGe (m.drop (d - x)) v - 1 := by
-  set F := shiftFam n m d S 0
-  have hF_val : IsValidFam F := isValidFam_shiftFam hn hm d S 0
-  have hne_W : ((Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k)).Nonempty :=
-    Finset.card_pos.mp (by unfold layerW at hpos; omega)
-  obtain ⟨k_max, hk_mem, hk_ge⟩ := Finset.exists_max_image _ id hne_W
-  have hk_lb : layerW F h + 1 ≤ k_max := by
-    have hsub : (Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k) ⊆ Finset.Icc 2 k_max :=
-      fun j hj => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp (Finset.mem_filter.mp hj).1).1, hk_ge j hj⟩
-    have hc := Finset.card_le_card hsub; rw [Nat.card_Icc] at hc
-    change layerW F h ≤ k_max + 1 - 2 at hc; omega
-  have hk_ell : h ≤ ellFam F k_max := (Finset.mem_filter.mp hk_mem).2
-  have hF_ne : F.Nonempty := by
-    by_contra hne; rw [Finset.not_nonempty_iff_eq_empty] at hne
-    have : ellFam F k_max = 0 := by simp [ellFam, hne]
-    omega
-  obtain ⟨p, hpF, hp_ell⟩ := Finset.exists_mem_eq_sup F hF_ne (fun q : List ℕ × List ℕ => ellPair q.1 q.2 k_max)
-  have hp_ell' : h ≤ ellPair p.1 p.2 k_max := by
-    change ellFam F k_max = ellPair p.1 p.2 k_max at hp_ell; omega
-  let S_k := (Finset.univ : Finset (Fin p.1.length × Fin p.2.length)).filter
-    (fun q => q.1.val + 1 + (q.2.val + 1) = k_max)
-  have hSk_ne : S_k.Nonempty := by
-    by_contra hne; rw [Finset.not_nonempty_iff_eq_empty] at hne
-    have : ellPair p.1 p.2 k_max = 0 := by unfold ellPair ell; change S_k.sup _ = 0; rw [hne]; simp
-    omega
-  obtain ⟨⟨i, j⟩, hij, hij_eq⟩ := Finset.exists_mem_eq_sup S_k hSk_ne (fun q => p.1[q.1] + p.2[q.2] - 1)
-  have hk_eq : i.val + 1 + (j.val + 1) = k_max := (Finset.mem_filter.mp hij).2
-  have hval : h ≤ p.1[i] + p.2[j] - 1 := by
-    change ellPair p.1 p.2 k_max = p.1[i] + p.2[j] - 1 at hij_eq; omega
-  have hp1_v := (hF_val p hpF).1
-  have hp2_v := (hF_val p hpF).2
-  have hp1_pos := isValidSeq_pos hp1_v i
-  have hp2_pos := isValidSeq_pos hp2_v j
-  rcases mem_shiftFam_iff.mp hpF with ⟨_, x, hxS, c0, hc0, hp1_eq, hp2_eq⟩
-  have hc0z : c0 = 0 := by omega
-  subst hc0z
-  rw [dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))] at hp1_eq
-  rw [Nat.sub_zero, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))] at hp2_eq
-  have hp_mem : (n.drop x, m.drop (d - x)) ∈ F := by
-    have : p = (n.drop x, m.drop (d - x)) := Prod.ext hp1_eq hp2_eq
-    rwa [← this]
-  -- Choose `u ≤ p.1[i]`, `v ≤ p.2[j]` with `1 ≤ u`, `1 ≤ v`, and `u + v = h + 1`:
-  let u := min p.1[i] h
-  let v := h + 1 - u
-  have hu1 : 1 ≤ u := by dsimp only [u]; omega
-  have hv1 : 1 ≤ v := by dsimp only [u, v]; omega
-  have huv : u + v = h + 1 := by dsimp only [u, v]; omega
-  have hu_le : u ≤ p.1[i] := Nat.min_le_left ..
-  have hv_le : v ≤ p.2[j] := by dsimp only [u, v]; omega
-  have hi_lt_cu : i.val < countGe p.1 u := (getElem_ge_iff_lt_countGe hp1_v.2.2 i.isLt u).mp hu_le
-  have hj_lt_cv : j.val < countGe p.2 v := (getElem_ge_iff_lt_countGe hp2_v.2.2 j.isLt v).mp hv_le
-  refine ⟨x, hxS, u, v, hp_mem, hu1, hv1, huv, ?_, ?_, ?_⟩
-  · rw [← hp1_eq]; omega
-  · rw [← hp2_eq]; omega
-  · rw [← hp1_eq, ← hp2_eq]; omega
 
 /-- **Max-Gap Layer Drop (`max_gap_layerW_drop`, completely `C_hit`-free)**:
 For ANY nodup `Ks_sub` whose elements all have weight `≤ w_rem` and `Δ_sub = w(Ks_sub) + r`,

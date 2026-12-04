@@ -1,7 +1,7 @@
 module
 
 public import Erdos561.Gap2.CaseII.Gap2CaseIITrigMultiPack
-public import Erdos561.Step3.Step3Branch1Resid
+public import Erdos561.Step3.LayerBounds
 
 
 public section
@@ -11,12 +11,6 @@ open SimpleGraph Finset
 namespace Erdos561
 
 open scoped Classical
-
-private lemma exists_tauAB_eq_layerT {N : ℕ} (H : SimpleGraph (Fin N)) (k : ℕ) :
-    ∃ a b, a + b = k ∧ tauAB H a b = layerT H k := by
-  obtain ⟨a, ha, he⟩ := Finset.exists_mem_eq_sup (Finset.Icc 0 k)
-    ⟨0, Finset.mem_Icc.mpr ⟨le_rfl, Nat.zero_le _⟩⟩ (fun j => tauAB H j (k - j))
-  exact ⟨a, k - a, Nat.add_sub_of_le (Finset.mem_Icc.mp ha).2, he.symm⟩
 
 /-- At pivot `s`, each lower layer can contribute its residual-family weight or
 the pivot hitting number. Every higher layer contributes its best hitting number. -/
@@ -256,11 +250,6 @@ theorem mixed_residual_bound (c : CaseIICtx) (hk : c.k = 0)
   have eq : shiftFam a b (c.d+c.Δ_rest K+p) S c.k = c.F_mixed K p := by rw [hk];rfl
   rw [← eq] at arr lt ⊢
   exact residualEdgeBound_le_edges ha hb bound arr lt
-
-theorem targetLFam_mixed_le_edges (c : CaseIICtx) (hk : c.k = 0)
-    {K : Finset (Fin c.N)} (hK : K ∈ c.Ks) {p : ℕ} (hp : 1 ≤ p) :
-    targetLFam (c.F_mixed K p) ≤ c.H.edgeSet.ncard :=
-  (le_max_left ..).trans (mixed_residual_bound c hk hK hp)
 
 /-- When the matching number and the collected layer surpluses pay the first
 width, the simultaneous matching and hitting-number inequality pays every layer. -/

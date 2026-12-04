@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Engine.VDTutteBergeCore
 public import Erdos561.Step3.NonShiftTools
 
 @[expose] public section
@@ -10,6 +9,142 @@ open SimpleGraph Finset
 namespace Erdos561
 
 open scoped Classical
+
+private lemma capped_greedy_peel_supported {N : ℕ} (H : SimpleGraph (Fin N)) {h_min d_hi : ℕ}
+    (h1 : 2 ≤ h_min) (hle : h_min ≤ d_hi + 1)
+    (hHdeg : ∀ v : Fin N, H.degree v ≤ d_hi) (M : ℕ) :
+    ∃ Us : ℕ → Finset (Fin N),
+      Us (d_hi + 1) = ∅ ∧
+      (Us h_min).card ≤ M ∧
+      (∀ v ∈ Us h_min, 1 ≤ H.degree v) ∧
+      (∀ h ∈ Finset.Icc h_min d_hi, Us (h + 1) ⊆ Us h) ∧
+      (∀ h ∈ Finset.Icc h_min (d_hi + 1),
+        (Us h).card = M ∨ ∀ v : Fin N, (deleteVertsEdges H (Us h)).degree v ≤ h - 1) ∧
+      (∀ h₀ ∈ Finset.Icc h_min (d_hi + 1),
+        (h₀ - 1) * (Us h₀).card + (∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card) +
+          (deleteVertsEdges H (Us h₀)).edgeSet.ncard ≤ H.edgeSet.ncard) := by
+  suffices ∀ k : ℕ, ∀ hm : ℕ, 2 ≤ hm → hm + k = d_hi + 1 →
+      ∃ Us : ℕ → Finset (Fin N),
+        Us (d_hi + 1) = ∅ ∧
+        (Us hm).card ≤ M ∧
+        (∀ v ∈ Us hm, 1 ≤ H.degree v) ∧
+        (∀ h ∈ Finset.Icc hm d_hi, Us (h + 1) ⊆ Us h) ∧
+        (∀ h ∈ Finset.Icc hm (d_hi + 1),
+          (Us h).card = M ∨ ∀ v : Fin N, (deleteVertsEdges H (Us h)).degree v ≤ h - 1) ∧
+        (∀ h₀ ∈ Finset.Icc hm (d_hi + 1), (h₀ - 1) * (Us h₀).card +
+          (∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card) + (deleteVertsEdges H (Us h₀)).edgeSet.ncard ≤ H.edgeSet.ncard) by
+    exact this (d_hi + 1 - h_min) h_min h1 (by omega)
+  intro k
+  induction k with
+  | zero =>
+    intro hm _ heq
+    have hhm : hm = d_hi + 1 := by omega
+    subst hhm
+    refine ⟨fun _ => ∅, rfl, Nat.zero_le _, fun _ h => by simp at h, fun _ _ => Finset.Subset.rfl, fun h hh => Or.inr (fun v => ?_), ?_⟩
+    · have hh_eq : h = d_hi + 1 := by have := Finset.mem_Icc.mp hh; omega
+      subst hh_eq; rw [deleteVertsEdges_empty]; have := hHdeg v; omega
+    · intro h₀ hh₀
+      have hh₀_eq : h₀ = d_hi + 1 := by have := Finset.mem_Icc.mp hh₀; omega
+      subst hh₀_eq
+      rw [Finset.Icc_eq_empty (by omega : ¬ d_hi + 1 ≤ d_hi)]; simp [deleteVertsEdges_empty]
+  | succ k ih =>
+    intro hm h1 heq
+    obtain ⟨Us', hUtop, hUleM, hUpos, hUmono, hUdeg, hUe⟩ := ih (hm + 1) (by omega) (by omega)
+    set H_cur := deleteVertsEdges H (Us' (hm + 1))
+    obtain ⟨U_step, hstep_le, hstep_pos, hstep_e, hstep_end⟩ :=
+      greedy_peel_deg_ge H_cur (d_min := hm) (by omega) (M - (Us' (hm + 1)).card)
+    have hdisj_step : Disjoint U_step (Us' (hm + 1)) := by
+      refine Finset.disjoint_left.mpr (fun v hv1 hv2 => ?_)
+      have hpos := hstep_pos v hv1
+      have h0 : H_cur.degree v = 0 := by
+        rw [← H_cur.card_neighborFinset_eq_degree, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
+        intro w hw; rw [mem_neighborFinset] at hw; exact hw.2.1 hv2
+      omega
+    let Us : ℕ → Finset (Fin N) := fun h => if h = hm then U_step ∪ Us' (hm + 1) else Us' h
+    have hdel_eq : deleteVertsEdges H (U_step ∪ Us' (hm + 1)) = deleteVertsEdges H_cur U_step := by
+      ext x y; simp only [H_cur, deleteVertsEdges, Finset.mem_union, not_or]; tauto
+    have hcard_hm : (Us hm).card = U_step.card + (Us' (hm + 1)).card := by
+      simp only [Us, ↓reduceIte, Finset.card_union_of_disjoint hdisj_step]
+    refine ⟨Us, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · dsimp only [Us]; rw [if_neg (by omega)]; exact hUtop
+    · omega
+    · intro v hv
+      simp only [Us, ↓reduceIte, Finset.mem_union] at hv
+      exact hv.elim (fun h => (hstep_pos v h).trans (degree_le_of_le (deleteVertsEdges_le H _)))
+        (hUpos v)
+    · intro h hh
+      have hhI := Finset.mem_Icc.mp hh
+      by_cases hheq : h = hm
+      · subst hheq; dsimp only [Us]; rw [if_pos rfl, if_neg (by omega)]; exact Finset.subset_union_right
+      · dsimp only [Us]; rw [if_neg hheq, if_neg (by omega)]
+        exact hUmono h (Finset.mem_Icc.mpr ⟨by omega, hhI.2⟩)
+    · intro h hh
+      have hhI := Finset.mem_Icc.mp hh
+      by_cases hheq : h = hm
+      · subst hheq
+        rcases hstep_end with hcard | hdeg
+        · exact Or.inl (by omega)
+        · refine Or.inr (fun v => ?_)
+          have hEqG : deleteVertsEdges H (Us h) = deleteVertsEdges H_cur U_step := by
+            simp only [Us, ↓reduceIte]; exact hdel_eq
+          exact hEqG ▸ hdeg v
+      · have hEqU : Us h = Us' h := by simp only [Us, hheq, ↓reduceIte]
+        rw [hEqU]
+        exact hUdeg h (Finset.mem_Icc.mpr ⟨by omega, hhI.2⟩)
+    · intro h₀ hh₀; have hh₀I := Finset.mem_Icc.mp hh₀
+      by_cases hheq : h₀ = hm
+      · subst hheq
+        have hUe1 := hUe (h₀ + 1) (Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩)
+        have hsum_split : ∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card =
+            (Us h₀).card + ∑ v ∈ Finset.Icc (h₀ + 1) d_hi, (Us' v).card := by
+          rw [show Finset.Icc h₀ d_hi = insert h₀ (Finset.Icc (h₀ + 1) d_hi) by ext v; simp; omega,
+              Finset.sum_insert (by simp)]
+          congr 1; exact Finset.sum_congr rfl fun v hv => by
+            have := (Finset.mem_Icc.mp hv).1; simp only [Us, show v ≠ h₀ by omega, ↓reduceIte]
+        have hEqG : deleteVertsEdges H (Us h₀) = deleteVertsEdges H_cur U_step := by
+          simp only [Us, ↓reduceIte]; exact hdel_eq
+        rw [hsum_split, hEqG, hcard_hm]
+        have hmul1 : (h₀ - 1) * (U_step.card + (Us' (h₀ + 1)).card) + (U_step.card + (Us' (h₀ + 1)).card) =
+            h₀ * U_step.card + h₀ * (Us' (h₀ + 1)).card := by
+          rw [← Nat.add_one_mul, show h₀ - 1 + 1 = h₀ by omega, Nat.mul_add]
+        rw [show h₀ + 1 - 1 = h₀ by omega] at hUe1
+        linarith only [hUe1, hstep_e, hmul1]
+      · have hsum_eq : ∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card = ∑ v ∈ Finset.Icc h₀ d_hi, (Us' v).card :=
+          Finset.sum_congr rfl fun v hv => by
+            have := (Finset.mem_Icc.mp hv).1; simp only [Us, show v ≠ hm by omega, ↓reduceIte]
+        simpa only [Us, hheq, ↓reduceIte, hsum_eq] using hUe h₀ (Finset.mem_Icc.mpr ⟨by omega, hh₀I.2⟩)
+
+theorem capped_greedy_peel_all_cutoffs {N : ℕ} (H : SimpleGraph (Fin N)) {h_min d_hi : ℕ}
+    (h1 : 2 ≤ h_min) (hle : h_min ≤ d_hi + 1)
+    (hHdeg : ∀ v : Fin N, H.degree v ≤ d_hi) (M : ℕ) :
+    ∃ Us : ℕ → Finset (Fin N),
+      Us (d_hi + 1) = ∅ ∧
+      (Us h_min).card ≤ M ∧
+      (∀ h ∈ Finset.Icc h_min d_hi, Us (h + 1) ⊆ Us h) ∧
+      (∀ h ∈ Finset.Icc h_min (d_hi + 1),
+        (Us h).card = M ∨ ∀ v : Fin N, (deleteVertsEdges H (Us h)).degree v ≤ h - 1) ∧
+      (∀ h₀ ∈ Finset.Icc h_min (d_hi + 1),
+        (h₀ - 1) * (Us h₀).card + (∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card) +
+          (deleteVertsEdges H (Us h₀)).edgeSet.ncard ≤ H.edgeSet.ncard) := by
+  obtain ⟨Us, top, cap, _, mono, deg, edges⟩ := capped_greedy_peel_supported H h1 hle hHdeg M
+  exact ⟨Us, top, cap, mono, deg, edges⟩
+
+lemma uncapped_greedy_peel_downwards {N : ℕ} (H : SimpleGraph (Fin N)) {h_min d_hi : ℕ}
+    (h1 : 2 ≤ h_min) (hle : h_min ≤ d_hi + 1) (hHdeg : ∀ w : Fin N, H.degree w ≤ d_hi) :
+    ∃ Us : ℕ → Finset (Fin N),
+      Us (d_hi + 1) = ∅ ∧
+      (∀ v ∈ Us h_min, 1 ≤ H.degree v) ∧
+      (∀ v ∈ Finset.Icc h_min d_hi, Us (v + 1) ⊆ Us v) ∧
+      (∀ v ∈ Finset.Icc h_min (d_hi + 1), ∀ w : Fin N, (deleteVertsEdges H (Us v)).degree w ≤ v - 1) ∧
+      (∀ h₀ ∈ Finset.Icc h_min (d_hi + 1),
+        (h₀ - 1) * (Us h₀).card + (∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card) +
+          (deleteVertsEdges H (Us h₀)).edgeSet.ncard ≤ H.edgeSet.ncard) := by
+  obtain ⟨Us, top, _, pos, mono, deg, bound⟩ := capped_greedy_peel_supported H h1 hle hHdeg (N + 1)
+  refine ⟨Us, top, pos, mono, ?_, bound⟩
+  intro v hv
+  exact (deg v hv).resolve_left (by
+    have le : (Us v).card ≤ N := (Finset.card_le_univ _).trans_eq (by simp)
+    omega)
 
 /-- Greedy downward degree peeling from `d_hi` down to `h_min`:
 produces nested vertex sets `Us h` (`h_min ≤ h ≤ d_hi + 1`) with `Us (d_hi + 1) = ∅`,
@@ -25,82 +160,8 @@ lemma greedy_peel_downwards {N : ℕ} (H : SimpleGraph (Fin N)) {h_min d_hi : �
       (∀ h ∈ Finset.Icc h_min (d_hi + 1), ∀ v : Fin N, (deleteVertsEdges H (Us h)).degree v ≤ h - 1) ∧
       (h_min - 1) * (Us h_min).card + (∑ h ∈ Finset.Icc h_min d_hi, (Us h).card) +
         (deleteVertsEdges H (Us h_min)).edgeSet.ncard ≤ H.edgeSet.ncard := by
-  suffices ∀ k : ℕ, ∀ h_min : ℕ, 2 ≤ h_min → h_min + k = d_hi + 1 →
-      ∃ Us : ℕ → Finset (Fin N),
-        Us (d_hi + 1) = ∅ ∧
-        (∀ u ∈ Us h_min, 1 ≤ H.degree u) ∧
-        (∀ h ∈ Finset.Icc h_min d_hi, Us (h + 1) ⊆ Us h) ∧
-        (∀ h ∈ Finset.Icc h_min (d_hi + 1), ∀ v : Fin N, (deleteVertsEdges H (Us h)).degree v ≤ h - 1) ∧
-        (h_min - 1) * (Us h_min).card + (∑ h ∈ Finset.Icc h_min d_hi, (Us h).card) +
-          (deleteVertsEdges H (Us h_min)).edgeSet.ncard ≤ H.edgeSet.ncard by
-    exact this (d_hi + 1 - h_min) h_min h1 (by omega)
-  intro k
-  induction k with
-  | zero =>
-    intro h_min _ heq
-    have hhm : h_min = d_hi + 1 := by omega
-    subst hhm
-    refine ⟨fun _ => ∅, rfl, fun _ h => by simp at h, fun _ _ => Finset.Subset.rfl, fun h hh v => ?_, ?_⟩
-    · have hh_eq : h = d_hi + 1 := by have := Finset.mem_Icc.mp hh; omega
-      subst hh_eq; rw [deleteVertsEdges_empty]; have := hHdeg v; omega
-    · simp [deleteVertsEdges_empty]
-  | succ k ih =>
-    intro h_min h1 heq
-    obtain ⟨Us', hUtop, hUpos', hUmono, hUdeg, hUe⟩ := ih (h_min + 1) (by omega) (by omega)
-    set H_cur := deleteVertsEdges H (Us' (h_min + 1))
-    obtain ⟨U_step, _, hstep_pos, hstep_e, hstep_end⟩ := greedy_peel_deg_ge H_cur (d_min := h_min) (by omega) (N + 1)
-    have hstep_deg : ∀ v : Fin N, (deleteVertsEdges H_cur U_step).degree v ≤ h_min - 1 := by
-      rcases hstep_end with hcard | hdeg
-      · exfalso; have : U_step.card ≤ N := le_trans (Finset.card_le_univ U_step) (by simp); omega
-      · exact hdeg
-    have hdisj_step : Disjoint U_step (Us' (h_min + 1)) := by
-      refine Finset.disjoint_left.mpr (fun v hv1 hv2 => ?_)
-      have hpos := hstep_pos v hv1
-      have h0 : H_cur.degree v = 0 := by
-        rw [← H_cur.card_neighborFinset_eq_degree, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
-        intro w hw; rw [mem_neighborFinset] at hw; exact hw.2.1 hv2
-      omega
-    let Us : ℕ → Finset (Fin N) := fun h => if h = h_min then U_step ∪ Us' (h_min + 1) else Us' h
-    have hdel_eq : deleteVertsEdges H (U_step ∪ Us' (h_min + 1)) = deleteVertsEdges H_cur U_step := by
-      ext x y; simp only [H_cur, deleteVertsEdges, Finset.mem_union, not_or]; tauto
-    refine ⟨Us, ?_, ?_, ?_, ?_, ?_⟩
-    · dsimp only [Us]; rw [if_neg (by omega)]; exact hUtop
-    · intro u hu; dsimp only [Us] at hu; rw [if_pos rfl] at hu
-      rcases Finset.mem_union.mp hu with h1' | h2'
-      · exact le_trans (hstep_pos u h1') (degree_le_of_le (deleteVertsEdges_le H _))
-      · exact hUpos' u h2'
-    · intro h hh
-      have hhI := Finset.mem_Icc.mp hh
-      by_cases hheq : h = h_min
-      · subst hheq; dsimp only [Us]; rw [if_pos rfl, if_neg (by omega)]; exact Finset.subset_union_right
-      · dsimp only [Us]; rw [if_neg hheq, if_neg (by omega)]
-        exact hUmono h (Finset.mem_Icc.mpr ⟨by omega, hhI.2⟩)
-    · intro h hh v
-      have hhI := Finset.mem_Icc.mp hh
-      by_cases hheq : h = h_min
-      · subst hheq
-        have hEqG : deleteVertsEdges H (Us h) = deleteVertsEdges H_cur U_step := by
-          simp only [Us, ↓reduceIte]; exact hdel_eq
-        exact hEqG ▸ hstep_deg v
-      · have hEqG : deleteVertsEdges H (Us h) = deleteVertsEdges H (Us' h) := by
-          simp only [Us, hheq, ↓reduceIte]
-        exact hEqG ▸ hUdeg h (Finset.mem_Icc.mpr ⟨by omega, hhI.2⟩) v
-    · dsimp only [Us]; rw [if_pos rfl, hdel_eq, Finset.card_union_of_disjoint hdisj_step]
-      have hsum_split : ∑ h ∈ Finset.Icc h_min d_hi, (if h = h_min then U_step ∪ Us' (h_min + 1) else Us' h).card =
-          (U_step.card + (Us' (h_min + 1)).card) + ∑ h ∈ Finset.Icc (h_min + 1) d_hi, (Us' h).card := by
-        rw [show Finset.Icc h_min d_hi = insert h_min (Finset.Icc (h_min + 1) d_hi) by ext x; simp; omega,
-            Finset.sum_insert (by simp), if_pos rfl, Finset.card_union_of_disjoint hdisj_step]
-        congr 1; refine Finset.sum_congr rfl (fun h hh => ?_)
-        have := (Finset.mem_Icc.mp hh).1; rw [if_neg (by omega)]
-      rw [hsum_split]
-      have hmul1 : (h_min - 1) * (U_step.card + (Us' (h_min + 1)).card) =
-          (h_min - 1) * U_step.card + (h_min - 1) * (Us' (h_min + 1)).card := Nat.mul_add ..
-      have hmul2 : h_min * U_step.card = (h_min - 1) * U_step.card + U_step.card := by
-        rw [← Nat.add_one_mul]; congr 1; omega
-      have hmul3 : (h_min + 1 - 1) * (Us' (h_min + 1)).card =
-          (h_min - 1) * (Us' (h_min + 1)).card + (Us' (h_min + 1)).card := by
-        rw [← Nat.add_one_mul]; congr 1; omega
-      omega
+  obtain ⟨Us, top, pos, mono, deg, edges⟩ := uncapped_greedy_peel_downwards H h1 hle hHdeg
+  exact ⟨Us, top, pos, mono, deg, edges h_min (Finset.mem_Icc.mpr ⟨le_rfl, hle⟩)⟩
 
 private lemma bdry_pairs_le_bdryDef {N D : ℕ} {G : SimpleGraph (Fin N)}
     (hdeg : ∀ v : Fin N, G.degree v ≤ D) (K_star : Finset (Fin N)) :
@@ -308,95 +369,6 @@ lemma kstar_forced_absorb_bound {N D h_min : ℕ}
     have hhit_Th := hhit_le T_h
     dsimp only [k_h]; omega
   exact ⟨hIS_le, by omega, hbudget, hkh_lb⟩
-
-/-- Reusable star-forest extraction: if `c : (starForestL a).Copy R` keeps a subset `I_keep`
-of size `≥ a.length - q` whose star edges all lie in `R'`, then `starForestL (a.drop q) ⊑ R'`. -/
-lemma starForestL_copy_drop_of_keep {N : ℕ} {R R' : SimpleGraph (Fin N)}
-    {a : List ℕ} (ha : IsValidSeq a) (c : (starForestL a).Copy R)
-    {q : ℕ} {I_keep : Finset (Fin a.length)} (hcard : a.length - q ≤ I_keep.card)
-    (hkeep : ∀ i ∈ I_keep, ∀ l : Fin a[i], R'.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩)) :
-    starForestL (a.drop q) ⊑ R' := by
-  set b := a.drop q
-  have hblen : b.length = a.length - q := List.length_drop
-  set L := I_keep.sort (· ≤ ·)
-  have hLlen : L.length = I_keep.card := I_keep.length_sort (· ≤ ·)
-  have hndL := I_keep.sort_nodup (· ≤ ·)
-  have hidx_le : ∀ (j : Fin b.length), (L[j.val]'(by omega)).val ≤ q + j.val := by
-    intro j
-    have hstrict : L.Pairwise (· < ·) := by
-      have hP := I_keep.pairwise_sort (· ≤ ·)
-      rw [List.pairwise_iff_getElem] at hP ⊢
-      intro p' q' hp' hq' hpq
-      exact lt_of_le_of_ne (hP p' q' hp' hq' hpq) (fun hEq => by
-        have hfin : (⟨p', hp'⟩ : Fin L.length) = ⟨q', hq'⟩ := List.nodup_iff_injective_getElem.mp hndL hEq
-        exact Nat.ne_of_lt hpq (congrArg Fin.val hfin))
-    have haux : ∀ (M : List (Fin a.length)), M.Pairwise (· < ·) →
-        ∀ k (hk : k < M.length), (M[k]'hk).val + (M.length - 1 - k) ≤ a.length - 1 := by
-      intro M hM; induction M with
-      | nil => intro _ hk; simp at hk
-      | cons x xs ih =>
-        intro k hk; cases k with
-        | zero =>
-          cases xs with
-          | nil => simp; omega
-          | cons y' ys =>
-            have hxy : x.val < y'.val := (List.pairwise_cons.mp hM).1 y' (List.mem_cons_self ..)
-            have hih := ih (List.pairwise_cons.mp hM).2 0 (by simp)
-            simp only [List.length_cons, List.getElem_cons_zero] at hih ⊢; omega
-        | succ k' =>
-          have hih := ih (List.pairwise_cons.mp hM).2 k' (by simp at hk; omega)
-          simp only [List.length_cons, List.getElem_cons_succ] at hih ⊢; omega
-    have := haux L hstrict j.val (by omega); omega
-  have hge_deg : ∀ j : Fin b.length, b[j] ≤ a[L[j.val]'(by omega)] := fun j => by
-    have hlt : q + j.val < a.length := by have := j.isLt; omega
-    have heq : b[j] = a[q + j.val]'hlt := List.getElem_drop
-    rw [heq]
-    exact isValidSeq_antitone ha (show L[j.val]'(by omega) ≤ (⟨q + j.val, hlt⟩ : Fin a.length) from Fin.mk_le_mk.mpr (hidx_le j))
-  let f : (Σ i : Fin b.length, Fin (b[i] + 1)) → Fin N := fun x =>
-    c ⟨L[x.1.val]'(by omega), ⟨x.2.val, by have := hge_deg x.1; have := x.2.isLt; omega⟩⟩
-  refine ⟨{ toHom := ⟨f, ?_⟩, injective' := ?_ }⟩
-  · rintro ⟨i1, j1⟩ ⟨i2, j2⟩ hadj
-    have hi1lt : i1.val < L.length := by have := i1.isLt; omega
-    have hmem : L[i1.val]'hi1lt ∈ I_keep :=
-      (I_keep.mem_sort (· ≤ ·)).mp (List.getElem_mem hi1lt)
-    rcases hadj with ⟨hne, ⟨rfl, h0 | h0⟩ | ⟨h1, h0 | h0⟩⟩
-    · dsimp only at h0
-      have hj2pos : 0 < j2.val := Nat.pos_of_ne_zero (fun h => hne (Sigma.ext rfl (heq_of_eq (Fin.ext (h0.trans h.symm)))))
-      let l : Fin a[L[i1.val]'hi1lt] := ⟨j2.val - 1, by have := hge_deg i1; have hlt : j2.val < b[i1] + 1 := j2.isLt; omega⟩
-      have hadj' := hkeep _ hmem l
-      have heq1 : f ⟨i1, j1⟩ = c ⟨L[i1.val]'hi1lt, 0⟩ := by dsimp only [f]; congr 2; exact Fin.ext h0
-      have heq2 : f ⟨i1, j2⟩ = c ⟨L[i1.val]'hi1lt, l.succ⟩ := by dsimp only [f, l]; congr 2; exact Fin.ext (by simp; omega)
-      rw [heq1, heq2]; exact hadj'
-    · dsimp only at h0
-      have hj1pos : 0 < j1.val := Nat.pos_of_ne_zero (fun h => hne (Sigma.ext rfl (heq_of_eq (Fin.ext (h.trans h0.symm)))))
-      let l : Fin a[L[i1.val]'hi1lt] := ⟨j1.val - 1, by have := hge_deg i1; omega⟩
-      have hadj' := (hkeep _ hmem l).symm
-      have heq1 : f ⟨i1, j1⟩ = c ⟨L[i1.val]'hi1lt, l.succ⟩ := by dsimp only [f, l]; congr 2; exact Fin.ext (by simp; omega)
-      have heq2 : f ⟨i1, j2⟩ = c ⟨L[i1.val]'hi1lt, 0⟩ := by dsimp only [f]; congr 2; exact Fin.ext h0
-      rw [heq1, heq2]; exact hadj'
-    · dsimp only at h1 h0; subst h1
-      have hj1pos : 0 < j1.val := Nat.pos_of_ne_zero (fun h => hne (Sigma.ext rfl (heq_of_eq (Fin.ext (h.trans h0.symm)))))
-      let l : Fin a[L[i2.val]'hi1lt] := ⟨j1.val - 1, by have := hge_deg i2; omega⟩
-      have hadj' := (hkeep _ hmem l).symm
-      have heq1 : f ⟨i2, j1⟩ = c ⟨L[i2.val]'hi1lt, l.succ⟩ := by dsimp only [f, l]; congr 2; exact Fin.ext (by simp; omega)
-      have heq2 : f ⟨i2, j2⟩ = c ⟨L[i2.val]'hi1lt, 0⟩ := by dsimp only [f]; congr 2; exact Fin.ext h0
-      rw [heq1, heq2]; exact hadj'
-    · dsimp only at h1 h0; subst h1
-      have hj2pos : 0 < j2.val := Nat.pos_of_ne_zero (fun h => hne (Sigma.ext rfl (heq_of_eq (Fin.ext (h0.trans h.symm)))))
-      let l : Fin a[L[i2.val]'hi1lt] := ⟨j2.val - 1, by have := hge_deg i2; omega⟩
-      have hadj' := hkeep _ hmem l
-      have heq1 : f ⟨i2, j1⟩ = c ⟨L[i2.val]'hi1lt, 0⟩ := by dsimp only [f]; congr 2; exact Fin.ext h0
-      have heq2 : f ⟨i2, j2⟩ = c ⟨L[i2.val]'hi1lt, l.succ⟩ := by dsimp only [f, l]; congr 2; exact Fin.ext (by simp; omega)
-      rw [heq1, heq2]; exact hadj'
-  · rintro ⟨i1, j1⟩ ⟨i2, j2⟩ hEq
-    have hsig := Sigma.ext_iff.mp (c.injective hEq)
-    have hfin : (⟨i1.val, by have := i1.isLt; omega⟩ : Fin L.length) = ⟨i2.val, by have := i2.isLt; omega⟩ :=
-      List.nodup_iff_injective_getElem.mp hndL hsig.1
-    have h1 : i1 = i2 := Fin.ext (by have := congrArg Fin.val hfin; simpa using this)
-    subst h1
-    refine Sigma.ext rfl (heq_of_eq (Fin.ext ?_))
-    have h2 := eq_of_heq hsig.2
-    have := congrArg Fin.val h2; simpa using this
 
 /-- Pure arithmetic Forced-Absorption deduction for `|I_K| ≤ k_K` (both `r = 0` and `r ≥ 1`). -/
 lemma kstar_IK_le_kK {D h_min w_star r b_star I_K_card : ℕ}

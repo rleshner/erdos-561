@@ -21,12 +21,6 @@ private lemma budget_single_slice {W Δ w s y c : ℕ}
   let c := w.w_star + 1 - w.a'.length
   min (c - excessSum w.a') (min ((w.w_star + 1 + c) / (h + 1) - c) (countGe w.b' h - c))
 
-theorem fitBdry_open_budget_cost_eq {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀) (h : ℕ) :
-    fitBdry_open_budget_cost w h =
-      min (w.w_star+1-w.a'.length-excessSum w.a')
-        (min ((w.w_star+1+(w.w_star+1-w.a'.length))/(h+1) - (w.w_star+1-w.a'.length))
-          (countGe w.b' h-(w.w_star+1-w.a'.length))) := rfl
-
 private lemma budget_per_layer {W Δ c y q τ E : ℕ}
     (hs : W + c ≤ Δ + y) (hA : y ≤ (2*c-E) + τ) (hB : y ≤ q + τ) :
     W ≤ Δ + τ + min (c-E) (min (q-c) (y-c)) := by

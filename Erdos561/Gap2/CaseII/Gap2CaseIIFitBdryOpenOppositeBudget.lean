@@ -235,62 +235,6 @@ theorem fitBdry_double_matching_budget {c : CaseIICtx} {j k : ℕ} (top : CaseII
   have total := sum_le_sum (s := Icc 2 c.D) (fun h _ => term h)
   linarith only [total,budget]
 
-/-- If the two original counts at height two fit under the baseline, the extracted family pays
-the entire first layer and releases one additional unit per orientation. -/
-theorem fitBdry_double_mixed_budget {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (raw : countGe c.n 2+countGe c.m 2 ≤ c.d+c.Δ+1)
-    (budget : max w.w_star (2*w.b_star-2) + max v.w_star (2*v.b_star-2) ≤
-      2*(c.Bonus+(∑ h ∈ Icc 2 c.D, (c.Δ-layerW c.F h))+2)) : c.Goal := by
-  classical
-  let I := Icc 2 c.D
-  let Z := I.filter (fun h => ¬IsZOCovered c h)
-  have charged := combined_endpoint_sum w v o p Z (fun h hh => by
-    obtain ⟨hi,hn⟩ := mem_filter.mp hh
-    refine ⟨(mem_Icc.mp hi).1,hn,?_⟩
-    by_cases pay : fitBdryEndpointPays w h
-    · exact Or.inl pay
-    right
-    have shrt {t : CaseIICtx} {J : ℕ} (x : TrappedWitness t J) (ox : FitBdryOneFitOverflow x) :
-        x.a'.length ≤ x.w_star := by
-      linarith only [ox.hfitA,x.hK_card,Nat.zero_le (excessSum x.a')]
-    have h1 := (by decide : 1≤2).trans (mem_Icc.mp hi).1
-    have leftLt := fitBdry_match_violation_low_counts top.hk0 w (shrt w o) h1 (.inr raw)
-      (lt_of_not_ge pay)
-    by_contra bad
-    have cap : countGe c.swap.n 2+countGe c.swap.m 2 ≤ c.swap.d+c.swap.Δ+1 :=
-      (Nat.add_comm ..).le.trans raw
-    have rightLt := fitBdry_match_violation_low_counts top.swap.hk0 v (shrt v p) h1 (.inr cap)
-      (lt_of_not_ge bad)
-    exact Nat.lt_asymm leftLt rightLt)
-  let cost := fun h => if h ∈ Z then fitBdryEndpointDebit c h else 0
-  apply fitBdry_open_zero_debits cost
-  · intro h hi hn
-    have hz : h∈Z := mem_filter.mpr ⟨hi,hn⟩
-    simp only [cost,if_pos hz,fitBdryEndpointDebit]
-    omega
-  · have total := filtered_debit_sum c I Z (filter_subset ..)
-    change (∑ h ∈ I, cost h) ≤ _
-    rw [show (∑ h ∈ I, cost h) = _ from total]
-    have short {t : CaseIICtx} {J : ℕ} (x : TrappedWitness t J) (ox : FitBdryOneFitOverflow x) :
-        1 ≤ x.w_star+1-x.a'.length := by
-      have len : x.a'.length ≤ x.w_star := by linarith only [ox.hfitA,x.hK_card,Nat.zero_le (excessSum x.a')]
-      omega
-    linarith only [charged,budget,short w o,short v p]
-
-/-- With one component the original two-star counts always fit under the baseline. -/
-theorem fitBdry_double_single_budget {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v) (single : c.Ks.length=1)
-    (budget : w.w_star ≤ c.Bonus+(∑ h ∈ Icc 2 c.D, (c.Δ-layerW c.F h))+2) : c.Goal := by
-  apply fitBdry_double_mixed_budget top w v o p (fitBdry_match_opposite_original top w v o p single)
-  have same : v.w_star=w.w_star := congrArg (fun n : ℕ => n/2)
-    (le_antisymm (o.hK_max _ v.hK) (p.hK_max _ w.hK))
-  simp only [fitBdry_single_boundary_zero top w single,fitBdry_single_boundary_zero top.swap v single,
-    Nat.mul_zero,Nat.zero_sub,Nat.max_zero,same]
-  linarith only [budget]
-
 /-- Adding the anchor makes the set nonempty even when every high row has a degree-split bound. -/
 private theorem endpoint_sum_three {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
     (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (j3 : 3≤j) (P : Finset ℕ)
@@ -418,17 +362,5 @@ theorem fitBdry_blue_split_budget {c : CaseIICtx} {j : ℕ} (top : CaseIITopData
     (budget : w.w_star ≤ 2*(c.Bonus+(c.Δ+tauAB c.H 0 1-layerW c.F 2)+
       (∑ h ∈ Icc 3 c.D, fitBdrySplitSlack c h)+1)) : c.Goal :=
   fitBdry_blue_split_budget_or top w o hno trigger (.inl budget)
-
-theorem fitBdry_blue_matching_budget {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w)
-    (hno : ∀ h ∈ c.T, ¬IsZOCovered c h → ∀ z : TrappedWitness c h, z.v ≠ 1)
-    (trigger : gap2Q w.w_star w.b_star 2 < countGe w.b' 2)
-    (budget : w.w_star ≤ 2*(c.Bonus+(c.Δ+tauAB c.H 0 1-layerW c.F 2)+
-      (∑ h ∈ Icc 3 c.D, (c.Δ-layerW c.F h))+1)) : c.Goal := by
-  apply fitBdry_blue_split_budget top w o hno trigger
-  have le := sum_le_sum (s:=Icc 3 c.D) (fun h _ =>
-    (Nat.sub_le_sub_right (Nat.le_add_right c.Δ (tauAB c.H 0 (h-1))) _).trans
-      (fitBdry_split_slack (c:=c) (h:=h) (Nat.zero_add (h-1))))
-  linarith only [budget,le]
 
 end Erdos561

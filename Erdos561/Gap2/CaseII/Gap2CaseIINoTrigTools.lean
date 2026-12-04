@@ -1,7 +1,7 @@
 module
 
 public import Erdos561.Gap2.Arith.Gap2CaseIINoTrigLowArith
-public import Erdos561.Gap2.CaseII.Gap2CaseIIM1PeelExt
+public import Erdos561.Gap2.CaseII.Gap2CaseIIM1Peel
 public import Erdos561.Gap2.CaseII.Gap2CaseIINoTrigSingle
 public import Erdos561.Gap2.CaseII.Gap2CaseIITransfer
 
@@ -57,64 +57,17 @@ lemma witness_multi_smart_full {ctx : CaseIICtx} (htop : CaseIITopData ctx) {h :
   · let Ks₂ := (ctx.Ks.toFinset.erase w.K_star) \ w.Ks₁
     let Q₁ := ∑ K ∈ w.Ks₁, (K.card + bdryDef ctx.G ctx.D K) / (w.u + 1)
     let Q₂ := ∑ K ∈ Ks₂, (K.card + bdryDef ctx.G ctx.D K) / (w.v + 1)
-    have hQ_le_w : ∀ K ∈ ctx.Ks, ∀ d, 2 ≤ d → (K.card + bdryDef ctx.G ctx.D K) / (d + 1) ≤ K.card / 2 := by
-      intro K hKm d hd
-      have hKb := ctx.hK_bounds hKm; have hodd := ctx.hodd K hKm
-      have h1 : (K.card + bdryDef ctx.G ctx.D K) / (d + 1) ≤ (2 * (K.card / 2) + 1 + bdryDef ctx.G ctx.D K) / 3 := by
-        rw [← hodd]; exact Nat.div_le_div_left (by omega) (by omega)
-      have h3 := Nat.mul_div_le (2 * (K.card / 2) + 1 + bdryDef ctx.G ctx.D K) 3
-      omega
-    have hQ₁_le : Q₁ ≤ w.W₁ := Finset.sum_le_sum (fun K hK =>
-      hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (w.hKs₁ hK))) w.u hu2)
-    have hQ₂_le : Q₂ ≤ w.W₂ := Finset.sum_le_sum (fun K hK =>
-      hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (Finset.mem_sdiff.mp hK).1)) w.v hv2)
+    have gains := component_partition_gain ctx w.hK w.hKs₁ hu2 hv2
+    have hQ₁_le : Q₁ ≤ w.W₁ := gains.1
+    have hQ₂_le : Q₂ ≤ w.W₂ := gains.2.1
     let G_R := w.W₁ - Q₁
     let G_B := w.W₂ - Q₂
     have hK₂_gap : ∀ K₂ ∈ ctx.Ks, K₂ ≠ w.K_star →
-        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G_R + G_B := by
-      intro K₂ hK₂m hne
-      have hK₂e : K₂ ∈ ctx.Ks.toFinset.erase w.K_star := Finset.mem_erase.mpr ⟨hne, List.mem_toFinset.mpr hK₂m⟩
-      have hodd2 := ctx.hodd K₂ hK₂m
-      by_cases hK₂1 : K₂ ∈ w.Ks₁
-      · have he1 := Finset.add_sum_erase w.Ks₁ (fun K => K.card / 2) hK₂1
-        have he2 := Finset.add_sum_erase w.Ks₁ (fun K => (K.card + bdryDef ctx.G ctx.D K) / (w.u + 1)) hK₂1
-        have hrest := Finset.sum_le_sum (s := w.Ks₁.erase K₂)
-          (f := fun K => (K.card + bdryDef ctx.G ctx.D K) / (w.u + 1)) (g := fun K => K.card / 2)
-          (fun K hK => hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (w.hKs₁ (Finset.mem_of_mem_erase hK)))) w.u hu2)
-        have hdiv : (K₂.card + bdryDef ctx.G ctx.D K₂) / (w.u + 1) ≤
-            (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 := by
-          rw [← hodd2]; exact Nat.div_le_div_left (by omega) (by omega)
-        dsimp only [G_R, TrappedWitness.W₁, Q₁]; omega
-      · have hK₂2 : K₂ ∈ Ks₂ := Finset.mem_sdiff.mpr ⟨hK₂e, hK₂1⟩
-        have he1 := Finset.add_sum_erase Ks₂ (fun K => K.card / 2) hK₂2
-        have he2 := Finset.add_sum_erase Ks₂ (fun K => (K.card + bdryDef ctx.G ctx.D K) / (w.v + 1)) hK₂2
-        have hrest := Finset.sum_le_sum (s := Ks₂.erase K₂)
-          (f := fun K => (K.card + bdryDef ctx.G ctx.D K) / (w.v + 1)) (g := fun K => K.card / 2)
-          (fun K hK => hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (Finset.mem_sdiff.mp (Finset.mem_of_mem_erase hK)).1)) w.v hv2)
-        have hdiv : (K₂.card + bdryDef ctx.G ctx.D K₂) / (w.v + 1) ≤
-            (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 := by
-          rw [← hodd2]; exact Nat.div_le_div_left (by omega) (by omega)
-        dsimp only [G_B, TrappedWitness.W₂, Q₂, Ks₂] at he1 he2 hrest ⊢; omega
-    have hb_G : w.b_star ≤ 6 * (G_R + G_B) + 1 := by
-      have hcard_er : 1 ≤ (ctx.Ks.toFinset.erase w.K_star).card := by
-        rw [Finset.card_erase_of_mem (List.mem_toFinset.mpr w.hK), List.toFinset_card_of_nodup ctx.hnd]; omega
-      obtain ⟨K₂, hK₂e⟩ := Finset.card_pos.mp (by omega : 0 < (ctx.Ks.toFinset.erase w.K_star).card)
-      have hK₂m : K₂ ∈ ctx.Ks := List.mem_toFinset.mp (Finset.mem_of_mem_erase hK₂e)
-      have hne : K₂ ≠ w.K_star := (Finset.mem_erase.mp hK₂e).1
-      have hKb1 := ctx.hK_bounds w.hK; have hKb2 := ctx.hK_bounds hK₂m
-      have hwb := (w_sub_q2_of_b ctx.hD5 hKb1.1 hKb2.2.2.2 hKb2.1).2
-      have hgap := hK₂_gap K₂ hK₂m hne
-      dsimp only [TrappedWitness.b_star] at *; omega
+        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G_R + G_B := gains.2.2.1
+    have hb_G : w.b_star ≤ 6 * (G_R + G_B) + 1 := gains.2.2.2 hKs2
     have hbf : ∀ K ∈ ctx.Ks, ∑ x ∈ K, (delIntEdgesList ctx.G ctx.Ks).degree x ≤ bdryDef ctx.G ctx.D K :=
       fun K hKm => sum_degree_delIntEdgesList_le_bdryDef hKm (ctx.hcomp K hKm)
-    have hca : countGe w.a w.u = w.W₁ + w.x_u := by
-      have h1 := ns_countGe_drop_antitone w.ha.2.2 w.W₁ w.u
-      have h2 : 2 ≤ w.x_u := by have := w.hxu_lo; dsimp only [TrappedWitness.x_u, TrappedWitness.a', TrappedWitness.W₁]; omega
-      change w.x_u = countGe w.a w.u - w.W₁ at h1; omega
-    have hcb : countGe w.b w.v = w.W₂ + ctx.X.card + w.y_v := by
-      have h1 := ns_countGe_drop_antitone w.hb.2.2 (w.W₂ + ctx.X.card) w.v
-      have h2 : 2 ≤ w.y_v := w.hyv_lo
-      change w.y_v = countGe w.b w.v - (w.W₂ + ctx.X.card) at h1; omega
+    obtain ⟨hca, hcb⟩ := w.original_counts
     have hcbX : countGe (w.b.drop ctx.X.card) w.v = w.W₂ + w.y_v := by
       rw [ns_countGe_drop_antitone w.hb.2.2 ctx.X.card w.v, hcb]; omega
     refine ⟨G_R, G_B, Or.inr hb_G, hK₂_gap, ?_, ?_, ?_, ?_⟩
@@ -401,50 +354,13 @@ lemma witness_cross_trig_blue {ctx : CaseIICtx} (htop : CaseIITopData ctx) (hk0 
   · let Ks₂ := (ctx.Ks.toFinset.erase w₁.K_star) \ w₁.Ks₁
     let Q₁ := ∑ K ∈ w₁.Ks₁, (K.card + bdryDef ctx.G ctx.D K) / (u₂ + 1)
     let Q₂ := ∑ K ∈ Ks₂, (K.card + bdryDef ctx.G ctx.D K) / (v₂ + 1)
-    have hQ_le_w : ∀ K ∈ ctx.Ks, ∀ d, 2 ≤ d → (K.card + bdryDef ctx.G ctx.D K) / (d + 1) ≤ K.card / 2 := by
-      intro K hKm d hd
-      have hKb := ctx.hK_bounds hKm; have hodd := ctx.hodd K hKm
-      have h1 : (K.card + bdryDef ctx.G ctx.D K) / (d + 1) ≤ (2 * (K.card / 2) + 1 + bdryDef ctx.G ctx.D K) / 3 := by
-        rw [← hodd]; exact Nat.div_le_div_left (by omega) (by omega)
-      have h3 := Nat.mul_div_le (2 * (K.card / 2) + 1 + bdryDef ctx.G ctx.D K) 3; omega
-    have hQ₁_le : Q₁ ≤ w₁.W₁ := Finset.sum_le_sum (fun K hK =>
-      hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (w₁.hKs₁ hK))) u₂ hu2)
-    have hQ₂_le : Q₂ ≤ w₁.W₂ := Finset.sum_le_sum (fun K hK =>
-      hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (Finset.mem_sdiff.mp hK).1)) v₂ hv2)
+    have gains := component_partition_gain ctx w₁.hK w₁.hKs₁ hu2 hv2
+    have hQ₁_le : Q₁ ≤ w₁.W₁ := gains.1
+    have hQ₂_le : Q₂ ≤ w₁.W₂ := gains.2.1
     let G := (w₁.W₁ - Q₁) + (w₁.W₂ - Q₂)
     have hK₂_gap : ∀ K₂ ∈ ctx.Ks, K₂ ≠ w₁.K_star →
-        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G := by
-      intro K₂ hK₂m hne
-      have hK₂e : K₂ ∈ ctx.Ks.toFinset.erase w₁.K_star := Finset.mem_erase.mpr ⟨hne, List.mem_toFinset.mpr hK₂m⟩
-      have hodd2 := ctx.hodd K₂ hK₂m
-      by_cases hK₂1 : K₂ ∈ w₁.Ks₁
-      · have he1 := Finset.add_sum_erase w₁.Ks₁ (fun K => K.card / 2) hK₂1
-        have he2 := Finset.add_sum_erase w₁.Ks₁ (fun K => (K.card + bdryDef ctx.G ctx.D K) / (u₂ + 1)) hK₂1
-        have hrest := Finset.sum_le_sum (s := w₁.Ks₁.erase K₂)
-          (f := fun K => (K.card + bdryDef ctx.G ctx.D K) / (u₂ + 1)) (g := fun K => K.card / 2)
-          (fun K hK => hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (w₁.hKs₁ (Finset.mem_of_mem_erase hK)))) u₂ hu2)
-        have hdiv : (K₂.card + bdryDef ctx.G ctx.D K₂) / (u₂ + 1) ≤ (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 := by
-          rw [← hodd2]; exact Nat.div_le_div_left (by omega) (by omega)
-        dsimp only [G, TrappedWitness.W₁, Q₁]; omega
-      · have hK₂2 : K₂ ∈ Ks₂ := Finset.mem_sdiff.mpr ⟨hK₂e, hK₂1⟩
-        have he1 := Finset.add_sum_erase Ks₂ (fun K => K.card / 2) hK₂2
-        have he2 := Finset.add_sum_erase Ks₂ (fun K => (K.card + bdryDef ctx.G ctx.D K) / (v₂ + 1)) hK₂2
-        have hrest := Finset.sum_le_sum (s := Ks₂.erase K₂)
-          (f := fun K => (K.card + bdryDef ctx.G ctx.D K) / (v₂ + 1)) (g := fun K => K.card / 2)
-          (fun K hK => hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (Finset.mem_sdiff.mp (Finset.mem_of_mem_erase hK)).1)) v₂ hv2)
-        have hdiv : (K₂.card + bdryDef ctx.G ctx.D K₂) / (v₂ + 1) ≤ (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 := by
-          rw [← hodd2]; exact Nat.div_le_div_left (by omega) (by omega)
-        dsimp only [G, TrappedWitness.W₂, Q₂, Ks₂] at he1 he2 hrest ⊢; omega
-    have hb_G : w₁.b_star ≤ 6 * G + 1 := by
-      have hcard_er : 1 ≤ (ctx.Ks.toFinset.erase w₁.K_star).card := by
-        rw [Finset.card_erase_of_mem (List.mem_toFinset.mpr w₁.hK), List.toFinset_card_of_nodup ctx.hnd]; omega
-      obtain ⟨K₂, hK₂e⟩ := Finset.card_pos.mp (by omega : 0 < (ctx.Ks.toFinset.erase w₁.K_star).card)
-      have hK₂m : K₂ ∈ ctx.Ks := List.mem_toFinset.mp (Finset.mem_of_mem_erase hK₂e)
-      have hne : K₂ ≠ w₁.K_star := (Finset.mem_erase.mp hK₂e).1
-      have hKb1 := ctx.hK_bounds w₁.hK; have hKb2 := ctx.hK_bounds hK₂m
-      have hwb := (w_sub_q2_of_b ctx.hD5 hKb1.1 hKb2.2.2.2 hKb2.1).2
-      have hgap := hK₂_gap K₂ hK₂m hne
-      dsimp only [TrappedWitness.b_star] at *; omega
+        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G := gains.2.2.1
+    have hb_G : w₁.b_star ≤ 6 * G + 1 := gains.2.2.2 hKs2
     have hbf : ∀ K ∈ ctx.Ks, ∑ x ∈ K, (delIntEdgesList ctx.G ctx.Ks).degree x ≤ bdryDef ctx.G ctx.D K :=
       fun K hKm => sum_degree_delIntEdgesList_le_bdryDef hKm (ctx.hcomp K hKm)
     have hca : countGe w₁.a u₂ = w₁.W₁ + countGe w₁.a' u₂ := by
@@ -519,50 +435,13 @@ lemma witness_cross_trig_red {ctx : CaseIICtx} (htop : CaseIITopData ctx) (hk0 :
   · let Ks₂ := (ctx.Ks.toFinset.erase w₁.K_star) \ w₁.Ks₁
     let Q₁ := ∑ K ∈ w₁.Ks₁, (K.card + bdryDef ctx.G ctx.D K) / (u₂ + 1)
     let Q₂ := ∑ K ∈ Ks₂, (K.card + bdryDef ctx.G ctx.D K) / (v₂ + 1)
-    have hQ_le_w : ∀ K ∈ ctx.Ks, ∀ d, 2 ≤ d → (K.card + bdryDef ctx.G ctx.D K) / (d + 1) ≤ K.card / 2 := by
-      intro K hKm d hd
-      have hKb := ctx.hK_bounds hKm; have hodd := ctx.hodd K hKm
-      have h1 : (K.card + bdryDef ctx.G ctx.D K) / (d + 1) ≤ (2 * (K.card / 2) + 1 + bdryDef ctx.G ctx.D K) / 3 := by
-        rw [← hodd]; exact Nat.div_le_div_left (by omega) (by omega)
-      have h3 := Nat.mul_div_le (2 * (K.card / 2) + 1 + bdryDef ctx.G ctx.D K) 3; omega
-    have hQ₁_le : Q₁ ≤ w₁.W₁ := Finset.sum_le_sum (fun K hK =>
-      hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (w₁.hKs₁ hK))) u₂ hu2)
-    have hQ₂_le : Q₂ ≤ w₁.W₂ := Finset.sum_le_sum (fun K hK =>
-      hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (Finset.mem_sdiff.mp hK).1)) v₂ hv2)
+    have gains := component_partition_gain ctx w₁.hK w₁.hKs₁ hu2 hv2
+    have hQ₁_le : Q₁ ≤ w₁.W₁ := gains.1
+    have hQ₂_le : Q₂ ≤ w₁.W₂ := gains.2.1
     let G := (w₁.W₁ - Q₁) + (w₁.W₂ - Q₂)
     have hK₂_gap : ∀ K₂ ∈ ctx.Ks, K₂ ≠ w₁.K_star →
-        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G := by
-      intro K₂ hK₂m hne
-      have hK₂e : K₂ ∈ ctx.Ks.toFinset.erase w₁.K_star := Finset.mem_erase.mpr ⟨hne, List.mem_toFinset.mpr hK₂m⟩
-      have hodd2 := ctx.hodd K₂ hK₂m
-      by_cases hK₂1 : K₂ ∈ w₁.Ks₁
-      · have he1 := Finset.add_sum_erase w₁.Ks₁ (fun K => K.card / 2) hK₂1
-        have he2 := Finset.add_sum_erase w₁.Ks₁ (fun K => (K.card + bdryDef ctx.G ctx.D K) / (u₂ + 1)) hK₂1
-        have hrest := Finset.sum_le_sum (s := w₁.Ks₁.erase K₂)
-          (f := fun K => (K.card + bdryDef ctx.G ctx.D K) / (u₂ + 1)) (g := fun K => K.card / 2)
-          (fun K hK => hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (w₁.hKs₁ (Finset.mem_of_mem_erase hK)))) u₂ hu2)
-        have hdiv : (K₂.card + bdryDef ctx.G ctx.D K₂) / (u₂ + 1) ≤ (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 := by
-          rw [← hodd2]; exact Nat.div_le_div_left (by omega) (by omega)
-        dsimp only [G, TrappedWitness.W₁, Q₁]; omega
-      · have hK₂2 : K₂ ∈ Ks₂ := Finset.mem_sdiff.mpr ⟨hK₂e, hK₂1⟩
-        have he1 := Finset.add_sum_erase Ks₂ (fun K => K.card / 2) hK₂2
-        have he2 := Finset.add_sum_erase Ks₂ (fun K => (K.card + bdryDef ctx.G ctx.D K) / (v₂ + 1)) hK₂2
-        have hrest := Finset.sum_le_sum (s := Ks₂.erase K₂)
-          (f := fun K => (K.card + bdryDef ctx.G ctx.D K) / (v₂ + 1)) (g := fun K => K.card / 2)
-          (fun K hK => hQ_le_w K (List.mem_toFinset.mp (Finset.mem_of_mem_erase (Finset.mem_sdiff.mp (Finset.mem_of_mem_erase hK)).1)) v₂ hv2)
-        have hdiv : (K₂.card + bdryDef ctx.G ctx.D K₂) / (v₂ + 1) ≤ (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 := by
-          rw [← hodd2]; exact Nat.div_le_div_left (by omega) (by omega)
-        dsimp only [G, TrappedWitness.W₂, Q₂, Ks₂] at he1 he2 hrest ⊢; omega
-    have hb_G : w₁.b_star ≤ 6 * G + 1 := by
-      have hcard_er : 1 ≤ (ctx.Ks.toFinset.erase w₁.K_star).card := by
-        rw [Finset.card_erase_of_mem (List.mem_toFinset.mpr w₁.hK), List.toFinset_card_of_nodup ctx.hnd]; omega
-      obtain ⟨K₂, hK₂e⟩ := Finset.card_pos.mp (by omega : 0 < (ctx.Ks.toFinset.erase w₁.K_star).card)
-      have hK₂m : K₂ ∈ ctx.Ks := List.mem_toFinset.mp (Finset.mem_of_mem_erase hK₂e)
-      have hne : K₂ ≠ w₁.K_star := (Finset.mem_erase.mp hK₂e).1
-      have hKb1 := ctx.hK_bounds w₁.hK; have hKb2 := ctx.hK_bounds hK₂m
-      have hwb := (w_sub_q2_of_b ctx.hD5 hKb1.1 hKb2.2.2.2 hKb2.1).2
-      have hgap := hK₂_gap K₂ hK₂m hne
-      dsimp only [TrappedWitness.b_star] at *; omega
+        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G := gains.2.2.1
+    have hb_G : w₁.b_star ≤ 6 * G + 1 := gains.2.2.2 hKs2
     have hbf : ∀ K ∈ ctx.Ks, ∑ x ∈ K, (delIntEdgesList ctx.G ctx.Ks).degree x ≤ bdryDef ctx.G ctx.D K :=
       fun K hKm => sum_degree_delIntEdgesList_le_bdryDef hKm (ctx.hcomp K hKm)
     have hca : countGe w₁.a u₂ = w₁.W₁ + countGe w₁.a' u₂ := by

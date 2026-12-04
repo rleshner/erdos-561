@@ -21,6 +21,30 @@ noncomputable def compEdgeFinset {N : ℕ} (G : SimpleGraph (Fin N)) (C : G.Conn
     Finset (Sym2 (Fin N)) :=
   G.edgeFinset.filter (fun e => ∃ u ∈ C.supp, u ∈ e)
 
+/-- The edges in a component are exactly the edges of its induced graph. -/
+lemma compEdgeFinset_card_eq_induce {N : ℕ} (G : SimpleGraph (Fin N)) (C : G.ConnectedComponent) :
+    (compEdgeFinset G C).card = (G.induce C.supp).edgeFinset.card := by
+  classical
+  rw [← Finset.card_map (Function.Embedding.subtype (· ∈ C.supp)).sym2Map,
+    SimpleGraph.map_edgeFinset_induce]
+  congr 1
+  ext e
+  induction e using Sym2.ind with
+  | _ u v =>
+    simp only [compEdgeFinset, Finset.mem_filter, Finset.mem_inter, mem_edgeFinset, mem_edgeSet,
+      Finset.mk_mem_sym2_iff, Set.mem_toFinset, Sym2.mem_iff]
+    constructor
+    · rintro ⟨adj, w, hw, rfl | rfl⟩
+      · exact ⟨adj, hw, C.mem_supp_of_adj_mem_supp hw adj⟩
+      · exact ⟨adj, C.mem_supp_of_adj_mem_supp hw adj.symm, hw⟩
+    · rintro ⟨adj, hu, _⟩
+      exact ⟨adj, u, hu, Or.inl rfl⟩
+
+/-- A vertex has the same degree inside its connected component. -/
+lemma degree_induce_component {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj] (C : G.ConnectedComponent)
+    (v : C.supp) : (G.induce C.supp).degree v = G.degree v.1 :=
+  SimpleGraph.degree_induce_of_neighborSet_subset (fun _ adj => C.mem_supp_of_adj_mem_supp v.2 adj)
+
 lemma compEdgeFinset_pairwiseDisjoint {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset G.ConnectedComponent) :
     (S : Set G.ConnectedComponent).PairwiseDisjoint (compEdgeFinset G) := by
   intro C₁ _ C₂ _ hne; dsimp only [Function.onFun]; rw [Finset.disjoint_left]
@@ -62,38 +86,6 @@ lemma starForest_noniso_card_le {N s : ℕ} {R : SimpleGraph (Fin N)} [Decidable
   have hinj : Function.Injective (fun x : Σ i : Fin s, Fin (n i + 1) => c x) := fun x y hxy => c.injective hxy
   rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_sigma] at hcard
   simpa using hcard
-
-lemma starForest_edgeSet_ncard_le {N s : ℕ} {R : SimpleGraph (Fin N)}
-    {n : Fin s → ℕ} (h : (starForest s n).IsContained R) :
-    (∑ i : Fin s, n i) ≤ R.edgeSet.ncard := by
-  obtain ⟨c⟩ := h
-  let E : Finset (Sym2 (Fin N)) :=
-    (Finset.univ : Finset (Fin s)).biUnion (fun i =>
-      (Finset.univ : Finset (Fin (n i))).image (fun l => s(c ⟨i, 0⟩, c ⟨i, l.succ⟩)))
-  have hE_card : E.card = ∑ i : Fin s, n i := by
-    rw [Finset.card_biUnion]
-    · refine Finset.sum_congr rfl (fun i _ => ?_)
-      rw [Finset.card_image_of_injective]
-      · simp
-      · intro l₁ l₂ hEq
-        rw [Sym2.eq_iff] at hEq
-        rcases hEq with ⟨_, h2⟩ | ⟨h1, _⟩
-        · exact Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (c.injective h2)).2)
-        · exfalso; have := congrArg (fun x : Σ i : Fin s, Fin (n i + 1) => x.2.val) (c.injective h1); simp at this
-    · intro i₁ _ i₂ _ hne; dsimp only [Function.onFun]; rw [Finset.disjoint_left]
-      intro e h1 h2
-      rcases Finset.mem_image.mp h1 with ⟨l₁, _, rfl⟩
-      rcases Finset.mem_image.mp h2 with ⟨l₂, _, hEq⟩
-      rw [Sym2.eq_iff] at hEq
-      rcases hEq with ⟨ha, _⟩ | ⟨ha, _⟩ <;> exact hne (congrArg Sigma.fst (c.injective ha)).symm
-  have hsub : E ⊆ R.edgeFinset := by
-    intro e he
-    rcases Finset.mem_biUnion.mp he with ⟨i, _, hi⟩
-    rcases Finset.mem_image.mp hi with ⟨l, _, rfl⟩
-    exact mem_edgeFinset.mpr (c.toHom.map_rel (starForest_adj_center_leaf i l))
-  have h1 := Finset.card_le_card hsub
-  rw [← Set.ncard_coe_finset R.edgeFinset, R.coe_edgeFinset] at h1
-  omega
 
 /-- Subgraph of `G` supported on a set of components `S : Finset G.ConnectedComponent`. -/
 def compSubgraph {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset G.ConnectedComponent) :
@@ -154,15 +146,7 @@ lemma compSubgraph_edgeSet_ncard {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset
 
 lemma compSubgraph_edge_partition {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset G.ConnectedComponent) :
     (compSubgraph G S).edgeSet.ncard + (compSubgraph G (Finset.univ \ S)).edgeSet.ncard = G.edgeSet.ncard := by
-  have hdisj : Disjoint (compSubgraph G S).edgeSet (compSubgraph G (Finset.univ \ S)).edgeSet := by
-    rw [← compSubgraph_sdiff, Set.disjoint_left]; intro e h1 h2
-    induction e using Sym2.ind with | _ u v => rw [mem_edgeSet] at h1; rw [mem_edgeSet, sdiff_adj] at h2; exact h2.2 h1
-  have hunion : (compSubgraph G S).edgeSet ∪ (compSubgraph G (Finset.univ \ S)).edgeSet = G.edgeSet := by
-    rw [← compSubgraph_sdiff]; ext e; induction e using Sym2.ind with
-    | _ u v =>
-      simp only [Set.mem_union, mem_edgeSet, sdiff_adj]
-      exact ⟨fun h => h.elim (fun h' => compSubgraph_le G S h') And.left,
-        fun hG => by by_cases h' : (compSubgraph G S).Adj u v; exact Or.inl h'; exact Or.inr ⟨hG, h'⟩⟩
-  rw [← Set.ncard_union_eq hdisj (Set.toFinite _) (Set.toFinite _), hunion]
+  rw [← compSubgraph_sdiff, edgeSet_sdiff, Nat.add_comm]
+  exact Set.ncard_sdiff_add_ncard_of_subset (edgeSet_mono (compSubgraph_le G S))
 
 end Erdos561

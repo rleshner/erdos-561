@@ -1,5 +1,6 @@
 module
 
+public import Erdos561.Engine.MaxCut
 public import Erdos561.Gap2.CaseIK0.Gap2CaseIK0Layer
 
 @[expose] public section
@@ -14,82 +15,10 @@ open scoped Classical
 every `v ∈ K* \ A` satisfies `2 * degIn G (K* \ A) v ≤ degIn G K* v`. -/
 lemma exists_maxCut_half {N : ℕ} (G : SimpleGraph (Fin N)) (K : Finset (Fin N)) :
     ∃ A ⊆ K, A.card ≤ K.card / 2 ∧ ∀ v ∈ K \ A, 2 * degIn G (K \ A) v ≤ degIn G K v := by
-  let cutSz : Finset (Fin N) → ℕ := fun A =>
-    ∑ u ∈ A, (Finset.filter (fun w => G.Adj u w) (K \ A)).card
-  have hne : K.powerset.Nonempty := ⟨∅, Finset.empty_mem_powerset K⟩
-  obtain ⟨A₀, hA₀_mem, hA₀_max⟩ := Finset.exists_max_image K.powerset cutSz hne
-  have hA₀_sub : A₀ ⊆ K := Finset.mem_powerset.mp hA₀_mem
-  have hcut_symm : ∀ A ⊆ K, cutSz (K \ A) = cutSz A := fun A hA => by
-    have h1 : ∀ S T : Finset (Fin N), ∑ u ∈ S, (T.filter (fun w => G.Adj u w)).card =
-        ((S ×ˢ T).filter (fun p => G.Adj p.1 p.2)).card := fun S T => by
-      rw [Finset.card_filter, Finset.sum_product]; exact Finset.sum_congr rfl (fun _ _ => Finset.card_filter ..)
-    dsimp only [cutSz]
-    rw [Finset.sdiff_sdiff_eq_self hA, h1, h1]
-    refine Finset.card_bij (fun p _ => (p.2, p.1)) ?_ ?_ ?_
-    · intro p hp; simp only [Finset.mem_filter, Finset.mem_product] at hp ⊢
-      exact ⟨⟨hp.1.2, hp.1.1⟩, hp.2.symm⟩
-    · intro p₁ _ p₂ _ h; exact Prod.ext (congrArg Prod.snd h) (congrArg Prod.fst h)
-    · intro q hq; simp only [Finset.mem_filter, Finset.mem_product] at hq
-      exact ⟨(q.2, q.1), Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hq.1.2, hq.1.1⟩, hq.2.symm⟩, rfl⟩
-  set A := if A₀.card ≤ K.card / 2 then A₀ else K \ A₀
-  have hA_sub : A ⊆ K := by dsimp only [A]; split_ifs; exact hA₀_sub; exact Finset.sdiff_subset
-  have hA_card : A.card ≤ K.card / 2 := by
-    dsimp only [A]; split_ifs with h
-    · exact h
-    · rw [Finset.card_sdiff_of_subset hA₀_sub]; omega
-  have hA_max : ∀ S ⊆ K, cutSz S ≤ cutSz A := fun S hS => by
-    have h1 := hA₀_max S (Finset.mem_powerset.mpr hS)
-    dsimp only [A]; split_ifs
-    · exact h1
-    · rw [hcut_symm A₀ hA₀_sub]; exact h1
-  refine ⟨A, hA_sub, hA_card, fun v hv => ?_⟩
-  have hvK : v ∈ K := (Finset.mem_sdiff.mp hv).1
-  have hvNotA : v ∉ A := (Finset.mem_sdiff.mp hv).2
-  set A' := insert v A
-  have hA'_sub : A' ⊆ K := Finset.insert_subset hvK hA_sub
-  have hmax' := hA_max A' hA'_sub
-  have hKA'_eq : K \ A' = (K \ A).erase v := by
-    ext x; simp only [A', Finset.mem_sdiff, Finset.mem_insert, Finset.mem_erase]; tauto
-  have hcut_A' : cutSz A' =
-      (cutSz A - (A.filter (fun u => G.Adj u v)).card) + degIn G (K \ A) v := by
-    dsimp only [cutSz]
-    rw [Finset.sum_insert hvNotA, hKA'_eq]
-    have hhead : ((K \ A).erase v).filter (fun w => G.Adj v w) = (K \ A).filter (fun w => G.Adj v w) := by
-      ext w; simp only [Finset.mem_filter, Finset.mem_erase]
-      exact ⟨fun ⟨⟨_, h1⟩, h2⟩ => ⟨h1, h2⟩, fun ⟨h1, h2⟩ => ⟨⟨(G.ne_of_adj h2).symm, h1⟩, h2⟩⟩
-    have htail : ∑ u ∈ A, (((K \ A).erase v).filter (fun w => G.Adj u w)).card +
-        (A.filter (fun u => G.Adj u v)).card =
-        ∑ u ∈ A, ((K \ A).filter (fun w => G.Adj u w)).card := by
-      rw [Finset.card_filter, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl (fun u _ => ?_)
-      by_cases huv : G.Adj u v
-      · rw [if_pos huv]
-        have hmem : v ∈ (K \ A).filter (fun w => G.Adj u w) := Finset.mem_filter.mpr ⟨hv, huv⟩
-        have heq : ((K \ A).erase v).filter (fun w => G.Adj u w) = ((K \ A).filter (fun w => G.Adj u w)).erase v := by
-          ext w; simp only [Finset.mem_filter, Finset.mem_erase]; tauto
-        rw [heq, Finset.card_erase_add_one hmem]
-      · rw [if_neg huv, add_zero]
-        congr 1; ext w; simp only [Finset.mem_filter, Finset.mem_erase]
-        exact ⟨fun ⟨⟨_, h1⟩, h2⟩ => ⟨h1, h2⟩, fun ⟨h1, h2⟩ => ⟨⟨fun hEq => huv (hEq ▸ h2), h1⟩, h2⟩⟩
-    rw [hhead]; change degIn G (K \ A) v + _ = _; omega
-  have hdeg_split : degIn G A v + degIn G (K \ A) v = degIn G K v := by
-    unfold degIn
-    rw [← Finset.card_union_of_disjoint (Finset.disjoint_left.mpr (fun w h1 h2 =>
-      (Finset.mem_sdiff.mp (Finset.mem_filter.mp h2).1).2 (Finset.mem_filter.mp h1).1))]
-    congr 1; ext w; simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_sdiff]
-    constructor
-    · rintro (⟨h1, h2⟩ | ⟨⟨h1, _⟩, h2⟩); exact ⟨hA_sub h1, h2⟩; exact ⟨h1, h2⟩
-    · intro ⟨h1, h2⟩; by_cases hA : w ∈ A; exact Or.inl ⟨hA, h2⟩; exact Or.inr ⟨⟨h1, hA⟩, h2⟩
-  have hsymm_deg : (A.filter (fun u => G.Adj u v)).card = degIn G A v := by
-    unfold degIn; congr 1; ext u; simp only [Finset.mem_filter]; exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h2.symm⟩, fun ⟨h1, h2⟩ => ⟨h1, h2.symm⟩⟩
-  have hle_sum : (A.filter (fun u => G.Adj u v)).card ≤ cutSz A := by
-    dsimp only [cutSz]
-    rw [Finset.card_filter]
-    exact Finset.sum_le_sum (fun u _ => by
-      split_ifs with huv
-      · exact Finset.card_pos.mpr ⟨v, Finset.mem_filter.mpr ⟨hv, huv⟩⟩
-      · exact Nat.zero_le _)
-  omega
+  obtain ⟨A, hA, size, half⟩ := exists_maxCut_half_both G K
+  refine ⟨A, hA, size, fun v hv => ?_⟩
+  have ⟨hvK, hvA⟩ := Finset.mem_sdiff.mp hv
+  simpa only [if_neg hvA] using half v hvK
 
 /-- Helper: given an antitone list `b` and a subset `J ⊆ Fin b.length` of size `≥ (b.drop W).length`,
 produces an injective map `f : Fin (b.drop W).length → Fin b.length` landing in `J` with `(b.drop W)[j] ≤ b[f j]`. -/

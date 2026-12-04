@@ -10,69 +10,6 @@ namespace Erdos561
 
 open scoped Classical
 
-private lemma w4_smart_bRB_or_fail_rem {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    (w₁ : TrappedWitness ctx 4) (hNT₁ : IsNoTrigBounded w₁) (tgt : ℕ) :
-    ∃ G₁ bR bB : ℕ, bR + bB ≤ w₁.b_star ∧
-      (w₁.b_star = 0 ∨ w₁.b_star ≤ 6 * G₁ + 1) ∧
-      (∀ K₂ ∈ ctx.Ks, K₂ ≠ w₁.K_star →
-        K₂.card / 2 - (2 * (K₂.card / 2) + 1 + bdryDef ctx.G ctx.D K₂) / 3 ≤ G₁) ∧
-      12 * (w₁.w_star + 1 + (layerW ctx.F 4 - ctx.Δ)) ≤ 7 * (2 * w₁.w_star + 1 + w₁.b_star) ∧
-      (layerW ctx.F 4 + tgt ≤ ctx.Δ + tauAB ctx.H (w₁.u - 1) (w₁.v - 1) ∨
-        PairFail23 w₁.w_star w₁.b_star bR bB (layerW ctx.F 4 - ctx.Δ) G₁ tgt) := by
-  have hKb := ctx.hK_bounds w₁.hK
-  have ⟨hW_sub, hW_pos⟩ := w₁.hWh_sub_Δ
-  have hu2 := hNT₁.1; have hv2 := hNT₁.2.1; have huv := w₁.huv
-  have hsum_xy : w₁.w_star + 2 ≤ w₁.x_u + w₁.y_v := by omega
-  have hb_lt : 3 * w₁.b_star < 2 * w₁.w_star := by dsimp only [TrappedWitness.w_star, TrappedWitness.b_star]; omega
-  obtain ⟨G_R, G_B, bR, bB, hbRB, hG, hgap, hRed, hBlue⟩ := witness_multi_smart_bRB_full htop w₁ hu2 hv2
-  by_cases hu2eq : w₁.u = 2
-  · have hv3eq : w₁.v = 3 := by omega
-    have hx3 : 3 * w₁.x_u ≤ 2 * w₁.w_star + 1 + w₁.b_star := by
-      have h1 : w₁.x_u ≤ (2 * w₁.w_star + 1 + w₁.b_star) / 3 := by simpa [hu2eq] using hNT₁.2.2.1
-      exact le_trans (Nat.mul_le_mul_left 3 h1) (Nat.mul_div_le _ 3)
-    have hy4 : 4 * w₁.y_v ≤ 2 * w₁.w_star + 1 + w₁.b_star := by
-      have h1 : w₁.y_v ≤ (2 * w₁.w_star + 1 + w₁.b_star) / 4 := by simpa [hv3eq] using hNT₁.2.2.2
-      exact le_trans (Nat.mul_le_mul_left 4 h1) (Nat.mul_div_le _ 4)
-    refine ⟨G_R + G_B, bR, bB, hbRB, hG, hgap, by omega, ?_⟩
-    rcases smart_pair23_or_fail (w := w₁.w_star) (b := w₁.b_star) (bR := bR) (bB := bB)
-      (x := w₁.x_u) (y := w₁.y_v) (G_R := G_R) (G_B := G_B) (tgt := tgt)
-      (by omega) (by omega) (by omega) (by omega) hx3 hy4 hsum_xy with
-      ⟨t, ht1, ht2, ht3, ht4⟩ | ⟨t, ht1, ht2, ht3, ht4⟩ | hf
-    · left
-      have hd : (2 * w₁.w_star + 1 - t + (bR - t)) / (w₁.u + 1) = (2 * w₁.w_star + 1 - t + (bR - t)) / 3 := by rw [hu2eq]
-      have hs := hRed t ht1 ht2 (by rw [hd]; exact ht3)
-      rw [hd] at hs; exact le_trans (Nat.add_le_add_left ht4 _) hs
-    · left
-      have hd : (2 * w₁.w_star + 1 - t + (bB - t)) / (w₁.v + 1) = (2 * w₁.w_star + 1 - t + (bB - t)) / 4 := by rw [hv3eq]
-      have hs := hBlue t ht1 ht2 (by rw [hd]; exact ht3)
-      rw [hd] at hs; exact le_trans (Nat.add_le_add_left ht4 _) hs
-    · right; rwa [hW_sub]
-  · have hu3eq : w₁.u = 3 := by omega
-    have hv2eq : w₁.v = 2 := by omega
-    have hy3 : 3 * w₁.y_v ≤ 2 * w₁.w_star + 1 + w₁.b_star := by
-      have h1 : w₁.y_v ≤ (2 * w₁.w_star + 1 + w₁.b_star) / 3 := by simpa [hv2eq] using hNT₁.2.2.2
-      exact le_trans (Nat.mul_le_mul_left 3 h1) (Nat.mul_div_le _ 3)
-    have hx4 : 4 * w₁.x_u ≤ 2 * w₁.w_star + 1 + w₁.b_star := by
-      have h1 : w₁.x_u ≤ (2 * w₁.w_star + 1 + w₁.b_star) / 4 := by simpa [hu3eq] using hNT₁.2.2.1
-      exact le_trans (Nat.mul_le_mul_left 4 h1) (Nat.mul_div_le _ 4)
-    refine ⟨G_R + G_B, bB, bR, by omega, hG, hgap, by omega, ?_⟩
-    rcases smart_pair23_or_fail (w := w₁.w_star) (b := w₁.b_star) (bR := bB) (bB := bR)
-      (x := w₁.y_v) (y := w₁.x_u) (G_R := G_B) (G_B := G_R) (tgt := tgt)
-      (by omega) (by omega) (by omega) (by omega) hy3 hx4 (by omega) with
-      ⟨t, ht1, ht2, ht3, ht4⟩ | ⟨t, ht1, ht2, ht3, ht4⟩ | hf
-    · left
-      have hd : (2 * w₁.w_star + 1 - t + (bB - t)) / (w₁.v + 1) = (2 * w₁.w_star + 1 - t + (bB - t)) / 3 := by rw [hv2eq]
-      have hs := hBlue t ht1 ht2 (by rw [hd]; exact ht3)
-      rw [hd] at hs; exact le_trans (Nat.add_le_add_left (by omega) _) hs
-    · left
-      have hd : (2 * w₁.w_star + 1 - t + (bR - t)) / (w₁.u + 1) = (2 * w₁.w_star + 1 - t + (bR - t)) / 4 := by rw [hu3eq]
-      have hs := hRed t ht1 ht2 (by rw [hd]; exact ht3)
-      rw [hd] at hs; exact le_trans (Nat.add_le_add_left (by omega) _) hs
-    · right
-      have hE : w₁.y_v + w₁.x_u - 1 - w₁.w_star = layerW ctx.F 4 - ctx.Δ := by omega
-      have hGcomm : G_B + G_R = G_R + G_B := add_comm _ _
-      rwa [hE, hGcomm] at hf
-
 private lemma delta_rest_add_eq (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : K_star ∈ ctx.Ks) :
     ctx.Δ_rest K_star + K_star.card / 2 = ctx.Δ := by
   have hsum : ∑ K ∈ ctx.Ks.toFinset, K.card / 2 = (ctx.Ks.map (fun K => K.card / 2)).sum :=
@@ -378,7 +315,7 @@ theorem noTrig_close_s1_4_untrapped_s2_bpos_two_bad_rem (ctx : CaseIICtx) (htop 
     have hhi_zero : ∀ h ∈ Finset.Icc (s₂ + 1) ctx.D,
         ∃ α β, α + β = h - 1 ∧ layerW ctx.F h + 0 ≤ ctx.Δ + tauAB ctx.H α β := fun h hh => by
       obtain ⟨α, β, hs, _, hle⟩ := hzo_hi h hh; exact ⟨α, β, hs, by simpa using hle⟩
-    obtain ⟨G₁, bR, bB, hbRB, hG₁, _, hE₁_hi, hres₁⟩ := w4_smart_bRB_or_fail_rem htop w₁ hNT₁ (E₂ - 1)
+    obtain ⟨G₁, bR, bB, hbRB, hG₁, _, hE₁_hi, hres₁⟩ := w4_smart_bRB_or_fail htop w₁ hNT₁ (E₂ - 1)
     rcases hres₁ with hok₁ | hf₁
     · refine trig_close_topTau_skip_alpha1 ctx (M := 3) (s := s₂) (α₀ := w₁.u - 1) (β₀ := w₁.v - 1)
         le_rfl hs₂_lo hs₂_D (by omega) hone1 hlow hzo_mid (fun _ => 0) hhi_zero ?_
@@ -395,7 +332,7 @@ theorem noTrig_close_s1_4_untrapped_s2_bpos_two_bad_rem (ctx : CaseIICtx) (htop 
     set T := E₁ - S₂
     have hT_hi : T + (w₁.w_star - (2 * w₁.w_star + 1 + w₁.b_star) / 3) ≤ E₁ := by
       dsimp only [T]; omega
-    obtain ⟨G₁, bR, bB, hbRB, hG₁, _, hE₁_hi, hres₁⟩ := w4_smart_bRB_or_fail_rem htop w₁ hNT₁ (T - 1)
+    obtain ⟨G₁, bR, bB, hbRB, hG₁, _, hE₁_hi, hres₁⟩ := w4_smart_bRB_or_fail htop w₁ hNT₁ (T - 1)
     rcases hres₁ with hok₁ | hf₁
     · let αf : ℕ → ℕ := fun h =>
         if h1 : h ∈ Finset.Icc 5 (s₂ - 1) then (hzo_mid h h1).choose

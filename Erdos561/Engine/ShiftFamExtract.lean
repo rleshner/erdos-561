@@ -104,7 +104,7 @@ private lemma sf_dropSeqIter_ne_nil {L : List ℕ} (hL : IsValidSeq L) (r : ℕ)
     (hgt : r + 1 ≤ L[0]'(isValidSeq_length_pos hL)) : dropSeqIter L r ≠ [] :=
   List.length_pos_iff.mp (dropSeqIter_getElem_of_ge hL.2.2 r 0 (isValidSeq_length_pos hL) hgt)
 
-private lemma sf_countGe_dropSeqIter (L : List ℕ) (r u : ℕ) (hu : 1 ≤ u) :
+lemma countGe_dropSeqIter (L : List ℕ) (r u : ℕ) (hu : 1 ≤ u) :
     countGe (dropSeqIter L r) u = countGe L (u + r) := by
   induction L with
   | nil => simp [dropSeqIter, countGe]
@@ -178,12 +178,12 @@ theorem exists_b1_top_achiever_of_k_pos_shiftFam {N D : ℕ} (hD : 5 ≤ D) {G :
   have hca : countGe a' 3 = countGe a_star 2 := by
     dsimp only [a']
     change countGe (dropSeqIter (n.drop x) (k - 1)) 3 = countGe (a_star, b_star).1 2
-    rw [ha_eq, sf_countGe_dropSeqIter _ _ _ (by omega), sf_countGe_dropSeqIter _ _ _ (by omega)]
+    rw [ha_eq, countGe_dropSeqIter _ _ _ (by omega), countGe_dropSeqIter _ _ _ (by omega)]
     congr 1; omega
   have hcb : countGe b' (D - 1) = countGe b_star D := by
     dsimp only [b']
     change countGe (dropSeqIter (m.drop (d - x)) (k - (k - 1))) (D - 1) = countGe (a_star, b_star).2 D
-    rw [hb_eq, sf_countGe_dropSeqIter _ _ _ (by omega), sf_countGe_dropSeqIter _ _ _ (by omega)]
+    rw [hb_eq, countGe_dropSeqIter _ _ _ (by omega), countGe_dropSeqIter _ _ _ (by omega)]
     congr 1; omega
   have hAu : 1 ≤ countGe a' 3 := by
     rw [countGe_eq_card_fin]

@@ -110,20 +110,4 @@ theorem fitBdry_open_higher_small_or {ctx : CaseIICtx} (htop : CaseIITopData ctx
     have hyt := countGe_antitone_nat w.b' hT
     linarith only [hxy, hxu, hyt, hx3, hy]
 
-theorem fitBdry_open_higher_small_close {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀) (hu : w.u = 1)
-    (hfit : excessSum w.a' + 2 * w.a'.length ≤ w.K_star.card)
-    (hzo : ¬ IsZOCovered ctx h₀) (hnf : w.K_star.card < 2 * w.b'.length + excessSum w.b')
-    (ht : w.w_star + 1 ≤ w.b'.length)
-    {h₁ : ℕ} (hh₁ : h₁ ∈ Icc 2 ctx.D) (hn₁ : ¬ IsZOCovered ctx h₁)
-    (hgt₁ : ctx.Δ + (countGe w.b' h₁ - (w.w_star + 1 - w.a'.length)) < layerW ctx.F h₁)
-    (hno : ∀ h ∈ ctx.T, ¬ IsZOCovered ctx h → ∀ w_R : TrappedWitness ctx h, w_R.v ≠ 1)
-    (hy : 3 * countGe w.b' 2 ≤ 2 * w.w_star + 4)
-    (hxy : countGe w.a' 2 + countGe w.b' 3 ≤ w.w_star + 1) : ctx.Goal := by
-  rcases fitBdry_open_higher_small_or htop w hu hfit hzo hnf ht hh₁ hn₁ hgt₁ hno hy with hg | hp
-  · exact hg
-  · obtain ⟨V, hV, _, _, _, _, hx, _⟩ := hp
-    have hanti := countGe_antitone_nat w.b' (Finset.mem_Icc.mp hV).1
-    linarith only [hxy, hx, hanti]
-
 end Erdos561

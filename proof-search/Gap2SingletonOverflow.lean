@@ -4,10 +4,8 @@ import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMatchingObstruction
 import Erdos561.Gap2.CaseII.Gap2CaseIIPeelCore
 import Erdos561.Gap2.Core.Gap2SymmGrid
 import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenMatchingExtremeTail
-import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenBlueRestrictions
 import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenJointPay
-import all Erdos561.Gap2.CaseII.FitBdry
-import Batteries.Tactic.OpenPrivate
+import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenJointPivot
 
 open Erdos561 Finset SimpleGraph
 open scoped Classical
@@ -368,20 +366,16 @@ theorem double_single_source {c : CaseIICtx} {j k : ℕ}
 
 #print axioms double_single_source
 
-open private Erdos561.FitBdryRemaining from Erdos561.Gap2.CaseII.FitBdry
-
-/-- For a singleton family and a single extracted component, opposite overflows
-contradict the singleton-source bound. -/
-theorem fit_remaining_singleton {c : CaseIICtx}
-    (one : c.F.card=1) (single : c.Ks.length=1) (rest : FitBdryRemaining c) : c.Goal := by
-  have eq {j} (w : TrappedWitness c j) : c.F={(w.a,w.b)} := by
-    obtain ⟨p,eq⟩ := card_eq_one.mp one
-    have wp := w.hmem
-    rw [eq,mem_singleton] at wp
-    exact eq.trans (congrArg singleton wp.symm)
-  cases rest with
-  | doubleOverflow w v o p =>
-    exact (double_single_source w v o p single (eq _)).elim
+/-- In a singleton source family with one component, opposite boundary overflows
+contradict the fitting red-list bound. -/
+theorem fit_remaining_singleton {c : CaseIICtx} {j k : ℕ}
+    (one : c.F.card=1) (single : c.Ks.length=1)
+    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
+    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v) : c.Goal := by
+  obtain ⟨source,eq⟩ := card_eq_one.mp one
+  have mem := w.hmem
+  rw [eq,mem_singleton] at mem
+  exact (double_single_source w v o p single (eq.trans (congrArg singleton mem.symm))).elim
 
 #print axioms fit_remaining_singleton
 end GapClosure

@@ -1,6 +1,5 @@
 module
 
-public import Erdos561.Engine.VDTutteBergeCore
 public import Erdos561.Step3.NonShiftTools
 
 @[expose] public section
@@ -10,6 +9,43 @@ open SimpleGraph Finset
 namespace Erdos561
 
 open scoped Classical
+
+/-- Deleting vertices of degree at most `d` removes at most `d` edges per vertex. -/
+lemma edge_count_le_deg_mul_card_add_delete {N d : ℕ} (G : SimpleGraph (Fin N))
+    (degrees : ∀ v, G.degree v ≤ d) (U : Finset (Fin N)) :
+    G.edgeSet.ncard ≤ d * U.card + (deleteVertsEdges G U).edgeSet.ncard := by
+  induction U using Finset.induction_on with
+  | empty => simp [deleteVertsEdges_empty]
+  | @insert v U fresh ih =>
+    rw [Finset.card_insert_of_notMem fresh, deleteVertsEdges_insert, Nat.mul_succ]
+    have step := edgeSet_ncard_eq_degree_add_deleteVertexEdges (deleteVertsEdges G U) v
+    have degree : (deleteVertsEdges G U).degree v ≤ d := (degree_le_of_le (deleteVertsEdges_le G U)).trans (degrees v)
+    omega
+
+/-- Edge counts add over a subgraph and its complement in the host graph. -/
+lemma edge_count_sdiff_add {N : ℕ} {H M : SimpleGraph (Fin N)} (sub : M ≤ H) :
+    (H \ M).edgeSet.ncard + M.edgeSet.ncard = H.edgeSet.ncard := by
+  simp only [← coe_edgeFinset, Set.ncard_coe_finset, edgeFinset_sdiff]
+  exact Finset.card_sdiff_add_card_eq_card fun e he => mem_edgeFinset.mpr
+    (SimpleGraph.edgeSet_mono sub (mem_edgeFinset.mp he))
+
+/-- Removing a vertex set can lower the matching number by at most its cardinality. -/
+lemma matchingNum_le_card_add_deleteVertsEdges {N : ℕ}
+    (H_mid : SimpleGraph (Fin N)) (S : Finset (Fin N)) :
+    matchingNum H_mid ≤ S.card + matchingNum (deleteVertsEdges H_mid S) := by
+  induction S using Finset.induction_on with
+  | empty => rw [deleteVertsEdges_empty]; simp
+  | @insert a s has ihs =>
+    rw [Finset.card_insert_of_notMem has, deleteVertsEdges_insert]
+    have drop := matchingNum_le_deleteVertexEdges_succ (deleteVertsEdges H_mid s) a
+    omega
+
+lemma matchingNum_le_card_add_residual_edges {N : ℕ} (G : SimpleGraph (Fin N)) (U : Finset (Fin N)) :
+    matchingNum G ≤ U.card + (deleteVertsEdges G U).edgeSet.ncard := by
+  obtain ⟨M, hM, _, card⟩ := hasMatchingOfSize_matchingNum (deleteVertsEdges G U)
+  have sub := Set.ncard_le_ncard (SimpleGraph.edgeSet_mono hM) (Set.toFinite _)
+  have bound := matchingNum_le_card_add_deleteVertsEdges G U
+  omega
 
 set_option maxHeartbeats 400000 in
 /-- **Degree-2 & Unconditional Vertex Bounds on `K* + H_R`**:

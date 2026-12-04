@@ -224,39 +224,6 @@ theorem exists_branch1Extraction {N D a₁ b₁ : ℕ} (hD : 5 ≤ D)
            hbdry_deg, hweight := hw_eq, htau := htau_ub, htau_reserve, htau_omit, htau_count, htau_five_strict, hbudget := hsum_bd, hbudget_min := hm3_2e,
            hedges := he_del, hdeg := hH_deg, hcover := he_X }⟩
 
-/-- Oriented Branch I extraction (`5 ≤ D`, `3 ≤ a₁`, `3 ≤ b₁`, `a₁ + b₁ = D + 2`, `1 ≤ tauAB G (a₁ - 1) (b₁ - 1)`):
-extracts `(Ks, X)` with all `OddDegDComp`, boundary, `tauAB`, `e_const`, and degree-`D` greedy bounds. -/
-theorem branch1_lovasz_extract {N D a₁ b₁ : ℕ} (hD : 5 ≤ D)
-    {G : SimpleGraph (Fin N)} (hdeg : ∀ v : Fin N, G.degree v ≤ D)
-    (ha₁ : 3 ≤ a₁) (hb₁ : 3 ≤ b₁) (hab : a₁ + b₁ = D + 2)
-    (htau_pos : 1 ≤ tauAB G (a₁ - 1) (b₁ - 1)) :
-    ∃ (Ks : List (Finset (Fin N))) (X : Finset (Fin N)),
-      Ks.Nodup ∧
-      Ks.Pairwise Disjoint ∧
-      Ks ≠ [] ∧
-      (∀ K ∈ Ks, OddDegDComp G D K) ∧
-      (∀ K ∈ Ks, 3 * bdryDef G D K ≤ D - 1) ∧
-      (∀ K ∈ Ks, D ≤ 7 → bdryDef G D K ≤ 1) ∧
-      (∀ K ∈ Ks, min a₁ b₁ = 3 → bdryDef G D K ≤ 1) ∧
-      (∀ K ∈ Ks, ∑ v ∈ K, (delIntEdgesList G Ks).degree v ≤ bdryDef G D K) ∧
-      let w_tot := (Ks.map (fun K => (K.card - 1) / 2)).sum
-      let e_const := (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum
-      (Ks.map (fun K => K.card / 2)).sum = w_tot ∧
-      tauAB G (a₁ - 1) (b₁ - 1) ≤ (Ks.map (fun K => max 1 (bdryDef G D K))).sum ∧
-      (Ks.map (fun K => max 1 (bdryDef G D K))).sum + Ks.length ≤ e_const ∧
-      (min a₁ b₁ = 3 → 2 * (Ks.map (fun K => max 1 (bdryDef G D K))).sum ≤ e_const) ∧
-      G.edgeSet.ncard = D * w_tot + e_const + (delIntEdgesList G Ks).edgeSet.ncard ∧
-      (∀ v : Fin N, (deleteVertsEdges (delIntEdgesList G Ks) X).degree v ≤ D - 1) ∧
-      D * X.card + (deleteVertsEdges (delIntEdgesList G Ks) X).edgeSet.ncard ≤
-        (delIntEdgesList G Ks).edgeSet.ncard := by
-  have hnoCol0 : ¬ HasABColoring G (a₁ - 1) (b₁ - 1) := fun hcol => by
-    have h0 : tauAB G (a₁ - 1) (b₁ - 1) ≤ (∅ : Finset (Fin N)).card := by
-      apply tauAB_le_of_coloring; simpa [deleteVertsEdges] using hcol
-    simp at h0; omega
-  obtain ⟨e⟩ := exists_branch1Extraction hD hdeg ha₁ hb₁ hab hnoCol0
-  exact ⟨e.Ks, e.X, e.hnd, e.hdisj, e.hne, e.oddComponents, e.hbdry3, e.hbdry7, e.hbdry_min,
-    e.hbdry_deg, e.hweight, e.htau, e.hbudget, e.hbudget_min, e.hedges, e.hdeg, e.hcover⟩
-
 /-! ### 2. Gap-Split Extraction from `1 ∈ T` (`k = 0`) -/
 
 /-- **Gap-Split Extractor (`k = 0`, `1 ∈ T`)**:

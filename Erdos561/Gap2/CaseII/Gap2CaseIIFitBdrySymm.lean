@@ -51,14 +51,12 @@ lemma swap_layerW_F' (ctx : CaseIICtx) (j : ℕ) :
       have hb_le := achievableSet_le_delta ctx.hnd hb
       have hsym := CaseIICtx.caseII_achievableSet_symm ctx.hnd ctx.X hb
       refine ⟨x + (ctx.Δ - b), ⟨x, hx, ctx.Δ - b, hsym, rfl⟩, ?_⟩
-      change (ctx.d + ctx.Δ) - (x + (ctx.Δ - b)) = ctx.d - x + b
       dsimp only [CaseIICtx.Δ] at hb_le ⊢; omega
     · rintro ⟨_, ⟨x, hx, b, hb, rfl⟩, rfl⟩
       have hx_le := ctx.hS x hx
       have hb_le := achievableSet_le_delta ctx.hnd hb
       have hsym := CaseIICtx.caseII_achievableSet_symm ctx.hnd ctx.X hb
       refine ⟨ctx.d - x, ⟨x, hx, rfl⟩, ctx.Δ - b, hsym, ?_⟩
-      change ctx.d - x + (ctx.Δ - b) = (ctx.d + ctx.Δ) - (x + b)
       dsimp only [CaseIICtx.Δ] at hb_le ⊢; omega
   have hF'_sw : ctx.swap.F' = ctx.F'.image Prod.swap := by
     change shiftFam ctx.m ctx.n (ctx.d + ctx.Δ) ctx.swap.S' ctx.k =

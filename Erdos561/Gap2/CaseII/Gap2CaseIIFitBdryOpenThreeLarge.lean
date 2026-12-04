@@ -1,5 +1,8 @@
 module
-public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenHighClose
+
+public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenHighMixed
+public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenLastFour
+
 public section
 open Finset SimpleGraph
 open scoped Classical
@@ -240,27 +243,6 @@ theorem fitBdry_blue_three_large {c : CaseIICtx} {j : ℕ} (top : CaseIITopData 
   have two := three_row top w o.hK_max a b bigA bigB (.inr (.inr ⟨large,rfl,rfl⟩))
   have total := sum_two_slacks c (i:=3) (by omega)
   apply fitBdry_blue_split_budget top w o hno trigger
-  omega
-
-theorem fitBdry_double_three_large {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    {A B : Finset (Fin c.N)} (a : A∈c.Ks.toFinset.erase w.K_star)
-    (b : B∈(c.Ks.toFinset.erase w.K_star).erase A)
-    (bigA : w.w_star/2+c.Bonus+1 < A.card/2) (bigB : w.w_star/2+c.Bonus+1 < B.card/2)
-    (large : 17≤c.D) : c.Goal := by
-  have one := three_row (h:=c.D) top w o.hK_max a b bigA bigB (.inl ⟨large,by omega,rfl⟩)
-  have two := three_row (h:=c.D-1) top w o.hK_max a b bigA bigB (.inl ⟨large,by omega,rfl⟩)
-  have total := sum_two_slacks c (i:=2) (by omega)
-  have same : v.w_star=w.w_star := congrArg (fun n : ℕ => n/2)
-    (le_antisymm (o.hK_max _ v.hK) (p.hK_max _ w.hK))
-  have ab := Nat.div_le_div_right (c:=2) (o.hK_max _ (List.mem_toFinset.mp (mem_of_mem_erase a)))
-  change A.card/2≤w.w_star at ab
-  have wb := top.hbdry_bonus _ w.hK
-  have vb := top.hbdry_bonus _ v.hK
-  change w.b_star≤c.Bonus at wb
-  change v.b_star≤c.Bonus at vb
-  apply fitBdry_double_split_budget top w v o p
   omega
 
 end Erdos561

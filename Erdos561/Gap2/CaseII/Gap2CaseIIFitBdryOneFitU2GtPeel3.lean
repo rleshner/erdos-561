@@ -12,9 +12,24 @@ open scoped Classical
 
 /-! ### 1. Maximum-Matching Odd-Cycle Peeling for `Δ(H) ≤ 2` -/
 
-private lemma edgeFinset_card_eq_ncard_p3 {N : ℕ} (G : SimpleGraph (Fin N)) :
-    G.edgeFinset.card = G.edgeSet.ncard := by
-  rw [← Set.ncard_coe_finset, SimpleGraph.coe_edgeFinset]
+/-- Deleting independent vertices removes the sum of their degrees. -/
+private lemma edgeCount_delete_independent {N : ℕ} (G : SimpleGraph (Fin N)) (Z : Finset (Fin N))
+    (indep : ∀ u ∈ Z, ∀ v ∈ Z, ¬ G.Adj u v) :
+    (deleteVertsEdges G Z).edgeSet.ncard + ∑ v ∈ Z, G.degree v = G.edgeSet.ncard := by
+  induction Z using Finset.induction_on with
+  | empty => simp [deleteVertsEdges_empty]
+  | insert x Z hx ih =>
+    have sub := Finset.subset_insert x Z
+    have remain := ih (fun u hu v hv => indep u (sub hu) v (sub hv))
+    have nbr : (deleteVertsEdges G Z).neighborFinset x = G.neighborFinset x := by
+      ext y
+      simp only [SimpleGraph.mem_neighborFinset]
+      exact ⟨fun h => h.1, fun h => ⟨h, hx,
+        fun hy => indep x (Finset.mem_insert_self ..) y (sub hy) h⟩⟩
+    have count := edgeSet_ncard_eq_degree_add_deleteVertexEdges (deleteVertsEdges G Z) x
+    rw [← SimpleGraph.card_neighborFinset_eq_degree, nbr, SimpleGraph.card_neighborFinset_eq_degree] at count
+    rw [deleteVertsEdges_insert, Finset.sum_insert hx]
+    omega
 
 set_option maxHeartbeats 400000 in
 /-- For any graph `H` with `∀ v, H.degree v ≤ 2`, there exist `Z_odd`, `R₀`, `B₀` such that:
@@ -49,38 +64,31 @@ lemma deg2_maxMatch_odd_peel {N : ℕ} (H : SimpleGraph (Fin N)) (hdeg2 : ∀ v 
   have hM_ef : M.edgeFinset = E_M := by
     ext e; induction e using Sym2.ind with | _ u v =>
     simp only [SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet, hM_adj]
-  have hM_deg : ∀ v : Fin N, M.degree v ≤ 1 := fun v => by
-    have h1 : M.degree v = (M.edgeFinset.filter (fun e => v ∈ e)).card := by
-      rw [← SimpleGraph.card_neighborFinset_eq_degree]
-      refine Finset.card_bij (fun w _ => s(v, w)) ?_ ?_ ?_
-      · intro w hw
-        have hadj := (SimpleGraph.mem_neighborFinset ..).mp hw
-        exact Finset.mem_filter.mpr ⟨SimpleGraph.mem_edgeFinset.mpr hadj, Sym2.mem_mk_left v w⟩
-      · intro w₁ _ w₂ _ heq
-        rcases Sym2.eq_iff.mp heq with ⟨_, rfl⟩ | ⟨rfl, _⟩
-        · rfl
-        · exact absurd rfl (H.ne_of_adj (hM_le ((SimpleGraph.mem_neighborFinset ..).mp ‹_›)))
-      · intro e he
-        rcases Finset.mem_filter.mp he with ⟨heM, hve⟩
-        induction e using Sym2.ind with | _ x y =>
-        have hadj : M.Adj x y := SimpleGraph.mem_edgeFinset.mp heM
-        rcases Sym2.mem_iff.mp hve with rfl | rfl
-        · exact ⟨y, (SimpleGraph.mem_neighborFinset ..).mpr hadj, rfl⟩
-        · exact ⟨x, (SimpleGraph.mem_neighborFinset ..).mpr hadj.symm, Sym2.eq_swap⟩
-    rw [h1, hM_ef]; exact hEM_deg v
-  let H_rem : SimpleGraph (Fin N) := H \ M
-  have hdeg_add : ∀ v : Fin N, M.degree v + H_rem.degree v = H.degree v := fun v => by
-    rw [← SimpleGraph.card_neighborFinset_eq_degree, ← SimpleGraph.card_neighborFinset_eq_degree,
-      ← SimpleGraph.card_neighborFinset_eq_degree]
-    have hdisj : Disjoint (M.neighborFinset v) (H_rem.neighborFinset v) := by
-      rw [Finset.disjoint_left]; intro w h1 h2
-      exact ((SimpleGraph.mem_neighborFinset ..).mp h2).2 ((SimpleGraph.mem_neighborFinset ..).mp h1)
-    have hunion : M.neighborFinset v ∪ H_rem.neighborFinset v = H.neighborFinset v := by
-      ext w; simp only [Finset.mem_union, SimpleGraph.mem_neighborFinset, H_rem, SimpleGraph.sdiff_adj]
-      constructor
-      · rintro (h | h); exact hM_le h; exact h.1
-      · intro h; by_cases hM : M.Adj v w; exact Or.inl hM; exact Or.inr ⟨h, hM⟩
-    rw [← Finset.card_union_of_disjoint hdisj, hunion]
+  have hinc (x : Fin N) : (E_M.filter (fun e => x ∈ e)).card = M.degree x := by
+    rw [← M.card_incidenceFinset_eq_degree, M.incidenceFinset_eq_filter, hM_ef]
+  have hM_deg (v : Fin N) : M.degree v ≤ 1 := (hinc v) ▸ hEM_deg v
+  have covered {u v : Fin N} (edge : H.Adj u v) (unmatched : M.degree u = 0) :
+      M.degree v = 1 := by
+    by_contra ne
+    have v0 : M.degree v = 0 := by have := hM_deg v; omega
+    have fresh : s(u, v) ∉ E_M := fun h =>
+      (Nat.ne_of_gt ((hM_adj u v).mpr h).degree_pos_left) unmatched
+    have bigger : insert s(u, v) E_M ∈ Matchings := by
+      refine Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr
+        (Finset.insert_subset (SimpleGraph.mem_edgeFinset.mpr edge) hEM_sub), fun x => ?_⟩
+      rw [Finset.filter_insert]
+      split_ifs with member
+      · have zero : (E_M.filter (fun e => x ∈ e)).card = 0 := by
+          rw [hinc]; rcases Sym2.mem_iff.mp member with rfl | rfl <;> assumption
+        exact (Finset.card_insert_le ..).trans (by omega)
+      · exact hEM_deg x
+    have contra := hEM_max _ bigger
+    rw [Finset.card_insert_of_notMem fresh] at contra
+    omega
+  let H_rem := H \ M
+  have hdeg_add (v : Fin N) : M.degree v + H_rem.degree v = H.degree v := by
+    simp only [← SimpleGraph.card_neighborFinset_eq_degree, H_rem, SimpleGraph.neighborFinset_sdiff]
+    rw [add_comm, Finset.card_sdiff_add_card_eq_card (fun x hx => (SimpleGraph.mem_neighborFinset ..).mpr (hM_le ((SimpleGraph.mem_neighborFinset ..).mp hx)))]
   let Z_odd : Finset (Fin N) := Finset.univ.filter (fun v => 2 ≤ H_rem.degree v)
   have hZ_M0 : ∀ v ∈ Z_odd, M.degree v = 0 := fun v hv => by
     have h1 := (Finset.mem_filter.mp hv).2
@@ -90,231 +98,44 @@ lemma deg2_maxMatch_odd_peel {N : ℕ} (H : SimpleGraph (Fin N)) (hdeg2 : ∀ v 
     have h1 := (Finset.mem_filter.mp hv).2
     have h2 := hdeg_add v
     have h3 := hdeg2 v; omega
-  -- No two vertices of `Z_odd` are adjacent in `H` (otherwise adding `{u, v}` increases `|E_M|`).
-  have hZ_indep : ∀ u ∈ Z_odd, ∀ v ∈ Z_odd, ¬ H.Adj u v := fun u hu v hv huv => by
-    have hnotM : s(u, v) ∉ E_M := fun hm => by
-      have hadj : M.Adj u v := (hM_adj u v).mpr hm
-      have hpos : 0 < M.degree u := by
-        rw [← SimpleGraph.card_neighborFinset_eq_degree]
-        exact Finset.card_pos.mpr ⟨v, (SimpleGraph.mem_neighborFinset ..).mpr hadj⟩
-      have := hZ_M0 u hu; omega
-    have hmem_ins : insert s(u, v) E_M ∈ Matchings := by
-      refine Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr
-        (Finset.insert_subset (SimpleGraph.mem_edgeFinset.mpr huv) hEM_sub), fun x => ?_⟩
-      by_cases hx : x ∈ s(u, v)
-      · have hM0_filt : ∀ y : Fin N, M.degree y = 0 → (E_M.filter (fun e => y ∈ e)).card = 0 := fun y hy => by
-          rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-          intro e he hye
-          induction e using Sym2.ind with | _ a b =>
-          have hadj : M.Adj a b := (hM_adj a b).mpr he
-          have hpos : 0 < M.degree y := by
-            rw [← SimpleGraph.card_neighborFinset_eq_degree]
-            rcases Sym2.mem_iff.mp hye with rfl | rfl
-            · exact Finset.card_pos.mpr ⟨b, (SimpleGraph.mem_neighborFinset ..).mpr hadj⟩
-            · exact Finset.card_pos.mpr ⟨a, (SimpleGraph.mem_neighborFinset ..).mpr hadj.symm⟩
-          omega
-        rcases Sym2.mem_iff.mp hx with hxu | hxv
-        · rw [hxu, Finset.filter_insert, if_pos (Sym2.mem_mk_left u v),
-            Finset.card_insert_of_notMem (fun hm => hnotM (Finset.mem_filter.mp hm).1),
-            hM0_filt u (hZ_M0 u hu)]
-        · rw [hxv, Finset.filter_insert, if_pos (Sym2.mem_mk_right u v),
-            Finset.card_insert_of_notMem (fun hm => hnotM (Finset.mem_filter.mp hm).1),
-            hM0_filt v (hZ_M0 v hv)]
-      · rw [Finset.filter_insert, if_neg hx]; exact hEM_deg x
-    have hle := hEM_max _ hmem_ins
-    rw [Finset.card_insert_of_notMem hnotM] at hle; omega
-  -- Every neighbor of `v ∈ Z_odd` in `H` has `M`-degree 1 (otherwise adding `{v, w}` increases `|E_M|`).
-  have hZ_nbr_M1 : ∀ v ∈ Z_odd, ∀ w : Fin N, H.Adj v w → M.degree w = 1 := fun v hv w hvw => by
-    have hMle := hM_deg w
-    by_contra hne
-    have hMw0 : M.degree w = 0 := by omega
-    have hnotM : s(v, w) ∉ E_M := fun hm => by
-      have hadj : M.Adj v w := (hM_adj v w).mpr hm
-      have hpos : 0 < M.degree v := by
-        rw [← SimpleGraph.card_neighborFinset_eq_degree]
-        exact Finset.card_pos.mpr ⟨w, (SimpleGraph.mem_neighborFinset ..).mpr hadj⟩
-      have := hZ_M0 v hv; omega
-    have hM0_filt : ∀ x : Fin N, M.degree x = 0 → (E_M.filter (fun e => x ∈ e)).card = 0 := fun x hx => by
-      rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-      intro e he hxe
-      induction e using Sym2.ind with | _ a b =>
-      have hadj : M.Adj a b := (hM_adj a b).mpr he
-      have hpos : 0 < M.degree x := by
-        rw [← SimpleGraph.card_neighborFinset_eq_degree]
-        rcases Sym2.mem_iff.mp hxe with rfl | rfl
-        · exact Finset.card_pos.mpr ⟨b, (SimpleGraph.mem_neighborFinset ..).mpr hadj⟩
-        · exact Finset.card_pos.mpr ⟨a, (SimpleGraph.mem_neighborFinset ..).mpr hadj.symm⟩
+  have hZ_indep (u) (hu : u ∈ Z_odd) (v) (hv : v ∈ Z_odd) : ¬ H.Adj u v := by
+    intro edge
+    have := covered edge (hZ_M0 u hu)
+    have := hZ_M0 v hv
+    omega
+  -- Each unmatched vertex of residual degree two has two matched neighbors.
+  -- A matched vertex has at most one residual neighbor, so each is counted at most once.
+  have disj : (Z_odd : Set (Fin N)).PairwiseDisjoint (fun x => H_rem.neighborFinset x) := by
+    intro u hu v _ ne
+    apply Finset.disjoint_left.mpr
+    intro x hxu hxv
+    have ux := (SimpleGraph.mem_neighborFinset ..).mp hxu
+    have vx := (SimpleGraph.mem_neighborFinset ..).mp hxv
+    have card : (H_rem.neighborFinset x).card ≤ 1 := by
+      rw [H_rem.card_neighborFinset_eq_degree]
+      have := covered ux.1 (hZ_M0 u hu)
+      have := hdeg_add x
+      have := hdeg2 x
       omega
-    have hmem_ins : insert s(v, w) E_M ∈ Matchings := by
-      refine Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr
-        (Finset.insert_subset (SimpleGraph.mem_edgeFinset.mpr hvw) hEM_sub), fun x => ?_⟩
-      by_cases hx : x ∈ s(v, w)
-      · rcases Sym2.mem_iff.mp hx with hxv | hxw
-        · rw [hxv, Finset.filter_insert, if_pos (Sym2.mem_mk_left v w),
-            Finset.card_insert_of_notMem (fun hm => hnotM (Finset.mem_filter.mp hm).1),
-            hM0_filt v (hZ_M0 v hv)]
-        · rw [hxw, Finset.filter_insert, if_pos (Sym2.mem_mk_right v w),
-            Finset.card_insert_of_notMem (fun hm => hnotM (Finset.mem_filter.mp hm).1),
-            hM0_filt w hMw0]
-      · rw [Finset.filter_insert, if_neg hx]; exact hEM_deg x
-    have hle := hEM_max _ hmem_ins
-    rw [Finset.card_insert_of_notMem hnotM] at hle; omega
-  -- Injection `Z_odd → E_M`: for each `v ∈ Z_odd`, pick a neighbor `w` of `v` in `H`, and its unique `M`-edge `s(w, w') ∈ E_M`.
-  have hex_Me : ∀ v ∈ Z_odd, ∃ w w' : Fin N, H.Adj v w ∧ M.Adj w w' := fun v hv => by
-    have hpos : 0 < H_rem.degree v := by have := hZ_rem2 v hv; omega
-    rw [← SimpleGraph.card_neighborFinset_eq_degree] at hpos
-    obtain ⟨w, hw⟩ := Finset.card_pos.mp hpos
-    have hvw : H.Adj v w := ((SimpleGraph.mem_neighborFinset ..).mp hw).1
-    have hMw1 : M.degree w = 1 := hZ_nbr_M1 v hv w hvw
-    rw [← SimpleGraph.card_neighborFinset_eq_degree] at hMw1
-    obtain ⟨w', hw'⟩ := Finset.card_pos.mp (by omega : 0 < (M.neighborFinset w).card)
-    exact ⟨w, w', hvw, (SimpleGraph.mem_neighborFinset ..).mp hw'⟩
-  let f_e : Fin N → Sym2 (Fin N) := fun v =>
-    if hv : v ∈ Z_odd then s((hex_Me v hv).choose, (hex_Me v hv).choose_spec.choose) else s(v, v)
-  have hf_mem : ∀ v ∈ Z_odd, f_e v ∈ E_M := fun v hv => by
-    simp only [f_e, dif_pos hv]
-    exact (hM_adj _ _).mp (hex_Me v hv).choose_spec.choose_spec.2
-  have hf_inj : Set.InjOn f_e (Z_odd : Set (Fin N)) := by
-    intro v₁ hv₁ v₂ hv₂ heq
-    rw [Finset.mem_coe] at hv₁ hv₂
-    by_contra hne
-    simp only [f_e, dif_pos hv₁, dif_pos hv₂] at heq
-    set w₁ := (hex_Me v₁ hv₁).choose
-    set w₁' := (hex_Me v₁ hv₁).choose_spec.choose
-    set w₂ := (hex_Me v₂ hv₂).choose
-    set w₂' := (hex_Me v₂ hv₂).choose_spec.choose
-    have h1 := (hex_Me v₁ hv₁).choose_spec.choose_spec
-    have h2 := (hex_Me v₂ hv₂).choose_spec.choose_spec
-    rcases Sym2.eq_iff.mp heq with ⟨hw_eq, hw'_eq⟩ | ⟨hw_eq, hw'_eq⟩
-    · -- `w₁ = w₂` and `w₁' = w₂'`: `w₁` has 3 distinct neighbors `v₁, v₂, w₁'` in `H`, contradicting `H.degree w₁ ≤ 2`.
-      have hvw2 : H.Adj v₂ w₁ := by
-        have hw12 : w₁ = w₂ := hw_eq
-        have h21 : H.Adj v₂ w₂ := h2.1
-        rw [← hw12] at h21; exact h21
-      have hne1 : v₁ ≠ w₁' := fun h => by
-        have hpos : 0 < M.degree v₁ := by
-          rw [← SimpleGraph.card_neighborFinset_eq_degree]
-          exact Finset.card_pos.mpr ⟨w₁, (SimpleGraph.mem_neighborFinset ..).mpr (h ▸ h1.2.symm)⟩
-        have := hZ_M0 v₁ hv₁; omega
-      have hne2 : v₂ ≠ w₁' := fun h => by
-        have hpos : 0 < M.degree v₂ := by
-          rw [← SimpleGraph.card_neighborFinset_eq_degree]
-          exact Finset.card_pos.mpr ⟨w₁, (SimpleGraph.mem_neighborFinset ..).mpr (h ▸ h1.2.symm)⟩
-        have := hZ_M0 v₂ hv₂; omega
-      have hsub : ({v₁, v₂, w₁'} : Finset (Fin N)) ⊆ H.neighborFinset w₁ := by
-        intro x hx; simp only [Finset.mem_insert, Finset.mem_singleton] at hx
-        rcases hx with rfl | rfl | rfl
-        · exact (SimpleGraph.mem_neighborFinset ..).mpr h1.1.symm
-        · exact (SimpleGraph.mem_neighborFinset ..).mpr hvw2.symm
-        · exact (SimpleGraph.mem_neighborFinset ..).mpr (hM_le h1.2)
-      have hcard3 : ({v₁, v₂, w₁'} : Finset (Fin N)).card = 3 := by
-        rw [Finset.card_insert_of_notMem (by simp [hne, hne1]),
-          Finset.card_insert_of_notMem (by simp [hne2]), Finset.card_singleton]
-      have hle := Finset.card_le_card hsub
-      rw [hcard3, SimpleGraph.card_neighborFinset_eq_degree] at hle
-      have := hdeg2 w₁; omega
-    · -- `w₁ = w₂'` and `w₁' = w₂`: 3-edge augmenting path `v₁ - w₁ - w₂ - v₂` increases `|E_M|` by 1!
-      have hMw1w2 : M.Adj w₁ w₂ := by
-        have h12 : M.Adj w₁ w₁' := h1.2
-        rw [hw'_eq] at h12; exact h12
-      have he_mem : s(w₁, w₂) ∈ E_M := (hM_adj w₁ w₂).mp hMw1w2
-      have hvw1_notM : s(v₁, w₁) ∉ E_M := fun hm => by
-        have hpos : 0 < M.degree v₁ := by
-          rw [← SimpleGraph.card_neighborFinset_eq_degree]
-          exact Finset.card_pos.mpr ⟨w₁, (SimpleGraph.mem_neighborFinset ..).mpr ((hM_adj ..).mpr hm)⟩
-        have := hZ_M0 v₁ hv₁; omega
-      have hvw2_notM : s(v₂, w₂) ∉ E_M := fun hm => by
-        have hpos : 0 < M.degree v₂ := by
-          rw [← SimpleGraph.card_neighborFinset_eq_degree]
-          exact Finset.card_pos.mpr ⟨w₂, (SimpleGraph.mem_neighborFinset ..).mpr ((hM_adj ..).mpr hm)⟩
-        have := hZ_M0 v₂ hv₂; omega
-      have hne_e12 : s(v₁, w₁) ≠ s(v₂, w₂) := fun h => by
-        rcases Sym2.eq_iff.mp h with ⟨hvv, _⟩ | ⟨hvw, _⟩
-        · exact hne hvv
-        · have hpos : 0 < M.degree v₁ := by
-            rw [← SimpleGraph.card_neighborFinset_eq_degree]
-            exact Finset.card_pos.mpr ⟨w₁, (SimpleGraph.mem_neighborFinset ..).mpr (hvw ▸ hMw1w2.symm)⟩
-          have := hZ_M0 v₁ hv₁; omega
-      let E' := insert s(v₁, w₁) (insert s(v₂, w₂) (E_M.erase s(w₁, w₂)))
-      have hE'_mem : E' ∈ Matchings := by
-        refine Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr ?_, fun x => ?_⟩
-        · refine Finset.insert_subset (SimpleGraph.mem_edgeFinset.mpr h1.1)
-            (Finset.insert_subset (SimpleGraph.mem_edgeFinset.mpr h2.1)
-              (Finset.Subset.trans (Finset.erase_subset ..) hEM_sub))
-        · have hM0_filt : ∀ y : Fin N, M.degree y = 0 → (E_M.filter (fun e => y ∈ e)).card = 0 := fun y hy => by
-            rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-            intro e he hye
-            induction e using Sym2.ind with | _ a b =>
-            have hadj : M.Adj a b := (hM_adj a b).mpr he
-            have hpos : 0 < M.degree y := by
-              rw [← SimpleGraph.card_neighborFinset_eq_degree]
-              rcases Sym2.mem_iff.mp hye with rfl | rfl
-              · exact Finset.card_pos.mpr ⟨b, (SimpleGraph.mem_neighborFinset ..).mpr hadj⟩
-              · exact Finset.card_pos.mpr ⟨a, (SimpleGraph.mem_neighborFinset ..).mpr hadj.symm⟩
-            omega
-          have her0 : ∀ y : Fin N, y ∈ s(w₁, w₂) → ((E_M.erase s(w₁, w₂)).filter (fun e => y ∈ e)).card = 0 := fun y hy => by
-            have h1' := hEM_deg y
-            have h2' : ((E_M.erase s(w₁, w₂)).filter (fun e => y ∈ e)).card + 1 =
-                (E_M.filter (fun e => y ∈ e)).card := by
-              have hsub_er : (E_M.erase s(w₁, w₂)).filter (fun e => y ∈ e) =
-                  (E_M.filter (fun e => y ∈ e)).erase s(w₁, w₂) := by
-                ext e; simp only [Finset.mem_filter, Finset.mem_erase]; tauto
-              rw [hsub_er]
-              exact Finset.card_erase_add_one (Finset.mem_filter.mpr ⟨he_mem, hy⟩)
-            omega
-          have hv1_ne_w2 : v₁ ≠ w₂ := fun h => by
-            have hpos : 0 < M.degree v₁ := by
-              rw [← SimpleGraph.card_neighborFinset_eq_degree]
-              exact Finset.card_pos.mpr ⟨w₁, (SimpleGraph.mem_neighborFinset ..).mpr (h ▸ hMw1w2.symm)⟩
-            have := hZ_M0 v₁ hv₁; omega
-          have hv2_ne_w1 : v₂ ≠ w₁ := fun h => by
-            have hpos : 0 < M.degree v₂ := by
-              rw [← SimpleGraph.card_neighborFinset_eq_degree]
-              exact Finset.card_pos.mpr ⟨w₂, (SimpleGraph.mem_neighborFinset ..).mpr (h ▸ hMw1w2)⟩
-            have := hZ_M0 v₂ hv₂; omega
-          have hw1_ne_w2 : w₁ ≠ w₂ := M.ne_of_adj hMw1w2
-          by_cases hx1 : x ∈ s(v₁, w₁)
-          · have hx2 : x ∉ s(v₂, w₂) := by
-              rcases Sym2.mem_iff.mp hx1 with hxv | hxw
-              · rw [hxv]; simp [Sym2.mem_iff, hne, hv1_ne_w2]
-              · rw [hxw]; simp [Sym2.mem_iff, hv2_ne_w1.symm, hw1_ne_w2]
-            have hbase0 : ((E_M.erase s(w₁, w₂)).filter (fun e => x ∈ e)).card = 0 := by
-              rcases Sym2.mem_iff.mp hx1 with hxv | hxw
-              · rw [hxv]
-                have := hM0_filt v₁ (hZ_M0 v₁ hv₁)
-                have hle_er := Finset.card_le_card (Finset.filter_subset_filter (fun e => v₁ ∈ e) (Finset.erase_subset s(w₁, w₂) E_M))
-                omega
-              · rw [hxw]; exact her0 w₁ (Sym2.mem_mk_left w₁ w₂)
-            dsimp only [E']
-            rw [Finset.filter_insert, if_pos hx1, Finset.filter_insert, if_neg hx2]
-            have hcard_ins := Finset.card_insert_le s(v₁, w₁) ((E_M.erase s(w₁, w₂)).filter (fun e => x ∈ e))
-            omega
-          · by_cases hx2 : x ∈ s(v₂, w₂)
-            · have hbase0 : ((E_M.erase s(w₁, w₂)).filter (fun e => x ∈ e)).card = 0 := by
-                rcases Sym2.mem_iff.mp hx2 with hxv | hxw
-                · rw [hxv]
-                  have := hM0_filt v₂ (hZ_M0 v₂ hv₂)
-                  have hle_er := Finset.card_le_card (Finset.filter_subset_filter (fun e => v₂ ∈ e) (Finset.erase_subset s(w₁, w₂) E_M))
-                  omega
-                · rw [hxw]; exact her0 w₂ (Sym2.mem_mk_right w₁ w₂)
-              dsimp only [E']
-              rw [Finset.filter_insert, if_neg hx1, Finset.filter_insert, if_pos hx2]
-              have hcard_ins := Finset.card_insert_le s(v₂, w₂) ((E_M.erase s(w₁, w₂)).filter (fun e => x ∈ e))
-              omega
-            · dsimp only [E']
-              rw [Finset.filter_insert, if_neg hx1, Finset.filter_insert, if_neg hx2]
-              exact le_trans (Finset.card_le_card (Finset.filter_subset_filter (fun e => x ∈ e) (Finset.erase_subset ..))) (hEM_deg x)
-      have hcard_E' : E'.card = E_M.card + 1 := by
-        have hnot1 : s(v₁, w₁) ∉ insert s(v₂, w₂) (E_M.erase s(w₁, w₂)) := by
-          simp [hne_e12, hvw1_notM]
-        have hnot2 : s(v₂, w₂) ∉ E_M.erase s(w₁, w₂) := fun hm => hvw2_notM (Finset.mem_of_mem_erase hm)
-        dsimp only [E']
-        rw [Finset.card_insert_of_notMem hnot1, Finset.card_insert_of_notMem hnot2]
-        have := Finset.card_erase_add_one he_mem; omega
-      have hle := hEM_max _ hE'_mem; omega
-  have hZ_le_M : Z_odd.card ≤ E_M.card :=
-    Finset.card_le_card_of_injOn f_e (fun v hv => Finset.mem_coe.mpr (hf_mem v (Finset.mem_coe.mp hv))) hf_inj
-  -- Define `R₀ := M` and `B₀ := deleteVertsEdges H_rem Z_odd`.
+    exact ne (Finset.card_le_one.mp card _ ((SimpleGraph.mem_neighborFinset ..).mpr ux.symm)
+      _ ((SimpleGraph.mem_neighborFinset ..).mpr vx.symm))
+  let S := Z_odd.biUnion (fun x => H_rem.neighborFinset x)
+  have twice : S.card = 2 * Z_odd.card := by
+    rw [Finset.card_biUnion disj]
+    simp only [SimpleGraph.card_neighborFinset_eq_degree]
+    rw [Finset.sum_congr rfl hZ_rem2, Finset.sum_const, smul_eq_mul, mul_comm]
+  have matched (x : Fin N) (hx : x ∈ S) : M.degree x = 1 := by
+    obtain ⟨v, hv, hxv⟩ := Finset.mem_biUnion.mp hx
+    exact covered ((SimpleGraph.mem_neighborFinset ..).mp hxv).1 (hZ_M0 v hv)
+  have hZ_card : Z_odd.card ≤ M.edgeSet.ncard := by
+    have count : S.card ≤ ∑ x : Fin N, M.degree x := calc
+      S.card = ∑ x ∈ S, M.degree x := by rw [Finset.sum_congr rfl matched]; simp
+      _ ≤ _ := Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+    have hand (G : SimpleGraph (Fin N)) : ∑ x : Fin N, G.degree x = 2 * G.edgeSet.ncard := by
+      rw [G.sum_degrees_eq_twice_card_edges, ← Set.ncard_coe_finset, G.coe_edgeFinset]
+    have total : ∑ x : Fin N, M.degree x = 2 * M.edgeSet.ncard := by convert hand M
+    rw [twice, total] at count
+    omega
   have hM_le_del : M ≤ deleteVertsEdges H Z_odd := fun u v huv => by
     refine ⟨hM_le huv, fun hu => ?_, fun hv => ?_⟩
     · have hpos : 0 < M.degree u := by
@@ -339,74 +160,14 @@ lemma deg2_maxMatch_odd_peel {N : ℕ} (H : SimpleGraph (Fin N)) (hdeg2 : ∀ v 
       have hlt : H_rem.degree v < 2 := by
         by_contra hge; exact hv (Finset.mem_filter.mpr ⟨Finset.mem_univ _, by omega⟩)
       omega
-  -- Edge count: `H.edgeFinset` partitions into `M.edgeFinset`, `B₀.edgeFinset`, and the `2 * Z_odd.card` edges of `H_rem` incident to `Z_odd`.
+  have removed := edgeCount_delete_independent H Z_odd hZ_indep
+  have degrees (v : Fin N) (hv : v ∈ Z_odd) : H.degree v = 2 := by
+    have := hdeg_add v; have := hZ_M0 v hv; have := hZ_rem2 v hv; omega
+  rw [Finset.sum_congr rfl degrees, Finset.sum_const, smul_eq_mul] at removed
+  have remaining : B₀.edgeSet.ncard + M.edgeSet.ncard = (deleteVertsEdges H Z_odd).edgeSet.ncard := by
+    rw [show B₀.edgeSet = (deleteVertsEdges H Z_odd).edgeSet \ M.edgeSet from SimpleGraph.edgeSet_sdiff _ _]
+    exact Set.ncard_sdiff_add_ncard_of_subset (SimpleGraph.edgeSet_mono hM_le_del)
   have hE_tot : 3 * Z_odd.card + B₀.edgeSet.ncard ≤ H.edgeSet.ncard := by
-    let E_Z := H_rem.edgeFinset.filter (fun e => ∃ v ∈ Z_odd, v ∈ e)
-    have hEZ_card : E_Z.card = 2 * Z_odd.card := by
-      -- Since `Z_odd` is independent in `H`, every edge in `E_Z` has a UNIQUE endpoint in `Z_odd`.
-      have hbi : E_Z = Z_odd.biUnion (fun v => (H_rem.neighborFinset v).image (fun w => s(v, w))) := by
-        ext e; induction e using Sym2.ind with | _ x y =>
-        simp only [E_Z, Finset.mem_filter, SimpleGraph.mem_edgeFinset, SimpleGraph.mem_edgeSet,
-          Finset.mem_biUnion, Finset.mem_image, SimpleGraph.mem_neighborFinset]
-        constructor
-        · rintro ⟨hxy, v, hvZ, hve⟩
-          rcases Sym2.mem_iff.mp hve with hvx | hvy
-          · exact ⟨v, hvZ, y, hvx ▸ hxy, by rw [hvx]⟩
-          · exact ⟨v, hvZ, x, hvy ▸ hxy.symm, by rw [hvy, Sym2.eq_swap]⟩
-        · rintro ⟨v, hvZ, w, hvw, heq⟩
-          rcases Sym2.eq_iff.mp heq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · exact ⟨hvw, v, hvZ, Sym2.mem_mk_left v w⟩
-          · exact ⟨hvw.symm, v, hvZ, Sym2.mem_mk_right w v⟩
-      have hdisj_bi : (Z_odd : Set (Fin N)).PairwiseDisjoint
-          (fun v => (H_rem.neighborFinset v).image (fun w => s(v, w))) := by
-        intro v₁ hv₁ v₂ hv₂ hne
-        rw [Finset.mem_coe] at hv₁ hv₂
-        change Disjoint _ _; rw [Finset.disjoint_left]
-        intro e he1 he2
-        rcases Finset.mem_image.mp he1 with ⟨w₁, hw₁, rfl⟩
-        rcases Finset.mem_image.mp he2 with ⟨w₂, hw₂, heq⟩
-        rcases Sym2.eq_iff.mp heq with ⟨hv_eq, _⟩ | ⟨h1, _⟩
-        · exact hne hv_eq.symm
-        · exact hZ_indep v₁ hv₁ v₂ hv₂ (h1.symm ▸ ((SimpleGraph.mem_neighborFinset ..).mp hw₁).1)
-      rw [hbi, Finset.card_biUnion hdisj_bi]
-      have hper : ∀ v ∈ Z_odd, ((H_rem.neighborFinset v).image (fun w => s(v, w))).card = 2 := fun v hv => by
-        rw [Finset.card_image_of_injective _ (fun w₁ w₂ heq => by
-          rcases Sym2.eq_iff.mp heq with ⟨_, hw⟩ | ⟨h1, h2⟩
-          · exact hw
-          · exact h2.trans h1)]
-        rw [SimpleGraph.card_neighborFinset_eq_degree]
-        exact hZ_rem2 v hv
-      rw [Finset.sum_congr rfl hper, Finset.sum_const, smul_eq_mul, mul_comm]
-    have hdisj_MB : Disjoint M.edgeFinset B₀.edgeFinset := by
-      rw [Finset.disjoint_left]; intro e h1 h2
-      induction e using Sym2.ind with | _ u v =>
-      exact (SimpleGraph.mem_edgeFinset.mp h2).2 (SimpleGraph.mem_edgeFinset.mp h1)
-    have hdisj_MZ : Disjoint M.edgeFinset E_Z := by
-      rw [Finset.disjoint_left]; intro e h1 h2
-      induction e using Sym2.ind with | _ u v =>
-      exact (SimpleGraph.mem_edgeFinset.mp (Finset.mem_filter.mp h2).1).2 (SimpleGraph.mem_edgeFinset.mp h1)
-    have hdisj_BZ : Disjoint B₀.edgeFinset E_Z := by
-      rw [Finset.disjoint_left]; intro e h1 h2
-      induction e using Sym2.ind with | _ u v =>
-      have hB := SimpleGraph.mem_edgeFinset.mp h1
-      rcases (Finset.mem_filter.mp h2).2 with ⟨z, hzZ, hze⟩
-      rcases Sym2.mem_iff.mp hze with rfl | rfl
-      · exact hB.1.2.1 hzZ
-      · exact hB.1.2.2 hzZ
-    have hsub_H : M.edgeFinset ∪ B₀.edgeFinset ∪ E_Z ⊆ H.edgeFinset := by
-      refine Finset.union_subset (Finset.union_subset (by rw [hM_ef]; exact hEM_sub) ?_) ?_
-      · intro e he; induction e using Sym2.ind with | _ u v =>
-        exact SimpleGraph.mem_edgeFinset.mpr (SimpleGraph.mem_edgeFinset.mp he).1.1
-      · intro e he; induction e using Sym2.ind with | _ u v =>
-        exact SimpleGraph.mem_edgeFinset.mpr (SimpleGraph.mem_edgeFinset.mp (Finset.mem_filter.mp he).1).1
-    have hcard_u : (M.edgeFinset ∪ B₀.edgeFinset ∪ E_Z).card =
-        M.edgeFinset.card + B₀.edgeFinset.card + E_Z.card := by
-      rw [Finset.card_union_of_disjoint (Finset.disjoint_union_left.mpr ⟨hdisj_MZ, hdisj_BZ⟩),
-        Finset.card_union_of_disjoint hdisj_MB]
-    have hle := Finset.card_le_card hsub_H
-    rw [hcard_u, hM_ef, hEZ_card] at hle
-    have hB_eq_c : B₀.edgeFinset.card = B₀.edgeSet.ncard := by convert edgeFinset_card_eq_ncard_p3 B₀
-    have hH_eq_c : H.edgeFinset.card = H.edgeSet.ncard := by convert edgeFinset_card_eq_ncard_p3 H
     omega
   refine ⟨Z_odd, M, B₀, hM_le_del, rfl, fun v => ?_, fun v => ?_, hE_tot⟩
   · convert hM_deg v

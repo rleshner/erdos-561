@@ -62,114 +62,6 @@ lemma minK_W_add_cb2_le {N D W r W₂ cb2 : ℕ} (hD : 4 ≤ D) {G : SimpleGraph
     · have : cb2 - 1 = 0 := by omega
       omega
 
-private lemma minK_case1_highdeg_Bne_arith {D k m s' t' cb2 Wtop w_star e_min r eH eHR Sa' : ℕ}
-    (hk : 1 ≤ k) (hkm : k + m ≤ D - 1)
-    (hnot_full : ¬ (k = 1 ∧ m = D - 2))
-    (hs' : s' ≤ w_star) (ht' : t' ≤ w_star) (ht'_pos : 1 ≤ t')
-    (hcb2_t' : cb2 ≤ t')
-    (hW_cb2 : Wtop + (cb2 - 1) ≤ e_min + r)
-    (hSa' : Sa' ≤ 2 * w_star + eHR) (heH : 2 * (t' - 1) + eHR ≤ eH) :
-    Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
-      D * w_star + e_min + r + eH := by
-  have h1 : m * (s' - 1) ≤ m * w_star := Nat.mul_le_mul_left _ (by omega)
-  by_cases hd2 : 2 ≤ D - k - m
-  · have hd_sp : (D - k - m) * (t' - 1) = 2 * (t' - 1) + (D - k - m - 2) * (t' - 1) := by
-      have heq : D - k - m = 2 + (D - k - m - 2) := by omega
-      conv_lhs => rw [heq, Nat.add_mul]
-    have hk_sp : k * (cb2 - 1) = (cb2 - 1) + (k - 1) * (cb2 - 1) := by
-      have heq : k = 1 + (k - 1) := by omega
-      conv_lhs => rw [heq, Nat.add_mul, one_mul]
-    have h2 : (D - k - m - 2) * (t' - 1) ≤ (D - k - m - 2) * w_star := Nat.mul_le_mul_left _ (by omega)
-    have h3 : (k - 1) * (cb2 - 1) ≤ (k - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-    have hwD : 2 * w_star + w_star + m * w_star + (D - k - m - 2) * w_star + (k - 1) * w_star = D * w_star := by
-      have heq : 2 + 1 + m + (D - k - m - 2) + (k - 1) = D := by omega
-      calc _ = (2 + 1 + m + (D - k - m - 2) + (k - 1)) * w_star := by ring
-        _ = D * w_star := by rw [heq]
-    linarith only [hd_sp, hk_sp, h1, h2, h3, hwD, hSa', hs', heH, hW_cb2]
-  · have hk2 : 2 ≤ k := by omega
-    have hd1 : D - k - m = 1 := by omega
-    rw [hd1, one_mul]
-    have hk_sp : k * (cb2 - 1) = (cb2 - 1) + (cb2 - 1) + (k - 2) * (cb2 - 1) := by
-      have heq : k = 1 + 1 + (k - 2) := by omega
-      conv_lhs => rw [heq, Nat.add_mul, Nat.add_mul, one_mul]
-    have h3 : (k - 2) * (cb2 - 1) ≤ (k - 2) * w_star := Nat.mul_le_mul_left _ (by omega)
-    have hwD : 2 * w_star + w_star + m * w_star + (k - 2) * w_star = D * w_star := by
-      have heq : 2 + 1 + m + (k - 2) = D := by omega
-      calc _ = (2 + 1 + m + (k - 2)) * w_star := by ring
-        _ = D * w_star := by rw [heq]
-    have hcb_le_t : cb2 - 1 ≤ t' - 1 := by omega
-    linarith only [hk_sp, h1, h3, hwD, hSa', hs', heH, hcb_le_t, hW_cb2]
-
-private lemma minK_case1_tau_lt_Bne_arith {D k m s' t' cb2 Wtop w_star e_min r eH tau Sa' : ℕ}
-    (hD : 4 ≤ D) (hk : 1 ≤ k) (hkm : k + m ≤ D - 1)
-    (hs' : s' ≤ w_star) (hs'_pos : 1 ≤ s') (ht' : t' ≤ w_star) (ht'_pos : 1 ≤ t')
-    (hcb2_t' : cb2 ≤ t')
-    (hW_cb2_pos : 1 ≤ cb2 → Wtop + cb2 ≤ e_min + r)
-    (hW_le_min : Wtop ≤ e_min)
-    (htau_eH : tau ≤ eH)
-    (hiso : Sa' + s' + t' ≤ 2 * w_star + 2 + tau) :
-    Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
-      D * w_star + e_min + r + eH := by
-  have hd1 : (D - k - m) * (t' - 1) = (t' - 1) + (D - k - m - 1) * (t' - 1) := by
-    have heq : D - k - m = 1 + (D - k - m - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have hk1 : k * (cb2 - 1) = (cb2 - 1) + (k - 1) * (cb2 - 1) := by
-    have heq : k = 1 + (k - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h1 : m * (s' - 1) + m ≤ m * w_star := by
-    calc m * (s' - 1) + m = m * ((s' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = m * s' := by rw [Nat.sub_add_cancel hs'_pos]
-      _ ≤ m * w_star := Nat.mul_le_mul_left _ hs'
-  have h2 : (D - k - m - 1) * (t' - 1) + (D - k - m - 1) ≤ (D - k - m - 1) * w_star := by
-    calc (D - k - m - 1) * (t' - 1) + (D - k - m - 1) = (D - k - m - 1) * ((t' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = (D - k - m - 1) * t' := by rw [Nat.sub_add_cancel ht'_pos]
-      _ ≤ (D - k - m - 1) * w_star := Nat.mul_le_mul_left _ ht'
-  have h3 : (k - 1) * (cb2 - 1) ≤ (k - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-  have hwD : 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star = D * w_star := by
-    have heq : 2 + m + (D - k - m - 1) + (k - 1) = D := by omega
-    calc 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star
-        = (2 + m + (D - k - m - 1) + (k - 1)) * w_star := by ring
-      _ = D * w_star := by rw [heq]
-  have ht_sub : (t' - 1) + 1 = t' := Nat.sub_add_cancel ht'_pos
-  by_cases hcb : 1 ≤ cb2
-  · have hcb_sub : (cb2 - 1) + 1 = cb2 := Nat.sub_add_cancel hcb
-    have hWcb := hW_cb2_pos hcb
-    linarith only [hd1, hk1, h1, h2, h3, hwD, ht_sub, hcb_sub, hWcb, hiso, htau_eH]
-  · have hcb0 : cb2 - 1 = 0 := by omega
-    rw [hcb0] at hk1 h3 ⊢
-    have hD2 : 1 ≤ m + (D - k - m - 1) ∨ 2 ≤ k := by omega
-    rcases hD2 with hge1 | hk2
-    · linarith only [hd1, hk1, h1, h2, h3, hwD, ht_sub, hW_le_min, hiso, htau_eH, hge1]
-    · have h3' : (k - 1) * 0 + 1 ≤ (k - 1) * w_star := by
-        simp only [mul_zero, zero_add]; exact le_trans (by omega) (Nat.mul_le_mul_left (k - 1) (by omega : 1 ≤ w_star))
-      linarith only [hd1, hk1, h1, h2, h3', hwD, ht_sub, hW_le_min, hiso, htau_eH]
-
-private lemma minK_case1_lowdeg_k_ge2_arith {D m k s' t' cb2 Wtop w_star e_min r eH eHR k2 Sa' : ℕ}
-    (hk : 2 ≤ k) (hkm : k + m ≤ D - 1)
-    (hs' : s' ≤ w_star) (ht' : t' ≤ w_star) (ht'_pos : 1 ≤ t')
-    (hcb2_t' : cb2 ≤ t') (hcb2_k2 : cb2 ≤ k2)
-    (hW_cb2 : Wtop + (cb2 - 1) ≤ e_min + r)
-    (hSa' : Sa' ≤ 2 * w_star + eHR) (heH : (t' - 1) + k2 + eHR ≤ eH) :
-    Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
-      D * w_star + e_min + r + eH := by
-  have h1 : m * (s' - 1) ≤ m * w_star := Nat.mul_le_mul_left m (by omega)
-  have h2 : (D - k - m) * (t' - 1) = (t' - 1) + (D - k - m - 1) * (t' - 1) := by
-    have heq : D - k - m = 1 + (D - k - m - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h3 : (D - k - m - 1) * (t' - 1) ≤ (D - k - m - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-  have h4 : k * (cb2 - 1) ≤ (k - 2) * w_star + (cb2 - 1) + cb2 := by
-    have hka : k * (cb2 - 1) = (k - 2) * (cb2 - 1) + 2 * (cb2 - 1) := by
-      have heq : k = (k - 2) + 2 := by omega
-      conv_lhs => rw [heq, Nat.add_mul]
-    have hkb : (k - 2) * (cb2 - 1) ≤ (k - 2) * w_star := Nat.mul_le_mul_left _ (by omega)
-    omega
-  have hsum_w : 2 * w_star + w_star + m * w_star + (D - k - m - 1) * w_star + (k - 2) * w_star = D * w_star := by
-    have heq : 2 + 1 + m + (D - k - m - 1) + (k - 2) = D := by omega
-    calc 2 * w_star + w_star + m * w_star + (D - k - m - 1) * w_star + (k - 2) * w_star
-        = (2 + 1 + m + (D - k - m - 1) + (k - 2)) * w_star := by ring
-      _ = D * w_star := by rw [heq]
-  linarith only [h1, h2, h3, h4, hsum_w, hs', hcb2_k2, hW_cb2, hSa', heH]
-
 private lemma minK_case1_lowdeg_C_global_arith {D k m W₁ W₂ r w_star s t s' t' cb2 cb2_top Wtop e_min eH eHR k2 Ks1c bKs2 bVR Sa : ℕ}
     (hD : 4 ≤ D) (hk_le : k ≤ 1) (hm : 1 ≤ m) (hkm : k + m ≤ D - 2)
     (hs_eq : s = W₁ + s') (ht_eq : t = W₂ + r + t')
@@ -292,43 +184,6 @@ private lemma minK_case1_lowdeg_C_global_arith {D k m W₁ W₂ r w_star s t s' 
         simp only [Nat.reduceSub, one_mul] at h1 h2 h3 h4 hW1_split hW2r_split hw_split ⊢
         linarith only [h1, h2, h3, h4, hD_exp, hW1_split, hW2r_split, hw_split, heH',
           hSa, hmatch, hcb2_W, hkey, hb4, ht']
-
-private lemma minK_case1_lowdeg_k2_lt_cb2_arith {D m k s' t' cb2 Wtop w_star e_min eH k2 Sa' : ℕ}
-    (hD : 4 ≤ D) (hk : 1 ≤ k) (hkm : k + m ≤ D - 1)
-    (hs' : s' ≤ w_star) (hs'_pos : 1 ≤ s') (ht' : t' ≤ w_star) (ht'_pos : 1 ≤ t')
-    (hcb2_t' : cb2 ≤ t') (hcb2_pos : 1 ≤ cb2) (hW_ec : Wtop ≤ e_min)
-    (hiso : Sa' + s' + cb2 ≤ 2 * w_star + 2 + k2) (heH : k2 + t' ≤ eH) :
-    Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
-      D * w_star + e_min + eH := by
-  have hm_add : m * (s' - 1) + m ≤ m * w_star := by
-    calc m * (s' - 1) + m = m * ((s' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = m * s' := by rw [Nat.sub_add_cancel hs'_pos]
-      _ ≤ m * w_star := Nat.mul_le_mul_left m hs'
-  have h2 : (D - k - m) * (t' - 1) = (t' - 1) + (D - k - m - 1) * (t' - 1) := by
-    have heq : D - k - m = 1 + (D - k - m - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h3 : (D - k - m - 1) * (t' - 1) + (D - k - m - 1) ≤ (D - k - m - 1) * w_star := by
-    calc (D - k - m - 1) * (t' - 1) + (D - k - m - 1)
-        = (D - k - m - 1) * ((t' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = (D - k - m - 1) * t' := by rw [Nat.sub_add_cancel ht'_pos]
-      _ ≤ (D - k - m - 1) * w_star := Nat.mul_le_mul_left _ ht'
-  have h4 : k * (cb2 - 1) = (cb2 - 1) + (k - 1) * (cb2 - 1) := by
-    have heq : k = 1 + (k - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h5 : (k - 1) * (cb2 - 1) + (k - 1) ≤ (k - 1) * w_star := by
-    calc (k - 1) * (cb2 - 1) + (k - 1)
-        = (k - 1) * ((cb2 - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = (k - 1) * cb2 := by rw [Nat.sub_add_cancel hcb2_pos]
-      _ ≤ (k - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-  have hsum_w : 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star = D * w_star := by
-    have heq : 2 + m + (D - k - m - 1) + (k - 1) = D := by omega
-    calc 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star
-        = (2 + m + (D - k - m - 1) + (k - 1)) * w_star := by ring
-      _ = D * w_star := by rw [heq]
-  have hsub_t' : (t' - 1) + 1 = t' := Nat.sub_add_cancel ht'_pos
-  have hsub_cb : (cb2 - 1) + 1 = cb2 := Nat.sub_add_cancel hcb2_pos
-  have hD_ge : 1 ≤ m + (D - k - m - 1) + (k - 1) := by omega
-  linarith
 
 private lemma minK_case1_full_BC_close {D W₁ W₂ r w_star s t s' t' cb2 Wtop e_min eH eG : ℕ}
     {F : Finset (List ℕ × List ℕ)} {a_top b_top : List ℕ} (ha_v : IsValidSeq a_top) (hb_v : IsValidSeq b_top)
@@ -658,7 +513,7 @@ theorem gap3_leaf3_minK_case1_close
           C.card * (a'.length - 1) + (D - B.card - C.card) * (b'.length - 1) +
           B.card * (cb2 - 1) at hsum
         rw [ha'_len, hb'_len] at hsum
-        have har := minK_case1_highdeg_Bne_arith (Sa' := excessSum a' + s') (Finset.card_pos.mpr hBne)
+        have har := gap3_highdeg_nonempty_rows (Sa' := excessSum a' + s') (Finset.card_pos.mpr hBne)
           hBC_le hfull hs'_le ht'_le ht'_pos hcb2_le_t' hW_cb2 hRed_Sa' heH_HR
         linarith only [hLF_sum, hsum, hif_le, hr_le_Csave, har, hG_lb]
   rcases hUB_end with hUB_eq | hUB_deg1
@@ -711,8 +566,8 @@ theorem gap3_leaf3_minK_case1_close
           C.card * (a'.length - 1) + (D - B.card - C.card) * (b'.length - 1) +
           B.card * (cb2 - 1) at hsum
         rw [ha'_len, hb'_len] at hsum
-        have har := minK_case1_tau_lt_Bne_arith (Sa' := excessSum a' + s') hD (Finset.card_pos.mpr hBne)
-          hBC_le hs'_le hs'_pos ht'_le ht'_pos hcb2_le_t' hW_cb2_pos hW_le_min htau_le_eH (by omega)
+        have har := gap3_small_tau_nonempty_rows (Sa' := excessSum a' + s') hD (Finset.card_pos.mpr hBne)
+          hBC_le hs'_le hs'_pos ht'_le ht'_pos hcb2_le_t' hW_cb2_pos (by omega) htau_le_eH (by omega)
         linarith only [hLF_sum, hsum, hif_le, hr_le_Csave, har, hG_lb]
     · by_cases hUB_eq : U_B.card = t' - 1
       · exact hhighdeg hUB_eq
@@ -734,8 +589,8 @@ theorem gap3_leaf3_minK_case1_close
             C.card * (a'.length - 1) + (D - B.card - C.card) * (b'.length - 1) +
             B.card * (cb2 - 1) at hsum
           rw [ha'_len, hb'_len] at hsum
-          have har := minK_case1_lowdeg_k2_lt_cb2_arith (Sa' := excessSum a' + s') hD (Finset.card_pos.mpr hBne)
-            hBC_le hs'_le hs'_pos ht'_le ht'_pos hcb2_le_t' (by omega) hW_le_min (by omega) heH_k2t'
+          have har := gap3_lowdeg_small_matching_rows (Sa' := excessSum a' + s') (by omega : 3 ≤ D) (Finset.card_pos.mpr hBne)
+            hBC_le hs'_le ht'_le ht'_pos hcb2_le_t' (by omega) hW_le_min (by omega) heH_k2t'
           have h0 : 0 ≤ C.card * (W₂ + X_min.card) := Nat.zero_le _
           have h0' : 0 ≤ countGe a' D := Nat.zero_le _
           linarith only [hLF_sum, hsum, h0, h0', hif_le, har, hG_lb]
@@ -799,7 +654,7 @@ theorem gap3_leaf3_minK_case1_close
               C.card * (a'.length - 1) + (D - B.card - C.card) * (b'.length - 1) +
               B.card * (cb2 - 1) at hsum
             rw [ha'_len, hb'_len] at hsum
-            have har := minK_case1_lowdeg_k_ge2_arith (Sa' := excessSum a' + s') hB2 hBC_le
+            have har := gap3_lowdeg_two_rows (Sa' := excessSum a' + s') hB2 hBC_le
               hs'_le ht'_le ht'_pos hcb2_le_t' hcb_k2 hW_cb2 hRed_Sa' heH_HR
             linarith only [hLF_sum, hsum, hif_le, hr_le_Csave, har, hG_lb]
           · by_cases hfull : B.card = 1 ∧ C.card = D - 2

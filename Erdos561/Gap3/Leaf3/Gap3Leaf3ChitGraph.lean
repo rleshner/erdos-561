@@ -50,22 +50,6 @@ theorem achievable_zero_or_top_drop {N D : ℕ} {G : SimpleGraph (Fin N)}
       h0_mem (h := h) (u := u) (v := v) hh huv hcu (by dsimp only [Δ_sub, w_sub] at hcb_gt; omega)
     exact le_trans hWh_le hd
 
-private lemma uncapped_greedy_peel_downwards {N : ℕ} (H : SimpleGraph (Fin N)) {h_min d_hi : ℕ}
-    (h1 : 2 ≤ h_min) (hle : h_min ≤ d_hi + 1) (hHdeg : ∀ w : Fin N, H.degree w ≤ d_hi) :
-    ∃ Us : ℕ → Finset (Fin N),
-      Us (d_hi + 1) = ∅ ∧
-      (∀ v ∈ Finset.Icc h_min d_hi, Us (v + 1) ⊆ Us v) ∧
-      (∀ v ∈ Finset.Icc h_min (d_hi + 1), ∀ w : Fin N, (deleteVertsEdges H (Us v)).degree w ≤ v - 1) ∧
-      (∀ h₀ ∈ Finset.Icc h_min (d_hi + 1),
-        (h₀ - 1) * (Us h₀).card + (∑ v ∈ Finset.Icc h₀ d_hi, (Us v).card) +
-          (deleteVertsEdges H (Us h₀)).edgeSet.ncard ≤ H.edgeSet.ncard) := by
-  obtain ⟨Us, top, _, mono, deg, bound⟩ := capped_greedy_peel_all_cutoffs H h1 hle hHdeg (N + 1)
-  refine ⟨Us, top, mono, ?_, bound⟩
-  intro v hv
-  exact (deg v hv).resolve_left (by
-    have le : (Us v).card ≤ N := (Finset.card_le_univ _).trans_eq (by simp)
-    omega)
-
 /-- **Uncapped Downward Peel + `F_low` IH Bounds (`uncapped_peel_bounds`)**:
 Peels `H := deleteVertsEdges (delIntEdgesList G Ks) X` downwards from `D - 1` down to `2`
 (`Us D = ∅`), giving unconditional max-degree `v - 1` at every `v ∈ Icc 2 D` AND both
@@ -94,7 +78,7 @@ theorem uncapped_peel_bounds {N D : ℕ} (hD : 4 ≤ D) {G : SimpleGraph (Fin N)
         (h₀ - 1) * (Us h₀).card + (∑ v ∈ Finset.Icc h₀ (D - 1), (Us v).card) +
           (∑ h ∈ Finset.Icc 1 D, (layerW F' h - (Us h₀).card)) ≤ H.edgeSet.ncard) := by
   intro H Δ F'
-  obtain ⟨Us, hUtop, hUmono, hUdeg, hUe⟩ :=
+  obtain ⟨Us, hUtop, _, hUmono, hUdeg, hUe⟩ :=
     uncapped_greedy_peel_downwards H (h_min := 2) (d_hi := D - 1) le_rfl (by omega) hHdeg
   have htop' : Us D = ∅ := by rwa [show D - 1 + 1 = D by omega] at hUtop
   have hdeg' : ∀ v ∈ Finset.Icc 2 D, ∀ w : Fin N, (deleteVertsEdges H (Us v)).degree w ≤ v - 1 := fun v hv =>

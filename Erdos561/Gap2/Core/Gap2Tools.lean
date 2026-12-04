@@ -13,15 +13,6 @@ open scoped Classical
 
 /-! ### 1. Basic Graph & Star-Forest Counting Helpers -/
 
-lemma delIntEdgesList_adj_iff {N : ℕ} (G : SimpleGraph (Fin N)) (Ks : List (Finset (Fin N)))
-    (x y : Fin N) :
-    (delIntEdgesList G Ks).Adj x y ↔ G.Adj x y ∧ ∀ K ∈ Ks, ¬ (x ∈ K ∧ y ∈ K) := by
-  induction Ks generalizing G with
-  | nil => simp [delIntEdgesList]
-  | cons K L ih =>
-    simp only [delIntEdgesList, ih, delIntEdges_adj, List.mem_cons, forall_eq_or_imp]
-    tauto
-
 /-- Every edge of `G` lies in `E(Ks₁) ∪ E(K*) ∪ E(Ks₂) ∪ Inc(X) ∪ E(H)` when
 `Ks.toFinset = {K*} ∪ Ks₁ ∪ Ks₂` and `H = deleteVertsEdges (delIntEdgesList G Ks) X`. -/
 lemma gapSplit_edge_cover {N : ℕ} {G : SimpleGraph (Fin N)}
@@ -245,121 +236,7 @@ lemma isContained_drop_of_good_stars {N : ℕ} {B H : SimpleGraph (Fin N)} {b : 
     (J : Finset (Fin b.length)) (hJ : (b.drop W).length ≤ J.card)
     (hJ_in_H : ∀ i ∈ J, ∀ l : Fin b[i], H.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩)) :
     (starForestL (b.drop W)).IsContained H := by
-  set b' := b.drop W
-  set L := J.sort (· ≤ ·)
-  have hLlen : L.length = J.card := J.length_sort (· ≤ ·)
-  have hLnd : L.Nodup := J.sort_nodup (· ≤ ·)
-  have hstrict : L.Pairwise (· < ·) := by
-    have hP := J.pairwise_sort (· ≤ ·)
-    have hnd := List.nodup_iff_pairwise_ne.mp hLnd
-    rw [List.pairwise_iff_getElem] at hP hnd ⊢
-    intro p q hp hq hpq
-    exact lt_of_le_of_ne (hP p q hp hq hpq) (hnd p q hp hq hpq)
-  have hidx_le : ∀ (j : ℕ) (hj : j < b'.length), (L[j]'(by omega)).val ≤ W + j := by
-    intro j hj
-    -- Actually the `j`-th smallest element of `J` satisfies `L[j] ≤ W + j` because `|Fin b.length \ J| ≤ W`!
-    have hcompl : (Finset.univ \ J).card ≤ W := by
-      rw [Finset.card_sdiff_of_subset (Finset.subset_univ J), Finset.card_univ, Fintype.card_fin]
-      rw [List.length_drop] at hJ; omega
-    -- Number of elements of `J` strictly less than `L[j]` is `j`!
-    have hlt_in_J : (J.filter (fun x : Fin b.length => x.val < (L[j]'(by omega)).val)).card = j := by
-      have hEq : J.filter (fun x : Fin b.length => x.val < (L[j]'(by omega)).val) =
-          (Finset.range j).attach.image (fun k => L[k.1]'(by have := Finset.mem_range.mp k.2; omega)) := by
-        ext x; simp only [Finset.mem_filter, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-        constructor
-        · rintro ⟨hxJ, hxlt⟩
-          have hxL : x ∈ L := (J.mem_sort (· ≤ ·)).mpr hxJ
-          obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hxL
-          have hkj : k < j := by
-            by_contra hge; push Not at hge
-            rcases eq_or_lt_of_le hge with rfl | hgt
-            · omega
-            · have := List.pairwise_iff_getElem.mp hstrict j k (by omega) hk hgt; omega
-          exact ⟨k, Finset.mem_range.mpr hkj, rfl⟩
-        · rintro ⟨k, hk, rfl⟩
-          have hkj := Finset.mem_range.mp hk
-          exact ⟨(J.mem_sort (· ≤ ·)).mp (List.getElem_mem _),
-                 List.pairwise_iff_getElem.mp hstrict k j (by omega) (by omega) hkj⟩
-      rw [hEq, Finset.card_image_of_injective]
-      · simp
-      · intro k₁ k₂ h
-        have h1 := Finset.mem_range.mp k₁.2; have h2 := Finset.mem_range.mp k₂.2
-        rcases lt_trichotomy k₁.1 k₂.1 with hlt | heq | hgt
-        · exact absurd h (ne_of_lt (List.pairwise_iff_getElem.mp hstrict k₁.1 k₂.1 (by omega) (by omega) hlt))
-        · exact Subtype.ext heq
-        · exact absurd h.symm (ne_of_lt (List.pairwise_iff_getElem.mp hstrict k₂.1 k₁.1 (by omega) (by omega) hgt))
-    have hall : (Finset.univ.filter (fun x : Fin b.length => x.val < (L[j]'(by omega)).val)).card =
-        (L[j]'(by omega)).val := by
-      have hEq : Finset.univ.filter (fun x : Fin b.length => x.val < (L[j]'(by omega)).val) =
-          (Finset.range (L[j]'(by omega)).val).attach.image
-            (fun k => ⟨k.1, lt_trans (Finset.mem_range.mp k.2) (L[j]'(by omega)).isLt⟩) := by
-        ext x; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image,
-          Finset.mem_attach, Subtype.exists]
-        exact ⟨fun hx => ⟨x.val, Finset.mem_range.mpr hx, Fin.ext rfl⟩,
-               fun ⟨k, hk, hx⟩ => by rw [← hx]; exact Finset.mem_range.mp hk⟩
-      rw [hEq, Finset.card_image_of_injective]
-      · simp
-      · intro k₁ k₂ h; exact Subtype.ext (congrArg Fin.val h)
-    have hsub : Finset.univ.filter (fun x : Fin b.length => x.val < (L[j]'(by omega)).val) ⊆
-        (J.filter (fun x : Fin b.length => x.val < (L[j]'(by omega)).val)) ∪ (Finset.univ \ J) := by
-      intro x hx; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_union,
-        Finset.mem_sdiff] at hx ⊢
-      by_cases hxJ : x ∈ J
-      · exact Or.inl ⟨hxJ, hx⟩
-      · exact Or.inr hxJ
-    have hle := le_trans (Finset.card_le_card hsub) (Finset.card_union_le _ _)
-    omega
-  have hge_size : ∀ (j : Fin b'.length), b'[j] ≤ b[L[j.val]'(by omega)] := fun j => by
-    have hblen : b'.length = b.length - W := List.length_drop ..
-    have hle := hidx_le j.val j.isLt
-    have heq : b'[j] = b[W + j.val]'(by omega) := by simp [b']
-    rw [heq]
-    by_cases hE : (L[j.val]'(by omega)).val = W + j.val
-    · simp [hE]
-    · exact List.pairwise_iff_getElem.mp hb.2.2 _ _ (L[j.val]'(by omega)).isLt (by omega) (by omega)
-  -- Build the embedding `starForestL b' ↪g H`
-  let f : (Σ j : Fin b'.length, Fin (b'[j] + 1)) → Fin N := fun ⟨j, k⟩ =>
-    c ⟨L[j.val]'(by omega), ⟨k.val, by have := hge_size j; omega⟩⟩
-  have hfinj : Function.Injective f := by
-    rintro ⟨j₁, k₁⟩ ⟨j₂, k₂⟩ h
-    have hci := c.injective h
-    have hL : L[j₁.val]'(by omega) = L[j₂.val]'(by omega) := congrArg Sigma.fst hci
-    have hj : j₁ = j₂ := by
-      rcases lt_trichotomy j₁.val j₂.val with hlt | heq | hgt
-      · exact absurd hL (ne_of_lt (List.pairwise_iff_getElem.mp hstrict j₁.val j₂.val (by omega) (by omega) hlt))
-      · exact Fin.ext heq
-      · exact absurd hL.symm (ne_of_lt (List.pairwise_iff_getElem.mp hstrict j₂.val j₁.val (by omega) (by omega) hgt))
-    subst hj
-    have hk := eq_of_heq (Sigma.ext_iff.mp hci).2
-    exact Sigma.ext rfl (heq_of_eq (Fin.ext (by have := congrArg Fin.val hk; dsimp only at this; exact this)))
-  refine ⟨⟨⟨f, fun {u v} huv => ?_⟩, hfinj⟩⟩
-  rcases u with ⟨j₁, k₁⟩; rcases v with ⟨j₂, k₂⟩
-  unfold starForestL at huv; rw [starForest_adj] at huv
-  rcases huv with ⟨hne, hfst, h0 | h0⟩
-  · dsimp only at hfst; subst hfst; simp only at h0
-    have hmemJ : L[j₁.val]'(by omega) ∈ J := (J.mem_sort (· ≤ ·)).mp (List.getElem_mem _)
-    have hk2 : 1 ≤ k₂.val := by
-      by_contra hlt; push Not at hlt
-      exact hne (Sigma.ext rfl (heq_of_eq (Fin.ext (by dsimp only; omega))))
-    have hlt_leaf : k₂.val - 1 < b[L[j₁.val]'(by omega)] := by have := hge_size j₁; have := k₂.isLt; omega
-    have hadj := hJ_in_H _ hmemJ ⟨k₂.val - 1, hlt_leaf⟩
-    have h1 : (⟨k₁.val, by have := hge_size j₁; omega⟩ : Fin (b[L[j₁.val]'(by omega)] + 1)) = 0 :=
-      Fin.ext (by simp [h0])
-    have h2 : (⟨k₂.val, by have := hge_size j₁; omega⟩ : Fin (b[L[j₁.val]'(by omega)] + 1)) =
-        (⟨k₂.val - 1, hlt_leaf⟩ : Fin b[L[j₁.val]'(by omega)]).succ := Fin.ext (by simp; omega)
-    dsimp only [f]; rw [h1, h2]; exact hadj
-  · dsimp only at hfst; subst hfst; simp only at h0
-    have hmemJ : L[j₁.val]'(by omega) ∈ J := (J.mem_sort (· ≤ ·)).mp (List.getElem_mem _)
-    have hk1 : 1 ≤ k₁.val := by
-      by_contra hlt; push Not at hlt
-      exact hne (Sigma.ext rfl (heq_of_eq (Fin.ext (by dsimp only; omega))))
-    have hlt_leaf : k₁.val - 1 < b[L[j₁.val]'(by omega)] := by have := hge_size j₁; have := k₁.isLt; omega
-    have hadj := (hJ_in_H _ hmemJ ⟨k₁.val - 1, hlt_leaf⟩).symm
-    have h1 : (⟨k₂.val, by have := hge_size j₁; omega⟩ : Fin (b[L[j₁.val]'(by omega)] + 1)) = 0 :=
-      Fin.ext (by simp [h0])
-    have h2 : (⟨k₁.val, by have := hge_size j₁; omega⟩ : Fin (b[L[j₁.val]'(by omega)] + 1)) =
-        (⟨k₁.val - 1, hlt_leaf⟩ : Fin b[L[j₁.val]'(by omega)]).succ := Fin.ext (by simp; omega)
-    dsimp only [f]; rw [h1, h2]; exact hadj
+  exact starForestL_copy_drop_of_keep hb c (by simpa only [List.length_drop] using hJ) hJ_in_H
 
 /-! ### 2. Lemma B (Exact `ν`-Vertex-Isolation) & Lemma C (`EB1` Edge-Budget Dichotomy) -/
 

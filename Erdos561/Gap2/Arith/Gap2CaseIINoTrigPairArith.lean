@@ -307,96 +307,12 @@ theorem noTrig_pair_4_5_ge3_false {w₁ b₁ w₂ b₂ E₁ E₂ G₁ G₂ bon :
     · rcases hf1 with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;>
       rcases hf2 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
 
-/-- **Universal `s₁ = 3 (2, 2)` vs `s₂ ≥ 5 (≥ 3, ≥ 3)`**! -/
-theorem noTrig_pair_3_5_ge3_false {w₁ b₁ w₂ b₂ E₁ E₂ G₁ G₂ bon : ℕ}
-    (_hw₁ : 3 ≤ w₁) (hw₂ : 3 ≤ w₂)
-    (hb₁ : 3 * b₁ < 2 * w₁) (hb₁₂ : 3 * b₁ < 2 * w₂) (hb₂₁ : 3 * b₂ < 2 * w₁) (hb₂ : 3 * b₂ < 2 * w₂)
-    (_hE₁_pos : 1 ≤ E₁) (hE₂_pos : 1 ≤ E₂) (hE21 : E₂ ≤ E₁)
-    (hE₁_hi : 3 * (w₁ + 1 + E₁) ≤ 2 * (2 * w₁ + 1 + b₁))
-    (hE₂_hi : 2 * (w₂ + 1 + E₂) ≤ 2 * w₂ + 1 + b₂)
-    (hbon1 : 1 ≤ bon) (hbon2 : 1 ≤ b₁ ∨ 1 ≤ b₂ → 2 ≤ bon)
-    (hK : (w₁ = w₂ ∧ b₁ = b₂ ∧ (b₁ = 0 ∨ (b₁ ≤ 6 * G₁ + 1 ∧ b₁ ≤ 6 * G₂ + 1))) ∨
-      (3 * G₁ + b₂ + 1 ≥ w₂ ∧ 3 * G₂ + b₁ + 1 ≥ w₁ ∧ b₁ ≤ 6 * G₁ + 1 ∧ b₂ ≤ 6 * G₂ + 1))
-    (ht1 : bon ≤ E₂) (ht2 : bon + 1 ≤ E₁)
-    (hf1 : PairFail22 w₁ b₁ (b₁ / 2) E₁ G₁ (E₂ + 1 - bon))
-    (hf2 : PairFail33 w₂ b₂ E₂ G₂ (E₁ - bon)) : False := by
-  have h1s : (E₂ + 1 - bon) + bon = E₂ + 1 := by omega
-  have h2s : (E₁ - bon) + bon = E₁ := by omega
-  have hbh1 : 2 * (b₁ / 2) ≤ b₁ := by omega
-  have hbh2 : b₁ ≤ 2 * (b₁ / 2) + 1 := by omega
-  generalize E₂ + 1 - bon = t1 at h1s hf1
-  generalize E₁ - bon = t2 at h2s hf2
-  generalize b₁ / 2 = bh at hbh1 hbh2 hf1
-  dsimp only [PairFail22, PairFail33] at hf1 hf2
-  have hKc := pair_G_bon_cases hbon1 hbon2 hK
-  clear hK hbon1 hbon2
-  rcases hKc with ⟨rfl, rfl, _, hbon⟩ | ⟨rfl, rfl, hbon, hG1, hG2⟩ | ⟨hG1w, hG2w, hG1, hG2, hbon⟩
-  · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> rcases hf2 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-  · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> rcases hf2 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-  · rcases hbon with ⟨rfl, rfl, hbon⟩ | hbon
-    · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> rcases hf2 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-    · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> rcases hf2 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-
-/-- **Universal `h ≥ 5` Surplus ≥ `2 * g`** (`(2, ≥ 4)` with `bR + bB ≤ b` + `G`, for any `g ≤ G, g ≤ E, 6 * g ≤ b + 4`)! -/
-theorem noTrig_ge5_u2_surp_ge_two_g_false {w b bR bB E G g : ℕ}
-    (hb : 3 * b < 2 * w) (hbRB : bR + bB ≤ b)
-    (hE_hi : 15 * (w + 1 + E) ≤ 8 * (2 * w + 1 + b))
-    (hG : b = 0 ∨ b ≤ 6 * G + 1) (hgG : g ≤ G) (hgE : g ≤ E) (hg_hi : 6 * g ≤ b + 4)
-    (hf : PairFail24 w b bR bB E G (2 * g)) : False := by
-  dsimp only [PairFail24] at hf
-  rcases hG with rfl | hG
-  · rcases hf with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-  · rcases hf with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-
 /-- **Universal `h ≥ 5` Surplus ≥ `E + G`** (`(≥ 3, ≥ 3)` with `b` + `G`)! -/
 theorem noTrig_ge5_ge3_surp_ge_E_add_G_false {w b E G : ℕ}
     (hb : 3 * b < 2 * w) (hE_hi : 2 * (w + 1 + E) ≤ 2 * w + 1 + b)
     (hf : PairFail33 w b E G (E + G)) : False := by
   dsimp only [PairFail33] at hf
   rcases hf with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-
-/-- **`s₁ = 3 (2, 2)` vs `s₂ = 4 (2, 3)` (`y₃' > q₃(K₁)`) + `s₃ ≥ 5`**! -/
-theorem noTrig_s1_3_s2_4_trig_q3_s3_false {w₁ b₁ w₂ b₂ E₃ E₄ E_s3 surp3 G₁ G_t G₃ bon : ℕ}
-    (_hw₁ : 3 ≤ w₁) (_hw₂ : 3 ≤ w₂)
-    (hb₁ : 3 * b₁ < 2 * w₁) (hb₁₂ : 3 * b₁ < 2 * w₂) (hb₂₁ : 3 * b₂ < 2 * w₁) (hb₂ : 3 * b₂ < 2 * w₂)
-    (_hE₃_pos : 1 ≤ E₃) (_hE₄_pos : 1 ≤ E₄) (_hE43 : E₄ ≤ E₃) (_hEs3_le : E_s3 ≤ E₄)
-    (hE₃_hi : 3 * (w₁ + 1 + E₃) ≤ 2 * (2 * w₁ + 1 + b₁))
-    (hE₄_hi : 12 * (w₂ + 1 + E₄) ≤ 7 * (2 * w₂ + 1 + b₂))
-    (hbon1 : 1 ≤ bon) (hbon2 : 1 ≤ b₁ ∨ 1 ≤ b₂ → 2 ≤ bon)
-    (hsurp3 : 2 * E_s3 ≤ surp3 ∨ (2 * G₃ ≤ surp3 ∧ E_s3 ≤ surp3 ∧
-      (b₁ = 0 ∨ b₁ ≤ 6 * G₃ + 1) ∧ (b₂ = 0 ∨ b₂ ≤ 6 * G₃ + 1)))
-    (hK : (w₁ = w₂ ∧ b₁ = b₂ ∧ (b₁ = 0 ∨ (b₁ ≤ 6 * G₁ + 1 ∧ b₁ ≤ 6 * G_t + 1))) ∨
-      (3 * G₁ + b₂ + 1 ≥ w₂ ∧ 3 * G_t + b₂ + 1 ≥ w₂ ∧ b₁ ≤ 6 * G₁ + 1 ∧ b₁ ≤ 6 * G_t + 1))
-    (hdt_fail : 2 * (w₁ + G_t - (2 * w₁ + 1 + b₁) / 4) + bon < E₃ + E_s3)
-    (ht1 : surp3 + bon ≤ E₄)
-    (hf1 : PairFail22 w₁ b₁ (b₁ / 2) E₃ G₁ (E₄ + 1 - surp3 - bon)) : False := by
-  have h1s : (E₄ + 1 - surp3 - bon) + surp3 + bon = E₄ + 1 := by omega
-  have hbh1 : 2 * (b₁ / 2) ≤ b₁ := by omega
-  have hbh2 : b₁ ≤ 2 * (b₁ / 2) + 1 := by omega
-  have hq4 : 4 * ((2 * w₁ + 1 + b₁) / 4) ≤ 2 * w₁ + 1 + b₁ := Nat.mul_div_le _ 4
-  have hq4_le : (2 * w₁ + 1 + b₁) / 4 ≤ w₁ := by omega
-  have hdt : 2 * (w₁ + G_t) + bon + 1 ≤ E₃ + E_s3 + 2 * ((2 * w₁ + 1 + b₁) / 4) := by omega
-  generalize (2 * w₁ + 1 + b₁) / 4 = q3 at hq4 hq4_le hdt
-  clear hdt_fail
-  generalize E₄ + 1 - surp3 - bon = t1 at h1s hf1
-  generalize b₁ / 2 = bh at hbh1 hbh2 hf1
-  dsimp only [PairFail22] at hf1
-  rcases hK with ⟨rfl, rfl, h0 | ⟨hG1, hGt⟩⟩ | ⟨hG1w, hGtw, hG1, hGt⟩
-  · subst h0; rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-  · by_cases hb0 : b₁ = 0
-    · subst hb0; rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-    · have hbon := hbon2 (Or.inl (by omega))
-      rcases hsurp3 with h2E | ⟨h2G, _, rfl | hG3b, _⟩
-      · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-      · exact absurd rfl hb0
-      · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-  · by_cases hb0 : b₁ = 0 ∧ b₂ = 0
-    · rcases hb0 with ⟨rfl, rfl⟩; rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-    · have hbon := hbon2 (by omega)
-      rcases hsurp3 with h2E | ⟨h2G, _, hG31, hG32⟩
-      · rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith
-      · rcases hG31 with rfl | hG31 <;> rcases hG32 with rfl | hG32 <;>
-        (rcases hf1 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> linarith)
 
 /-- **Universal `h ≥ 5` Surplus ≥ `G + 1`** (`(2, ≥ 4)` with `bR + bB ≤ b` + `G`)! -/
 theorem noTrig_ge5_u2_surp_ge_G_add_1_false {w b bR bB E G : ℕ}

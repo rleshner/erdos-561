@@ -10,20 +10,6 @@ open Finset SimpleGraph
 
 namespace Erdos561
 
-/-- At height three the quarter-capacity bound removes at most two thirds
-of the total red matching capacity, including integer rounding in each component. -/
-theorem fitBdry_open_red_quarters {c : CaseIICtx} {j : ℕ} (w : TrappedWitness c j) :
-    3*(∑ K ∈ w.Ks₁, (K.card+bdryDef c.G c.D K)/4) ≤ 2*w.W₁ := by
-  change _ ≤ 2*(∑ K ∈ w.Ks₁, K.card/2)
-  rw [mul_sum,mul_sum]
-  apply sum_le_sum
-  intro K hK
-  have hm := List.mem_toFinset.mp (mem_of_mem_erase (w.hKs₁ hK))
-  have q := Nat.mul_div_le (K.card+bdryDef c.G c.D K) 4
-  have b := c.hK_bounds hm
-  by_contra! gt
-  linarith only [q,c.hodd K hm,b.1,b.2.2.2,gt]
-
 /-- At a pure uncovered anchor, any retained red forest in a residual
 Ramsey pair fits after removing the anchor deficiency from the distinguished component. -/
 theorem fitBdry_open_retained_volume {c : CaseIICtx} {j : ℕ} (w : TrappedWitness c j)

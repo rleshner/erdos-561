@@ -67,15 +67,4 @@ theorem fitBdry_open_wide_endpoint_or {c : CaseIICtx} (top : CaseIITopData c) {j
     omega
   exact Or.inr ⟨⟨r,high,Nat.lt_of_not_ge nonleft,vanish,⟨h,mem_Icc.mpr ⟨uh,(mem_Icc.mp hh).2⟩,xh,bad⟩,several⟩⟩
 
-/-- Every moderate wide violation closes with one component. -/
-theorem fitBdry_open_wide_single_close {c : CaseIICtx} (top : CaseIITopData c) {j : ℕ}
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w)
-    (hno : ∀ h ∈ c.T, ¬IsZOCovered c h → ∀ r : TrappedWitness c h, r.v ≠ 1)
-    (big : 2*w.w_star+4 < 3*countGe w.b' 2) (hit : gap2Q w.w_star w.b_star 2 < countGe w.b' 2)
-    (hw : countGe w.b' 2 ≤ w.w_star+1) (dom3 : w.w_star+2 ≤ countGe w.a' 3+countGe w.b' 2)
-    (wide : FitBdryMixedWide w) (single : c.Ks.length=1) : c.Goal := by
-  obtain done | rr := fitBdry_open_wide_endpoint_or top w o hno big hit hw dom3 wide
-  · exact done
-  · have := (Classical.choice rr).several; omega
-
 end Erdos561

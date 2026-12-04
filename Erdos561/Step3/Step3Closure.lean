@@ -22,25 +22,13 @@ def IH_dk (L_bound : ℕ) : Prop :=
 
 /-- Symmetry of `HasABColoring`. -/
 lemma hasABColoring_symm {N : ℕ} {G : SimpleGraph (Fin N)} {α β : ℕ}
-    (h : HasABColoring G α β) : HasABColoring G β α := by
-  rcases h with ⟨R, hRle, hRdeg, hBdeg⟩
-  refine ⟨G \ R, sdiff_le, hBdeg, ?_⟩
-  have hEq : G \ (G \ R) = R := by
-    ext u v
-    simp only [sdiff_adj]
-    exact ⟨fun ⟨hG, hnot⟩ => by by_contra hR; exact hnot ⟨hG, hR⟩,
-           fun hR => ⟨hRle hR, fun h => h.2 hR⟩⟩
-  rw [hEq]
-  intro _ v; convert hRdeg v
+    (h : HasABColoring G α β) : HasABColoring G β α :=
+  (hasABColoring_comm G α β).mp h
 
 /-- Symmetry of `tauAB`. -/
 lemma tauAB_symm {N : ℕ} (G : SimpleGraph (Fin N)) (α β : ℕ) :
-    tauAB G α β = tauAB G β α := by
-  have hle : ∀ a b, tauAB G a b ≤ tauAB G b a := fun a b => by
-    obtain ⟨U, hcol, hcard⟩ := exists_min_tauAB G b a
-    rw [← hcard]
-    exact tauAB_le_of_coloring (hasABColoring_symm hcol)
-  exact le_antisymm (hle α β) (hle β α)
+    tauAB G α β = tauAB G β α :=
+  tauAB_comm G α β
 
 /-- Single-pair application of `IH_dk` using `dkFam a b 0 0 = {(a, b)}`. -/
 lemma single_pair_ih_bound {L_bound N : ℕ} (hIH : IH_dk L_bound)
@@ -204,6 +192,33 @@ lemma sum_layerW_min_bounds {F : Finset (List ℕ × List ℕ)} {D Δ : ℕ} (hD
   · rw [hsplit2, Finset.sum_insert hnot2]; omega
   · omega
 
+/-- A positive shift removes the truncated width of each layer and strictly decreases the target. -/
+lemma targetLFam_dkFam_shift_loss {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d k D Δ : ℕ} (hell : ellFam (dkFam n m d k) 2 = D + 1) (hΔ : 1 ≤ Δ) :
+    let F := dkFam n m d k
+    targetLFam (dkFam n m (d + Δ) k) = targetLFam F -
+      ∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ ∧
+    targetLFam (dkFam n m (d + Δ) k) < targetLFam F := by
+  let F := dkFam n m d k
+  have hmem : 2 ∈ Finset.Icc 2 (lenFam F + 1) := by
+    refine Finset.mem_Icc.mpr ⟨le_rfl, ?_⟩
+    by_contra! h
+    have := ellFam_eq_zero_of_gt h
+    change ellFam (dkFam n m d k) 2 = 0 at this
+    omega
+  have hwidth : 1 ≤ layerW F 1 :=
+    Finset.card_pos.mpr ⟨2, Finset.mem_filter.mpr ⟨hmem, hell ▸ Nat.succ_pos D⟩⟩
+  have hfirst : 1 ∈ Finset.Icc 1 (D + 1) := Finset.mem_Icc.mpr ⟨le_rfl, Nat.succ_pos D⟩
+  have hpaid := Finset.single_le_sum (f := fun h => min (layerW F h) Δ)
+    (fun _ _ => Nat.zero_le _) hfirst
+  have htotal : targetLFam (dkFam n m (d + Δ) k) +
+      ∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ = targetLFam F := by
+    rw [targetLFam_dkFam_shift hn hm, hell, targetLFam_eq_sum_layerW_D (isValidFam_dkFam hn hm d k) hell,
+      ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl (fun h _ => Nat.sub_add_min_cancel ..)
+  have hpos := (lt_min hwidth hΔ).trans_le hpaid
+  exact ⟨Nat.eq_sub_of_add_eq htotal, htotal ▸ Nat.lt_add_of_pos_right hpos⟩
+
 /-- **Shift IH Wrapper (`shift_ih_bound`)**:
 Whenever `hshift` holds and `1 ≤ w_tot + X.card`, applying `shift_dkFam_w1_w2` + `IH_dk` gives
 `D * (w_tot + X.card) + e_const + (targetLFam F - ∑_{h=1}^{D+1} min(W_h, w_tot + X.card)) ≤ G.edgeSet.ncard`. -/
@@ -235,49 +250,15 @@ lemma shift_ih_bound {N D α β : ℕ} {G : SimpleGraph (Fin N)}
     have h := shift_dkFam_w1_w2 hn hm hG Ks hnd hdisj X hshift
     rw [hw_eq, add_assoc] at h
     exact h
-  have hL_shift := targetLFam_dkFam_shift hn hm d k Δ
-  rw [hell] at hL_shift
-  have hFne : F.Nonempty := by
-    by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    have : ellFam F 2 = 0 := by simp [hemp, ellFam]
-    dsimp only [F] at this; omega
-  have hW1_pos : 1 ≤ layerW F 1 := by
-    obtain ⟨p, hp⟩ := hFne
-    have hF := isValidFam_dkFam hn hm d k
-    have h1 := isValidSeq_length_pos (hF p hp).1
-    have h2 := isValidSeq_length_pos (hF p hp).2
-    have hlen : 1 ≤ lenFam F := by
-      have : p.1.length + p.2.length - 1 ≤ lenFam F :=
-        Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp
-      omega
-    have hell2 : 1 ≤ ellFam F 2 := by dsimp only [F]; omega
-    exact Finset.card_pos.mpr ⟨2, Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩, hell2⟩⟩
-  have hmin1_pos : 1 ≤ ∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ := by
-    have hmem : 1 ∈ Finset.Icc 1 (D + 1) := Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩
-    have hle := Finset.single_le_sum (f := fun h => min (layerW F h) Δ) (fun _ _ => Nat.zero_le _) hmem
-    dsimp only [Δ, w_tot] at hle ⊢; omega
-  have hL_pos : 1 ≤ targetLFam F := by
-    rw [targetLFam_eq_sum_layerW_D (isValidFam_dkFam hn hm d k) hell]
-    have hmem : 1 ∈ Finset.Icc 1 (D + 1) := Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩
-    exact le_trans hW1_pos (Finset.single_le_sum (f := fun h => layerW F h) (fun _ _ => Nat.zero_le _) hmem)
-  have hsum_add : (∑ h ∈ Finset.Icc 1 (D + 1), (layerW F h - Δ)) +
-      (∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ) = targetLFam F := by
-    rw [← Finset.sum_add_distrib, targetLFam_eq_sum_layerW_D (isValidFam_dkFam hn hm d k) hell]
-    exact Finset.sum_congr rfl (fun h _ => by dsimp only [F]; omega)
-  have hL_sub : targetLFam (dkFam n m (d + Δ) k) = targetLFam F - ∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ := by
-    dsimp only [F, Δ] at hL_shift hsum_add ⊢; omega
-  have hlt : targetLFam (dkFam n m (d + Δ) k) < targetLFam F := by
-    dsimp only [F, Δ] at hL_sub hmin1_pos hL_pos ⊢; omega
+  obtain ⟨hL_sub, hlt⟩ := targetLFam_dkFam_shift_loss hn hm hell (Δ := Δ) hpos
   have hH_lb : targetLFam (dkFam n m (d + Δ) k) ≤ (deleteVertsEdges (delIntEdgesList G Ks) X).edgeSet.ncard :=
     hIH hn hm hArrH hlt
   have hDmul : D * Δ = D * w_tot + D * X.card := Nat.mul_add D w_tot X.card
   dsimp only [F, w_tot, e_const, Δ] at hL_sub hH_lb hDmul ⊢
   omega
 
-/-- **Matching Conservation Wrapper on Lovász Components `Ks` + Greedy Vertices `X`**:
-Applies `edges_ge_matching_conservation` with `V_K := Ks.toFinset.biUnion id` and `X`, using
-`delIntEdges G V_K ≤ delIntEdgesList G Ks` and `Disjoint X V_K` (since every `v ∈ V_K` has
-`G_rem.degree v ≤ b_K ≤ D - 2 < D ≤ G_rem.degree x` for `x ∈ X`)! -/
+/-- Matching conservation on the union of the Lovász components and the greedy vertices.
+The component edge decomposition and the edge loss on deleting `X` give the lower bound. -/
 theorem edges_ge_matching_conservation_Ks {N D α β : ℕ} {G : SimpleGraph (Fin N)}
     {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
     (hArr : Arrows G (starForestL a) (starForestL b))
@@ -285,12 +266,12 @@ theorem edges_ge_matching_conservation_Ks {N D α β : ℕ} {G : SimpleGraph (Fi
     (Ks : List (Finset (Fin N))) (hnd : Ks.Nodup) (hdisj : Ks.Pairwise Disjoint)
     (hcomp : ∀ K ∈ Ks, LovaszComp G D α β K)
     (he_del : G.edgeSet.ncard = D * (Ks.map (fun K => (K.card - 1) / 2)).sum +
-      (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum + (delIntEdgesList G Ks).edgeSet.ncard)
-    (hGrem_deg : ∀ K ∈ Ks, ∀ v ∈ K, (delIntEdgesList G Ks).degree v ≤ bdryDef G D K)
-    (X : Finset (Fin N))
-    (hX_deg : ∀ v ∈ X, D ≤ (delIntEdgesList G Ks).degree v)
+      (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum + (delIntEdgesList G Ks).edgeSet.ncard) :
+    (hGrem_deg : ∀ K ∈ Ks, ∀ v ∈ K, (delIntEdgesList G Ks).degree v ≤ bdryDef G D K) →
+    (X : Finset (Fin N)) →
+    (hX_deg : ∀ v ∈ X, D ≤ (delIntEdgesList G Ks).degree v) →
     (he_X : D * X.card + (deleteVertsEdges (delIntEdgesList G Ks) X).edgeSet.ncard ≤
-      (delIntEdgesList G Ks).edgeSet.ncard) :
+      (delIntEdgesList G Ks).edgeSet.ncard) →
     let w_tot := (Ks.map (fun K => (K.card - 1) / 2)).sum
     let e_const := (Ks.map (fun K => (D - bdryDef G D K) / 2)).sum
     let a1 := a[0]'(isValidSeq_length_pos ha)
@@ -304,7 +285,7 @@ theorem edges_ge_matching_conservation_Ks {N D α β : ℕ} {G : SimpleGraph (Fi
     D * w_tot + e_const + D * X.card +
       (2 * t + Sb - (2 * w_tot + Ks.length) - (b1 + 1) * rB) +
       (a1 - 2) * iOut + min (p - 1 - rR) iOut ≤ G.edgeSet.ncard := by
-  intro w_tot e_const a1 p t b1 Sb rR rB iOut
+  intro _ X _ he_X w_tot e_const a1 p t b1 Sb rR rB iOut
   set V_K : Finset (Fin N) := Ks.toFinset.biUnion id
   have hVK_card : V_K.card = 2 * w_tot + Ks.length := lovasz_biUnion_card Ks hnd hdisj hcomp
   have hmc := edges_ge_matching_conservation ha hb hArr ha2 V_K X

@@ -47,12 +47,8 @@ lemma oddDegDComp_red_budget_le {N D : ℕ} {G : SimpleGraph (Fin N)}
 /-- Exact adjacency characterization of `delIntEdgesList G L`. -/
 lemma delIntEdgesList_adj_iff_l3 {N : ℕ} (G : SimpleGraph (Fin N)) (L : List (Finset (Fin N)))
     (u v : Fin N) :
-    (delIntEdgesList G L).Adj u v ↔ G.Adj u v ∧ ∀ K ∈ L, ¬ (u ∈ K ∧ v ∈ K) := by
-  induction L generalizing G with
-  | nil => simp [delIntEdgesList]
-  | cons K L ih =>
-    simp only [delIntEdgesList, ih, delIntEdges_adj, List.mem_cons, forall_eq_or_imp]
-    tauto
+    (delIntEdgesList G L).Adj u v ↔ G.Adj u v ∧ ∀ K ∈ L, ¬ (u ∈ K ∧ v ∈ K) :=
+  delIntEdgesList_adj_iff G L u v
 
 /-- If `Arrows G (starForestL a) (starForestL b)` and `Ks₂` is pairwise disjoint with
 `∑_{K ∈ Ks₂} K.card / 2 < b.length`, then `delIntEdgesList G Ks₂` contains a copy of `starForestL a`. -/

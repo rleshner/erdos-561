@@ -14,66 +14,28 @@ open scoped Classical
 /-- For any `k` and any `Ks_sub` with `1 ≤ Δ_sub := w_sub + X.card`, the extracted family
 `F_sub := shiftFam n m (d + Δ_sub) (finsetAdd S (achievableSet Ks_sub X)) k` has strictly smaller
 `targetLFam` than `F := shiftFam n m d S k` (assuming `ellFam F 2 = D + 1`). -/
-lemma targetLFam_shiftFam_extract_lt {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)}
-    {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d k : ℕ}
-    {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d)
-    (hell : ellFam (shiftFam n m d S k) 2 = D + 1)
-    {Ks_sub : List (Finset (Fin N))} (hnd_sub : Ks_sub.Nodup)
-    (hcomp_sub : ∀ K ∈ Ks_sub, OddDegDComp G D K)
-    {X : Finset (Fin N)}
-    (hΔ_pos : 1 ≤ (Ks_sub.map (fun K => (K.card - 1) / 2)).sum + X.card) :
+lemma targetLFam_shiftFam_extract_lt {N D : ℕ} :
+    (hD : 3 ≤ D) → {G : SimpleGraph (Fin N)} →
+    {n m : List ℕ} → (hn : IsValidSeq n) → (hm : IsValidSeq m) → {d k : ℕ} →
+    {S : Finset ℕ} → (hS : ∀ x ∈ S, x ≤ d) →
+    (hell : ellFam (shiftFam n m d S k) 2 = D + 1) →
+    {Ks_sub : List (Finset (Fin N))} → (hnd_sub : Ks_sub.Nodup) →
+    (hcomp_sub : ∀ K ∈ Ks_sub, OddDegDComp G D K) →
+    {X : Finset (Fin N)} →
+    (hΔ_pos : 1 ≤ (Ks_sub.map (fun K => (K.card - 1) / 2)).sum + X.card) →
     targetLFam (shiftFam n m
       (d + ((Ks_sub.map (fun K => (K.card - 1) / 2)).sum + X.card))
       (finsetAdd S (achievableSet Ks_sub X)) k) <
     targetLFam (shiftFam n m d S k) := by
-  set F := shiftFam n m d S k
-  set w_sub := (Ks_sub.map (fun K => (K.card - 1) / 2)).sum
-  set Δ := w_sub + X.card
-  set F_sub := shiftFam n m (d + Δ) (finsetAdd S (achievableSet Ks_sub X)) k
-  set F_full := shiftFam n m (d + Δ) (finsetAdd S (Finset.range (Δ + 1))) k
-  have hw_eq : (Ks_sub.map (fun K => K.card / 2)).sum = w_sub := by
-    congr 1; refine List.map_congr_left (fun K hK => by
-      have := oddDegDComp_card_eq (hcomp_sub K hK); omega)
-  have hsub_full : F_sub ⊆ F_full := by
-    apply shiftFam_mono_S
-    intro z hz
-    rcases mem_finsetAdd_iff.mp hz with ⟨x, hx, w, hw, rfl⟩
-    refine mem_finsetAdd_iff.mpr ⟨x, hx, w, Finset.mem_range.mpr ?_, rfl⟩
-    have := achievableSet_le_delta hnd_sub hw; rw [hw_eq] at this; omega
-  have hle_full : targetLFam F_sub ≤ targetLFam F_full := by
-    unfold targetLFam
-    have hlen : lenFam F_sub ≤ lenFam F_full := Finset.sup_mono hsub_full
-    calc ∑ j ∈ Finset.Icc 2 (lenFam F_sub + 1), ellFam F_sub j
-        ≤ ∑ j ∈ Finset.Icc 2 (lenFam F_sub + 1), ellFam F_full j :=
-          Finset.sum_le_sum (fun j _ => Finset.sup_mono hsub_full)
-      _ ≤ ∑ j ∈ Finset.Icc 2 (lenFam F_full + 1), ellFam F_full j :=
-          Finset.sum_le_sum_of_subset (fun j hj => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hj).1, by
-            have := (Finset.mem_Icc.mp hj).2; omega⟩)
-  have hL_full : targetLFam F_full = ∑ h ∈ Finset.Icc 1 (D + 1), (layerW F h - Δ) := by
-    have h := targetLFam_shiftFam_full_shift hn hm d k hS Δ
-    change targetLFam F_full = ∑ h ∈ Finset.Icc 1 (ellFam F 2), (layerW F h - Δ) at h
-    rw [hell] at h; exact h
-  have hFne : F.Nonempty := by
-    by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    have : ellFam F 2 = 0 := by simp [hemp, ellFam]
-    omega
-  have hW1_pos : 1 ≤ layerW F 1 := by
-    obtain ⟨p, hp⟩ := hFne
-    have hF := isValidFam_shiftFam hn hm d S k
-    have h1 := isValidSeq_length_pos (hF p hp).1
-    have h2 := isValidSeq_length_pos (hF p hp).2
-    have hle := Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp
-    change p.1.length + p.2.length - 1 ≤ lenFam F at hle
-    exact Finset.card_pos.mpr ⟨2, Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩, by omega⟩⟩
-  have hsum_add : (∑ h ∈ Finset.Icc 1 (D + 1), (layerW F h - Δ)) +
-      (∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ) = targetLFam F := by
-    rw [← Finset.sum_add_distrib, targetLFam_eq_sum_layerW_D (isValidFam_shiftFam hn hm d S k) hell]
-    exact Finset.sum_congr rfl (fun _ _ => by dsimp only [F]; omega)
-  have hmin1_pos : 1 ≤ ∑ h ∈ Finset.Icc 1 (D + 1), min (layerW F h) Δ := by
-    have hmem : 1 ∈ Finset.Icc 1 (D + 1) := Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩
-    have hle := Finset.single_le_sum (f := fun h => min (layerW F h) Δ) (fun _ _ => Nat.zero_le _) hmem
-    omega
-  omega
+  intro _ G n m hn hm d k S hS hell Ks_sub hnd_sub hcomp_sub X hΔ_pos
+  refine targetLFam_lt_of_shift hn hm hS (fun y hy => ?_) ?_ hΔ_pos
+  · have same : (Ks_sub.map (fun K => K.card / 2)).sum = (Ks_sub.map (fun K => (K.card - 1) / 2)).sum := by
+      congr 1
+      exact List.map_congr_left (fun K hK => by have := oddDegDComp_card_eq (hcomp_sub K hK); omega)
+    simpa only [same] using achievableSet_le_delta hnd_sub hy
+  · by_contra! empty
+    rw [empty] at hell
+    simp [ellFam] at hell
 
 /-- **Case 0 (`T = ∅` on `Icc 1 D`)**: Whenever every layer `h ∈ Icc 1 D` drops by `Δ := w_tot + X.card`
 and `layerW F (D + 1) ≤ e_const`, `hIH` closes immediately! -/

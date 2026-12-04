@@ -199,13 +199,4 @@ theorem fitBdry_open_multi_low_anchor_credit {c : CaseIICtx} {j : ℕ} (w : Trap
   linarith only [hW,hkmul,hsum,hpack,hy,hhalf,hcost,
     Nat.zero_le (∑ h ∈ Icc 5 c.D, (c.Δ - layerW c.F h))]
 
-/-- With a trigger at two there is always a zero-credit endpoint at two. -/
-theorem fitBdry_open_multi_low_anchor_close {c : CaseIICtx} {j : ℕ} (w : TrappedWitness c j)
-    (top : CaseIITopData c) (o : FitBdryOneFitOverflow w)
-    (hno : ∀ h ∈ c.T, ¬ IsZOCovered c h → ∀ v : TrappedWitness c h, v.v ≠ 1)
-    (hj : j=3 ∨ j=4) (hy : gap2Q w.w_star w.b_star 2 < countGe w.b' 2)
-    (hhalf : w.w_star ≤ 2*c.Bonus) : c.Goal :=
-  fitBdry_open_multi_low_anchor_credit w top o hno hj (credit := 0)
-    (fitBdry_open_multi_two_bound (fitBdry_y2_gt_q2_ZO2 top w hno hy)) hhalf
-
 end Erdos561

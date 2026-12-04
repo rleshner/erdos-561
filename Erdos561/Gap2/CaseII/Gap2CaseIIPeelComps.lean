@@ -454,7 +454,6 @@ theorem peel_to_M_base_alpha_ge3 {N M α₀ β₀ L_bound : ℕ}
 `(∑ h ∈ Icc 1 M, layerW F₀ h) + tauAB H₀ α₀ β₀ ≤ e(H₀) + slack` to arbitrary `H` with
 zero-offset tail `Icc (M + 2) D`. -/
 private theorem degree_peel_lift_topTau_zero {N D M α₀ β₀ slack L_bound : ℕ}
-    (hM1 : 1 ≤ M) (hsum0 : α₀ + β₀ = M)
     {H : SimpleGraph (Fin N)}
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d' k : ℕ}
     {S' : Finset ℕ} (hS' : ∀ x ∈ S', x ≤ d')
@@ -470,78 +469,10 @@ private theorem degree_peel_lift_topTau_zero {N D M α₀ β₀ slack L_bound : 
         G.edgeSet.ncard + slack) :
     (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) + tauAB H α₀ β₀ +
       (∑ h ∈ Finset.Icc (M + 2) D, tauAB H (αf h) (βf h)) ≤ H.edgeSet.ncard + slack := by
-  suffices hmain : ∀ e : ℕ, ∀ (G : SimpleGraph (Fin N)), G.edgeSet.ncard = e →
-      ∀ (d₀ : ℕ) (S₀ : Finset ℕ), (∀ x ∈ S₀, x ≤ d₀) →
-      ArrowsFam G (shiftFam n m d₀ S₀ k) → targetLFam (shiftFam n m d₀ S₀ k) < L_bound →
-      (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h) + tauAB G α₀ β₀ +
-        (∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h)) ≤ G.edgeSet.ncard + slack by
-    exact hmain H.edgeSet.ncard H rfl d' S' hS' hH hLlt
-  intro e
-  induction e using Nat.strongRecOn with
-  | ind e ih =>
-    intro G he d₀ S₀ hS₀ hG hL
-    by_cases hdeg : ∀ v : Fin N, G.degree v ≤ M
-    · have htail0 : ∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h) = 0 :=
-        Finset.sum_eq_zero (fun h hh => by
-          have h1 := hzo h hh
-          have hhM : M + 2 ≤ h := (Finset.mem_Icc.mp hh).1
-          exact tauAB_eq_zero_of_hasABColoring
-            (hasABColoring_zeroOffset (fun v => by have := hdeg v; omega) h1.2))
-      rw [htail0, add_zero]
-      exact hbase G d₀ S₀ hdeg hS₀ hG hL
-    · push Not at hdeg
-      obtain ⟨v₁, hv₁⟩ := hdeg
-      have hne : (Finset.univ : Finset (Fin N)).Nonempty := ⟨v₁, Finset.mem_univ v₁⟩
-      obtain ⟨v, _, hv_max⟩ := Finset.exists_max_image Finset.univ (fun u => G.degree u) hne
-      set dv := G.degree v
-      have hdv_gt : M + 1 ≤ dv := by have := hv_max v₁ (Finset.mem_univ v₁); omega
-      have hG_deg : ∀ u : Fin N, G.degree u ≤ dv := fun u => hv_max u (Finset.mem_univ u)
-      set G' := deleteVertexEdges G v
-      have he_eq : G'.edgeSet.ncard + dv = G.edgeSet.ncard := by
-        have h1 := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v
-        dsimp only [G', dv]; omega
-      have hG'_arr : ArrowsFam G' (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) := by
-        have h1 := arrowsFam_shiftFam_deleteVertsEdges hn hm hS₀ hG {v}
-        have hGe : deleteVertsEdges G {v} = G' := by
-          ext x y; simp [G', deleteVertsEdges, deleteVertexEdges]
-        simpa only [Finset.card_singleton, hGe] using h1
-      have hS₁ : ∀ x ∈ finsetAdd S₀ (Finset.range 2), x ≤ d₀ + 1 := fun x hx => by
-        rcases (mem_finsetAdd_iff ..).mp hx with ⟨a, ha, b, hb, rfl⟩
-        have := hS₀ a ha; have := Finset.mem_range.mp hb; omega
-      have hL₁ : targetLFam (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) < L_bound :=
-        lt_of_le_of_lt (targetLFam_shiftFam_full_shift_le hn hm hS₀ 1) hL
-      have hih := ih G'.edgeSet.ncard (by omega) G' rfl (d₀ + 1) _ hS₁ hG'_arr hL₁
-      have hdrop_W : ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h ≤
-          M + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h := by
-        calc ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h
-            ≤ ∑ h ∈ Finset.Icc 1 M, (1 + layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h) :=
-              Finset.sum_le_sum (fun h hh => layerW_shiftFam_drop1_le hn hm hS₀ h (Finset.mem_Icc.mp hh).1)
-          _ = M + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h := by
-              rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]; simp
-      have hdrop_tau0 : tauAB G α₀ β₀ ≤ tauAB G' α₀ β₀ + 1 := tauAB_le_deleteVertexEdges_succ G v α₀ β₀
-      have hdrop_tail : ∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h) ≤
-          (dv - (M + 1)) + ∑ h ∈ Finset.Icc (M + 2) D, tauAB G' (αf h) (βf h) := by
-        have hstep : ∀ h ∈ Finset.Icc (M + 2) D,
-            tauAB G (αf h) (βf h) ≤ tauAB G' (αf h) (βf h) + if h ≤ dv then 1 else 0 := by
-          intro h hh
-          by_cases hle : h ≤ dv
-          · rw [if_pos hle]; exact tauAB_le_deleteVertexEdges_succ G v (αf h) (βf h)
-          · rw [if_neg hle, add_zero]
-            have h1 := hzo h hh
-            have h0 : tauAB G (αf h) (βf h) = 0 :=
-              tauAB_eq_zero_of_hasABColoring
-                (hasABColoring_zeroOffset (fun u => by have := hG_deg u; omega) h1.2)
-            omega
-        have hsum1 := Finset.sum_le_sum hstep
-        rw [Finset.sum_add_distrib] at hsum1
-        have hcnt : ∑ h ∈ Finset.Icc (M + 2) D, (if h ≤ dv then (1 : ℕ) else 0) ≤ dv - (M + 1) := by
-          rw [Finset.sum_boole, Nat.cast_id]
-          have hsub : (Finset.Icc (M + 2) D).filter (fun h => h ≤ dv) ⊆ Finset.Icc (M + 2) dv := by
-            intro x hx; simp only [Finset.mem_filter, Finset.mem_Icc] at hx ⊢; omega
-          have hle := Finset.card_le_card hsub
-          rw [Nat.card_Icc] at hle; omega
-        omega
-      omega
+  have bound := degree_peel_with_tail (M := M) (q := M + 1) (D := D) (s := D + 1) hn hm
+    (Icc 1 M) (fun _ hh => (mem_Icc.mp hh).1) [(α₀, β₀)] (by simp [Nat.card_Icc])
+    (Nat.le_succ M) le_rfl (by omega) αf βf (by simpa only [Nat.add_sub_cancel] using hzo) (by simp) (by simpa using hbase) hS' hH hLlt
+  simpa using bound
 
 /-- Lifted `M ≥ 3, α₀ = 1` top-tau + zero-offset tail degree peel:
 `(∑_{1..M} W_h(F')) + tauAB H α₀ β₀ + ∑_{M+2..D} tauAB H (αf h) (βf h) ≤ e(H) + (if M = 3 then 1 else M / 2 + 1)`. -/
@@ -559,7 +490,7 @@ theorem degree_peel_sum_topTau_zero_alpha1 {N D M α₀ β₀ L_bound : ℕ}
     (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) + tauAB H α₀ β₀ +
       (∑ h ∈ Finset.Icc (M + 2) D, tauAB H (αf h) (βf h)) ≤
       H.edgeSet.ncard + (if M = 3 then 1 else M / 2 + 1) := by
-  refine degree_peel_lift_topTau_zero (by omega) hsum0 hn hm hS' hH αf βf hzo hLlt
+  refine degree_peel_lift_topTau_zero hn hm hS' hH αf βf hzo hLlt
     (fun G d₀ S₀ hdeg hS₀ hG hL => ?_)
   rcases hone with rfl | rfl
   · have hβ : β₀ = M - 1 := by omega
@@ -582,7 +513,7 @@ theorem degree_peel_sum_topTau_zero_alpha_ge3 {N D M α₀ β₀ L_bound : ℕ}
       αf h + βf h = h - 1 ∧ (αf h = 0 ∨ βf h = 0 ∨ (Even (αf h) ∧ Even (βf h)))) :
     (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) + tauAB H α₀ β₀ +
       (∑ h ∈ Finset.Icc (M + 2) D, tauAB H (αf h) (βf h)) ≤ H.edgeSet.ncard + 4 := by
-  refine degree_peel_lift_topTau_zero (by omega) hsum0 hn hm hS' hH αf βf hzo hLlt
+  refine degree_peel_lift_topTau_zero hn hm hS' hH αf βf hzo hLlt
     (fun G d₀ S₀ hdeg hS₀ hG hL => ?_)
   by_cases hα3 : 3 ≤ α₀
   · exact peel_to_M_base_alpha_ge3 hM5 hM7 hα3 hβ2 hsum0 hdeg hn hm hS₀ hG hIH hL
@@ -592,7 +523,7 @@ theorem degree_peel_sum_topTau_zero_alpha_ge3 {N D M α₀ β₀ L_bound : ℕ}
 /-- Generic max-degree peeling lift with 1 skip at `s ≥ M + 2`:
 zero-offset on `Icc (M + 2) (s - 1)` and arbitrary `αf h + βf h = h - 1` on `Icc (s + 1) D`. -/
 private theorem degree_peel_lift_topTau_skip {N D M s α₀ β₀ slack L_bound : ℕ}
-    (hM1 : 1 ≤ M) (hs : M + 2 ≤ s) (hsum0 : α₀ + β₀ = M)
+    (hs : M + 2 ≤ s)
     {H : SimpleGraph (Fin N)}
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d' k : ℕ}
     {S' : Finset ℕ} (hS' : ∀ x ∈ S', x ≤ d')
@@ -610,114 +541,10 @@ private theorem degree_peel_lift_topTau_skip {N D M s α₀ β₀ slack L_bound 
     (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) + tauAB H α₀ β₀ +
       (∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB H (αf h) (βf h)) +
       (∑ h ∈ Finset.Icc (s + 1) D, tauAB H (αf h) (βf h)) ≤ H.edgeSet.ncard + slack := by
-  suffices hmain : ∀ e : ℕ, ∀ (G : SimpleGraph (Fin N)), G.edgeSet.ncard = e →
-      ∀ (d₀ : ℕ) (S₀ : Finset ℕ), (∀ x ∈ S₀, x ≤ d₀) →
-      ArrowsFam G (shiftFam n m d₀ S₀ k) → targetLFam (shiftFam n m d₀ S₀ k) < L_bound →
-      (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h) + tauAB G α₀ β₀ +
-        (∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB G (αf h) (βf h)) +
-        (∑ h ∈ Finset.Icc (s + 1) D, tauAB G (αf h) (βf h)) ≤ G.edgeSet.ncard + slack by
-    exact hmain H.edgeSet.ncard H rfl d' S' hS' hH hLlt
-  intro e
-  induction e using Nat.strongRecOn with
-  | ind e ih =>
-    intro G he d₀ S₀ hS₀ hG hL
-    by_cases hdeg : ∀ v : Fin N, G.degree v ≤ M
-    · have hmid0 : ∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB G (αf h) (βf h) = 0 :=
-        Finset.sum_eq_zero (fun h hh => by
-          have h1 := hzo h hh; have hhM : M + 2 ≤ h := (Finset.mem_Icc.mp hh).1
-          exact tauAB_eq_zero_of_hasABColoring
-            (hasABColoring_zeroOffset (fun v => by have := hdeg v; omega) h1.2))
-      have hhi0 : ∑ h ∈ Finset.Icc (s + 1) D, tauAB G (αf h) (βf h) = 0 :=
-        Finset.sum_eq_zero (fun h hh => by
-          have h1 := hhi h hh; have hhs : s + 1 ≤ h := (Finset.mem_Icc.mp hh).1
-          exact tauAB_eq_zero_of_hasABColoring
-            (hasABColoring_of_deg_lt_add (fun v => by have := hdeg v; omega)))
-      rw [hmid0, hhi0, add_zero, add_zero]
-      exact hbase G d₀ S₀ hdeg hS₀ hG hL
-    · push Not at hdeg
-      obtain ⟨v₁, hv₁⟩ := hdeg
-      have hne : (Finset.univ : Finset (Fin N)).Nonempty := ⟨v₁, Finset.mem_univ v₁⟩
-      obtain ⟨v, _, hv_max⟩ := Finset.exists_max_image Finset.univ (fun u => G.degree u) hne
-      set dv := G.degree v
-      have hdv_gt : M + 1 ≤ dv := by have := hv_max v₁ (Finset.mem_univ v₁); omega
-      have hG_deg : ∀ u : Fin N, G.degree u ≤ dv := fun u => hv_max u (Finset.mem_univ u)
-      set G' := deleteVertexEdges G v
-      have he_eq : G'.edgeSet.ncard + dv = G.edgeSet.ncard := by
-        have h1 := edgeSet_ncard_eq_degree_add_deleteVertexEdges G v
-        dsimp only [G', dv]; omega
-      have hG'_arr : ArrowsFam G' (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) := by
-        have h1 := arrowsFam_shiftFam_deleteVertsEdges hn hm hS₀ hG {v}
-        have hGe : deleteVertsEdges G {v} = G' := by
-          ext x y; simp [G', deleteVertsEdges, deleteVertexEdges]
-        simpa only [Finset.card_singleton, hGe] using h1
-      have hS₁ : ∀ x ∈ finsetAdd S₀ (Finset.range 2), x ≤ d₀ + 1 := fun x hx => by
-        rcases (mem_finsetAdd_iff ..).mp hx with ⟨a, ha, b, hb, rfl⟩
-        have := hS₀ a ha; have := Finset.mem_range.mp hb; omega
-      have hL₁ : targetLFam (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) < L_bound :=
-        lt_of_le_of_lt (targetLFam_shiftFam_full_shift_le hn hm hS₀ 1) hL
-      have hih := ih G'.edgeSet.ncard (by omega) G' rfl (d₀ + 1) _ hS₁ hG'_arr hL₁
-      have hdrop_W : ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h ≤
-          M + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h := by
-        calc ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h
-            ≤ ∑ h ∈ Finset.Icc 1 M, (1 + layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h) :=
-              Finset.sum_le_sum (fun h hh => layerW_shiftFam_drop1_le hn hm hS₀ h (Finset.mem_Icc.mp hh).1)
-          _ = M + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) (finsetAdd S₀ (Finset.range 2)) k) h := by
-              rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]; simp
-      have hdrop_tau0 : tauAB G α₀ β₀ ≤ tauAB G' α₀ β₀ + 1 := tauAB_le_deleteVertexEdges_succ G v α₀ β₀
-      have hdrop_mid : ∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB G (αf h) (βf h) ≤
-          (min dv (s - 1) - (M + 1)) + ∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB G' (αf h) (βf h) := by
-        have hstep : ∀ h ∈ Finset.Icc (M + 2) (s - 1),
-            tauAB G (αf h) (βf h) ≤ tauAB G' (αf h) (βf h) + if h ≤ dv then 1 else 0 := by
-          intro h hh
-          by_cases hle : h ≤ dv
-          · rw [if_pos hle]; exact tauAB_le_deleteVertexEdges_succ G v (αf h) (βf h)
-          · rw [if_neg hle, add_zero]
-            have h1 := hzo h hh
-            have h0 : tauAB G (αf h) (βf h) = 0 :=
-              tauAB_eq_zero_of_hasABColoring
-                (hasABColoring_zeroOffset (fun u => by have := hG_deg u; omega) h1.2)
-            omega
-        have hsum1 := Finset.sum_le_sum hstep
-        rw [Finset.sum_add_distrib] at hsum1
-        have hcnt : ∑ h ∈ Finset.Icc (M + 2) (s - 1), (if h ≤ dv then (1 : ℕ) else 0) ≤
-            min dv (s - 1) - (M + 1) := by
-          rw [Finset.sum_boole, Nat.cast_id]
-          have hsub : (Finset.Icc (M + 2) (s - 1)).filter (fun h => h ≤ dv) ⊆
-              Finset.Icc (M + 2) (min dv (s - 1)) := by
-            intro x hx; simp only [Finset.mem_filter, Finset.mem_Icc] at hx ⊢; omega
-          have hle := Finset.card_le_card hsub
-          rw [Nat.card_Icc] at hle; omega
-        omega
-      have hdrop_hi : ∑ h ∈ Finset.Icc (s + 1) D, tauAB G (αf h) (βf h) ≤
-          (dv + 1 - s) + ∑ h ∈ Finset.Icc (s + 1) D, tauAB G' (αf h) (βf h) := by
-        have hstep : ∀ h ∈ Finset.Icc (s + 1) D,
-            tauAB G (αf h) (βf h) ≤ tauAB G' (αf h) (βf h) + if h ≤ dv + 1 then 1 else 0 := by
-          intro h hh
-          by_cases hle : h ≤ dv + 1
-          · rw [if_pos hle]; exact tauAB_le_deleteVertexEdges_succ G v (αf h) (βf h)
-          · rw [if_neg hle, add_zero]
-            have h1 := hhi h hh
-            have h0 : tauAB G (αf h) (βf h) = 0 :=
-              tauAB_eq_zero_of_hasABColoring
-                (hasABColoring_of_deg_lt_add (fun u => by have := hG_deg u; omega))
-            omega
-        have hsum1 := Finset.sum_le_sum hstep
-        rw [Finset.sum_add_distrib] at hsum1
-        have hcnt : ∑ h ∈ Finset.Icc (s + 1) D, (if h ≤ dv + 1 then (1 : ℕ) else 0) ≤ dv + 1 - s := by
-          rw [Finset.sum_boole, Nat.cast_id]
-          have hsub : (Finset.Icc (s + 1) D).filter (fun h => h ≤ dv + 1) ⊆ Finset.Icc (s + 1) (dv + 1) := by
-            intro x hx; simp only [Finset.mem_filter, Finset.mem_Icc] at hx ⊢; omega
-          have hle := Finset.card_le_card hsub
-          rw [Nat.card_Icc] at hle; omega
-        omega
-      by_cases hdvs : dv < s
-      · have hhi_zero : ∑ h ∈ Finset.Icc (s + 1) D, tauAB G (αf h) (βf h) = 0 :=
-          Finset.sum_eq_zero (fun h hh => by
-            have h1 := hhi h hh; have hhs : s + 1 ≤ h := (Finset.mem_Icc.mp hh).1
-            exact tauAB_eq_zero_of_hasABColoring
-              (hasABColoring_of_deg_lt_add (fun u => by have := hG_deg u; omega)))
-        rw [hhi_zero] at *; omega
-      · omega
+  have bound := degree_peel_with_tail (M := M) (q := M + 1) (s := s) hn hm
+    (Icc 1 M) (fun _ hh => (mem_Icc.mp hh).1) [(α₀, β₀)] (by simp [Nat.card_Icc])
+    (Nat.le_succ M) le_rfl (fun _ => hs) αf βf hzo hhi (by simpa using hbase) hS' hH hLlt
+  simpa using bound
 
 /-- Lifted `M ≥ 3, α₀ = 1` top-tau + 1-skip at `s ≥ M + 2` degree peel. -/
 theorem degree_peel_sum_topTau_skip_alpha1 {N D M s α₀ β₀ L_bound : ℕ}
@@ -736,7 +563,7 @@ theorem degree_peel_sum_topTau_skip_alpha1 {N D M s α₀ β₀ L_bound : ℕ}
       (∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB H (αf h) (βf h)) +
       (∑ h ∈ Finset.Icc (s + 1) D, tauAB H (αf h) (βf h)) ≤
       H.edgeSet.ncard + (if M = 3 then 1 else M / 2 + 1) := by
-  refine degree_peel_lift_topTau_skip (by omega) hs hsum0 hn hm hS' hH αf βf hzo hhi hLlt
+  refine degree_peel_lift_topTau_skip hs hn hm hS' hH αf βf hzo hhi hLlt
     (fun G d₀ S₀ hdeg hS₀ hG hL => ?_)
   rcases hone with rfl | rfl
   · have hβ : β₀ = M - 1 := by omega
@@ -760,7 +587,7 @@ theorem degree_peel_sum_topTau_skip_alpha_ge3 {N D M s α₀ β₀ L_bound : ℕ
     (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) + tauAB H α₀ β₀ +
       (∑ h ∈ Finset.Icc (M + 2) (s - 1), tauAB H (αf h) (βf h)) +
       (∑ h ∈ Finset.Icc (s + 1) D, tauAB H (αf h) (βf h)) ≤ H.edgeSet.ncard + 4 := by
-  refine degree_peel_lift_topTau_skip (by omega) hs hsum0 hn hm hS' hH αf βf hzo hhi hLlt
+  refine degree_peel_lift_topTau_skip hs hn hm hS' hH αf βf hzo hhi hLlt
     (fun G d₀ S₀ hdeg hS₀ hG hL => ?_)
   by_cases hα3 : 3 ≤ α₀
   · exact peel_to_M_base_alpha_ge3 hM5 hM7 hα3 hβ2 hsum0 hdeg hn hm hS₀ hG hIH hL

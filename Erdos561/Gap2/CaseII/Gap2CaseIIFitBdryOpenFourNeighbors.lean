@@ -1,7 +1,6 @@
 module
 
 public import Erdos561.Gap2.CaseII.Gap2CaseIIFitBdryOpenSampleCover
-public import Mathlib.Combinatorics.Enumerative.DoubleCounting
 
 public section
 
@@ -10,72 +9,6 @@ open scoped Classical
 
 namespace Erdos561
 
-private lemma degIn_insert_at {N : ℕ} (G : SimpleGraph (Fin N)) (U : Finset (Fin N))
-    {x : Fin N} (out : x ∉ U) (z : Fin N) :
-    degIn G (insert x U) z = degIn G U z + if G.Adj z x then 1 else 0 := by
-  classical
-  by_cases adj : G.Adj z x
-  · simp only [degIn,Finset.filter_insert,adj,if_true,
-      Finset.card_insert_of_notMem (fun hx => out (Finset.mem_filter.mp hx).1)]
-  · simp only [degIn,Finset.filter_insert,adj,if_false,Nat.add_zero]
-
-/-- In a component of sufficiently large minimum degree one can remove at most a third of the
-vertices and take at least four neighbors from every vertex that remains. -/
-theorem fitBdry_four_neighbor_set_min {N D : ℕ} (G : SimpleGraph (Fin N)) (K : Finset (Fin N))
-    (large : 147 ≤ D) (full : ∀ z ∈ K, D ≤ degIn G K z) :
-    ∃ Q ⊆ K, 3*Q.card ≤ K.card ∧ ∀ z ∈ K, z ∉ Q → 4 ≤ degIn G Q z := by
-  classical
-  let deficit (U : Finset (Fin N)) (z : Fin N) := 4 - degIn G U z
-  let potential (U : Finset (Fin N)) := 24*U.card + ∑ z ∈ K, deficit U z
-  obtain ⟨U,uK,best⟩ := exists_min_image K.powerset potential (powerset_nonempty _)
-  have sub := mem_powerset.mp uK
-  have lo := best ∅ (mem_powerset.mpr (empty_subset _))
-  have cap : 24*U.card ≤ 4*K.card := by
-    apply le_trans (Nat.le_add_right ..) lo |>.trans
-    simp [potential,deficit,degIn,Nat.mul_comm]
-  let B := K.filter (fun z => degIn G U z < 4)
-  have degree (x) (hx : x ∈ K \ U) : ((B.filter (fun z => G.Adj z x)).card) ≤ 24 := by
-    obtain ⟨xK,out⟩ := mem_sdiff.mp hx
-    have better := best (insert x U) (mem_powerset.mpr (insert_subset xK sub))
-    have inside (z) (zK : z ∈ K) : deficit (insert x U) z +
-        (if z ∈ B.filter (fun y => G.Adj y x) then 1 else 0) ≤ deficit U z := by
-      by_cases adjacent : G.Adj z x <;> by_cases low : degIn G U z < 4 <;>
-        simp [deficit,degIn_insert_at G U out,B,zK,adjacent,low] <;> omega
-    have total := sum_le_sum inside
-    have setSub : B.filter (fun y => G.Adj y x) ⊆ K :=
-      (filter_subset ..).trans (filter_subset ..)
-    have same : K.filter (fun z => z ∈ B.filter (fun y => G.Adj y x)) = B.filter (fun y => G.Adj y x) :=
-      filter_mem_eq_inter.trans (inter_eq_right.mpr setSub)
-    simp only [sum_add_distrib,sum_boole,same,Nat.cast_id] at total
-    simp only [potential,card_insert_of_notMem out,Nat.mul_add,Nat.mul_one] at better
-    omega
-  have lower (z) (hz : z ∈ B) : 144 ≤ ((K \ U).filter (fun x => G.Adj z x)).card := by
-    obtain ⟨zK,low⟩ := mem_filter.mp hz
-    have part := sum_sdiff (s₁ := U) (s₂ := K) (f := fun y => if G.Adj z y then (1:ℕ) else 0) sub
-    simp only [sum_boole,Nat.cast_id] at part
-    have all := full z zK
-    change D ≤ (K.filter (fun y => G.Adj z y)).card at all
-    change (U.filter (fun y => G.Adj z y)).card < 4 at low
-    omega
-  have counted := card_nsmul_le_card_nsmul (r := fun (z x : Fin N) => G.Adj z x)
-    (s := B) (t := K \ U) (m := 144) (n := (24:ℕ)) lower degree
-  simp only [nsmul_eq_mul,Nat.cast_id] at counted
-  have bcard : 6*B.card ≤ K.card := by
-    have le := card_le_card (sdiff_subset (s := K) (t := U))
-    omega
-  refine ⟨U ∪ B,union_subset sub (filter_subset ..),?_,?_⟩
-  · have le := card_union_le U B
-    omega
-  · intro z zK out
-    have low : 4 ≤ degIn G U z := le_of_not_gt (fun bad => out (mem_union_right _ (mem_filter.mpr ⟨zK,bad⟩)))
-    exact low.trans (card_le_card (filter_subset_filter _ (subset_union_left (s₁ := U) (s₂ := B))))
-
-
-/-- The four-neighbor cover for a regular component. -/
-theorem fitBdry_four_neighbor_set {N D : ℕ} (G : SimpleGraph (Fin N)) (K : Finset (Fin N))
-    (large : 147 ≤ D) (full : ∀ z ∈ K, degIn G K z = D) :
-    ∃ Q ⊆ K, 3*Q.card ≤ K.card ∧ ∀ z ∈ K, z ∉ Q → 4 ≤ degIn G Q z :=
-  fitBdry_four_neighbor_set_min G K large fun z hz => (full z hz).ge
 
 /-- A cover lowering the degree at every component vertex augments a pure
 hitting set in the residual graph to one in the original graph. -/

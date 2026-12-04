@@ -1,13 +1,7 @@
 module
 
-public import Mathlib.Algebra.Group.Action.Defs
 public import Mathlib.Order.Interval.Finset.Nat
-public import Mathlib.Algebra.BigOperators.Ring.Finset
-public import Mathlib.Tactic.Linarith
-public import Mathlib.Tactic.Ring
-public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.IntervalCases
-public import Mathlib.Tactic.FinCases
 
 @[expose] public section
 
@@ -404,94 +398,5 @@ theorem noTrig_trigger_surplus {w b u v x y : ℕ}
       exact noTrig_trigger_bstar_le_1 hw hb1 hu hv hx hy hsum hxQ hyQ
   · simp only [hb1, ↓reduceIte, Nat.zero_max]
     exact hmain
-
-/-! ### 3. Pure Arithmetic Closure Helpers for Pure No-Trigger / Zero-Offset `T` -/
-
-/-- Helper: split `∑ h ∈ Icc 1 D, f h` at `M` (`M ≤ D`). -/
-lemma noTrig_sum_Icc_split {D M : ℕ} (hMD : M ≤ D) (f : ℕ → ℕ) :
-    ∑ h ∈ Finset.Icc 1 D, f h =
-      (∑ h ∈ Finset.Icc 1 M, f h) + ∑ h ∈ Finset.Icc (M + 1) D, f h := by
-  have hunion : Finset.Icc 1 D = Finset.Icc 1 M ∪ Finset.Icc (M + 1) D := by
-    ext x; simp only [Finset.mem_Icc, Finset.mem_union]; omega
-  have hdisj : Disjoint (Finset.Icc 1 M) (Finset.Icc (M + 1) D) := by
-    rw [Finset.disjoint_left]; intro x hx1 hx2
-    simp only [Finset.mem_Icc] at hx1 hx2; omega
-  rw [hunion, Finset.sum_union hdisj]
-
-/-- Closure arithmetic for `dpZ` at `M` when every `h ∈ Icc (M + 1) D` satisfies `W h ≤ Δ + tau h`. -/
-lemma noTrig_dpZ_arith {D M Δ E_const need eH : ℕ} (hMD : M ≤ D)
-    (hBonus : need ≤ E_const) (W W' tau : ℕ → ℕ)
-    (hdpZ : (∑ h ∈ Finset.Icc 1 M, W' h) + ∑ h ∈ Finset.Icc (M + 1) D, tau h ≤ eH)
-    (hlow : ∀ h ∈ Finset.Icc 1 M, W h ≤ Δ + W' h)
-    (hhi : ∀ h ∈ Finset.Icc (M + 1) D, W h ≤ Δ + tau h) :
-    (∑ h ∈ Finset.Icc 1 D, W h) + need ≤ D * Δ + E_const + eH := by
-  rw [noTrig_sum_Icc_split hMD W]
-  have h1 : ∑ h ∈ Finset.Icc 1 M, W h ≤ M * Δ + ∑ h ∈ Finset.Icc 1 M, W' h := by
-    calc ∑ h ∈ Finset.Icc 1 M, W h
-        ≤ ∑ h ∈ Finset.Icc 1 M, (Δ + W' h) := Finset.sum_le_sum hlow
-      _ = M * Δ + ∑ h ∈ Finset.Icc 1 M, W' h := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]; simp
-  have h2 : ∑ h ∈ Finset.Icc (M + 1) D, W h ≤ (D - M) * Δ + ∑ h ∈ Finset.Icc (M + 1) D, tau h := by
-    calc ∑ h ∈ Finset.Icc (M + 1) D, W h
-        ≤ ∑ h ∈ Finset.Icc (M + 1) D, (Δ + tau h) := Finset.sum_le_sum hhi
-      _ = (D - M) * Δ + ∑ h ∈ Finset.Icc (M + 1) D, tau h := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]
-          have : D + 1 - (M + 1) = D - M := by omega
-          rw [this]
-  have hmul : M * Δ + (D - M) * Δ = D * Δ := by
-    rw [← Nat.add_mul, Nat.add_sub_of_le hMD]
-  omega
-
-/-- Closure arithmetic for `topTau_zero` at `M < D` (`Icc 1 M` untrapped, `M + 1` bounded by `tau0`,
-`Icc (M + 2) D` bounded by zero-offset `tau`). -/
-lemma noTrig_topTau_zero_arith {D M Δ E_const need tau0 eH : ℕ} (hMD : M + 1 ≤ D)
-    (hBonus : need ≤ E_const) (W W' tau : ℕ → ℕ)
-    (hpeel : (∑ h ∈ Finset.Icc 1 M, W' h) + tau0 + ∑ h ∈ Finset.Icc (M + 2) D, tau h ≤ eH)
-    (hlow : ∀ h ∈ Finset.Icc 1 M, W h ≤ Δ + W' h)
-    (hM1 : W (M + 1) ≤ Δ + tau0)
-    (hhi : ∀ h ∈ Finset.Icc (M + 2) D, W h ≤ Δ + tau h) :
-    (∑ h ∈ Finset.Icc 1 D, W h) + need ≤ D * Δ + E_const + eH := by
-  have hsp1 := noTrig_sum_Icc_split (by omega : M ≤ D) W
-  have hsp2 : ∑ h ∈ Finset.Icc (M + 1) D, W h = W (M + 1) + ∑ h ∈ Finset.Icc (M + 2) D, W h := by
-    have h1 : Finset.Icc (M + 1) D = insert (M + 1) (Finset.Icc (M + 2) D) := by
-      ext x; simp only [Finset.mem_Icc, Finset.mem_insert]; omega
-    rw [h1, Finset.sum_insert (by simp)]
-  have h1 : ∑ h ∈ Finset.Icc 1 M, W h ≤ M * Δ + ∑ h ∈ Finset.Icc 1 M, W' h := by
-    calc ∑ h ∈ Finset.Icc 1 M, W h
-        ≤ ∑ h ∈ Finset.Icc 1 M, (Δ + W' h) := Finset.sum_le_sum hlow
-      _ = M * Δ + ∑ h ∈ Finset.Icc 1 M, W' h := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]; simp
-  have h2 : ∑ h ∈ Finset.Icc (M + 2) D, W h ≤ (D - (M + 1)) * Δ + ∑ h ∈ Finset.Icc (M + 2) D, tau h := by
-    calc ∑ h ∈ Finset.Icc (M + 2) D, W h
-        ≤ ∑ h ∈ Finset.Icc (M + 2) D, (Δ + tau h) := Finset.sum_le_sum hhi
-      _ = (D - (M + 1)) * Δ + ∑ h ∈ Finset.Icc (M + 2) D, tau h := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]
-          have : D + 1 - (M + 2) = D - (M + 1) := by omega
-          rw [this]
-  have hmul : M * Δ + Δ + (D - (M + 1)) * Δ = D * Δ := by
-    have : M + 1 + (D - (M + 1)) = D := by omega
-    nlinarith
-  omega
-
-/-- Closure arithmetic for `T = {D}` via `peel_to_M_base` at `D - 1`. -/
-lemma noTrig_top_arith {D Δ E_const need tauD eH : ℕ} (hD1 : 1 ≤ D)
-    (hBonus : need ≤ E_const) (W W' : ℕ → ℕ)
-    (hbase : (∑ h ∈ Finset.Icc 1 (D - 1), W' h) + tauD ≤ eH)
-    (hlow : ∀ h ∈ Finset.Icc 1 (D - 1), W h ≤ Δ + W' h)
-    (hWD : W D ≤ Δ + tauD) :
-    (∑ h ∈ Finset.Icc 1 D, W h) + need ≤ D * Δ + E_const + eH := by
-  have hsplit : ∑ h ∈ Finset.Icc 1 D, W h = (∑ h ∈ Finset.Icc 1 (D - 1), W h) + W D := by
-    have h1 : Finset.Icc 1 D = insert D (Finset.Icc 1 (D - 1)) := by
-      ext x; simp only [Finset.mem_Icc, Finset.mem_insert]; omega
-    rw [h1, Finset.sum_insert (by simp; omega), add_comm]
-  have h1 : ∑ h ∈ Finset.Icc 1 (D - 1), W h ≤ (D - 1) * Δ + ∑ h ∈ Finset.Icc 1 (D - 1), W' h := by
-    calc ∑ h ∈ Finset.Icc 1 (D - 1), W h
-        ≤ ∑ h ∈ Finset.Icc 1 (D - 1), (Δ + W' h) := Finset.sum_le_sum hlow
-      _ = (D - 1) * Δ + ∑ h ∈ Finset.Icc 1 (D - 1), W' h := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.card_Icc]; simp
-  have hmul : (D - 1) * Δ + Δ = D * Δ := by
-    have : (D - 1) + 1 = D := by omega
-    nlinarith
-  omega
 
 end Erdos561

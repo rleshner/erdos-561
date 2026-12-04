@@ -1,5 +1,6 @@
 module
 
+public import Erdos561.Gap3.Arith.Gap3CaseILayerBounds
 public import Erdos561.Gap3.Core.Gap3GlobalBounds
 public import Erdos561.Gap3.Core.Gap3CaseIHelpers
 
@@ -11,89 +12,9 @@ namespace Erdos561
 
 open scoped Classical
 
-/-- Global layer-sum telescoping formula for `(B, C, A_set)` on `(a, b)` (`a[0] = D`). -/
-lemma sum_layerW_k0_global {D : ℕ} (hD : 3 ≤ D)
-    {F : Finset (List ℕ × List ℕ)} {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
-    (ha_le_D : ∀ i : Fin a.length, a[i] ≤ D)
-    (hW1 : layerW F 1 = a.length + b.length - 1)
-    {B C : Finset ℕ} (hB_sub : B ⊆ Finset.Icc 2 D) (hC_sub : C ⊆ Finset.Icc 3 D)
-    (hBC_disj : Disjoint B C)
-    (hWh_A : ∀ h ∈ (Finset.Icc 2 D) \ (B ∪ C), layerW F h ≤ countGe a h + b.length - 1)
-    (hWh_B : ∀ h ∈ B, layerW F h ≤ countGe a (h - 1) + countGe b 2 - 1)
-    (hWh_C : ∀ h ∈ C, layerW F h ≤ a.length - 1) :
-    (B = ∅ → ∑ h ∈ Finset.Icc 1 D, layerW F h ≤
-      (excessSum a + a.length) + C.card * (a.length - 1) + (D - C.card) * (b.length - 1)) ∧
-    (B.Nonempty → ∑ h ∈ Finset.Icc 1 D, layerW F h + countGe a D ≤
-      (excessSum a + a.length) + (if 2 ∈ B then a.length else countGe a 2) +
-      C.card * (a.length - 1) + (D - B.card - C.card) * (b.length - 1) +
-      B.card * (countGe b 2 - 1)) := by
-  set A_set := (Finset.Icc 2 D) \ (B ∪ C)
-  have hC_sub2 : C ⊆ Finset.Icc 2 D := fun h hh => by
-    have := Finset.mem_Icc.mp (hC_sub hh); exact Finset.mem_Icc.mpr ⟨by omega, this.2⟩
-  have hBC_sub : B ∪ C ⊆ Finset.Icc 2 D := Finset.union_subset hB_sub hC_sub2
-  have hcard_part : B.card + C.card + A_set.card = D - 1 := by
-    have h1 := Finset.card_sdiff_add_card_eq_card hBC_sub
-    have h2 := Finset.card_union_of_disjoint hBC_disj
-    dsimp only [A_set]
-    rw [Nat.card_Icc] at h1; omega
-  have hIcc_split : Finset.Icc 1 D = insert 1 (Finset.Icc 2 D) := by ext x; simp; omega
-  have h1_not : 1 ∉ Finset.Icc 2 D := by simp
-  have hsum_all := sum_countGe_eq_excessSum_add_len ha ha_le_D
-  have hcg1 : countGe a 1 = a.length := ns_countGe_one_eq_length ha
-  have hsum2D : ∑ h ∈ Finset.Icc 2 D, countGe a h = excessSum a := by
-    rw [hIcc_split, Finset.sum_insert h1_not, hcg1] at hsum_all; omega
-  have hsum_disj : ∑ h ∈ Finset.Icc 2 D, layerW F h =
-      (∑ h ∈ A_set, layerW F h) + (∑ h ∈ B, layerW F h) + (∑ h ∈ C, layerW F h) := by
-    have h1 := (Finset.sum_sdiff hBC_sub (f := fun h => layerW F h)).symm
-    have h2 := Finset.sum_union hBC_disj (f := fun h => layerW F h)
-    change ∑ h ∈ Finset.Icc 2 D, layerW F h = (∑ h ∈ A_set, layerW F h) + ∑ h ∈ B ∪ C, layerW F h at h1
-    omega
-  have hsum_A : ∑ h ∈ A_set, layerW F h ≤ (∑ h ∈ A_set, countGe a h) + A_set.card * (b.length - 1) := by
-    calc ∑ h ∈ A_set, layerW F h
-        ≤ ∑ h ∈ A_set, (countGe a h + (b.length - 1)) :=
-          Finset.sum_le_sum (fun h hh => by have := hWh_A h hh; have := isValidSeq_length_pos hb; omega)
-      _ = (∑ h ∈ A_set, countGe a h) + A_set.card * (b.length - 1) := by
-          rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul]
-  have hsum_C : ∑ h ∈ C, layerW F h ≤ C.card * (a.length - 1) := by
-    calc ∑ h ∈ C, layerW F h ≤ ∑ _h ∈ C, (a.length - 1) := Finset.sum_le_sum hWh_C
-      _ = C.card * (a.length - 1) := by rw [Finset.sum_const, smul_eq_mul]
-  have hsum_cg_part : (∑ h ∈ A_set, countGe a h) + (∑ h ∈ B, countGe a h) + (∑ h ∈ C, countGe a h) = excessSum a := by
-    have h1 := Finset.sum_sdiff hBC_sub (f := fun h => countGe a h)
-    have h2 := Finset.sum_union hBC_disj (f := fun h => countGe a h)
-    dsimp only [A_set]
-    omega
-  have hW_tot : ∑ h ∈ Finset.Icc 1 D, layerW F h =
-      (a.length + b.length - 1) + ∑ h ∈ Finset.Icc 2 D, layerW F h := by
-    rw [hIcc_split, Finset.sum_insert h1_not, hW1]
-  have hb_pos := isValidSeq_length_pos hb
-  constructor
-  · intro hB0
-    have hB_c0 : B.card = 0 := by rw [hB0]; simp
-    have hsumB0 : ∑ h ∈ B, layerW F h = 0 := by rw [hB0]; simp
-    have hmul : (D - C.card) * (b.length - 1) = (b.length - 1) + A_set.card * (b.length - 1) := by
-      have : D - C.card = 1 + A_set.card := by omega
-      rw [this, Nat.add_mul, one_mul]
-    omega
-  · intro _
-    have hsum_B : ∑ h ∈ B, layerW F h ≤ (∑ h ∈ B, countGe a (h - 1)) + B.card * (countGe b 2 - 1) := by
-      calc ∑ h ∈ B, layerW F h
-          ≤ ∑ h ∈ B, (countGe a (h - 1) + (countGe b 2 - 1)) := Finset.sum_le_sum (fun h hh => by
-              have h1 := hWh_B h hh
-              have h2 : 1 ≤ countGe a (h - 1) ∨ countGe a (h - 1) = 0 := by omega
-              by_cases hcb : 1 ≤ countGe b 2
-              · omega
-              · have hcb0 : countGe b 2 = 0 := by omega
-                rw [hcb0] at h1 ⊢; omega)
-        _ = (∑ h ∈ B, countGe a (h - 1)) + B.card * (countGe b 2 - 1) := by
-            rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul]
-    have htele := sum_countGe_telescope ha (by omega) hB_sub
-    have hmul : (D - B.card - C.card) * (b.length - 1) = (b.length - 1) + A_set.card * (b.length - 1) := by
-      have : D - B.card - C.card = 1 + A_set.card := by omega
-      rw [this, Nat.add_mul, one_mul]
-    omega
-
-/-- Strengthened `sum_layerW_k0_drop` that preserves the `C.card * (W₂ + r)` saving on `h ∈ C`. -/
-lemma sum_layerW_k0_drop_Csave {D W₁ W₂ r : ℕ} (hD : 3 ≤ D)
+/-- Sum the three classes of rows, allowing each row in `C` a prescribed cap
+and an additional credit on the left of the estimate. -/
+lemma sum_layerW_k0_drop_cap {D W₁ W₂ r credit cap : ℕ} (hD : 3 ≤ D)
     {F : Finset (List ℕ × List ℕ)} {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
     (ha_le_D : ∀ i : Fin a.length, a[i] ≤ D)
     (hW1_lt : W₁ < a.length) (hW2r_lt : W₂ + r < b.length)
@@ -102,15 +23,15 @@ lemma sum_layerW_k0_drop_Csave {D W₁ W₂ r : ℕ} (hD : 3 ≤ D)
     (hBC_disj : Disjoint B C)
     (hWh_A : ∀ h ∈ (Finset.Icc 2 D) \ (B ∪ C), layerW F h ≤ countGe a h + b.length - 1)
     (hWh_B : ∀ h ∈ B, layerW F h ≤ countGe a (h - 1) + countGe b 2 - 1)
-    (hWh_C : ∀ h ∈ C, layerW F h ≤ a.length - 1) :
+    (hWh_C : ∀ h ∈ C, layerW F h + credit ≤ W₁ + W₂ + r + cap) :
     let Δ' := W₁ + W₂ + r
     let a' := a.drop W₁
     let b' := b.drop (W₂ + r)
-    (B = ∅ → ∑ h ∈ Finset.Icc 1 D, layerW F h + C.card * (W₂ + r) ≤
-      D * Δ' + (excessSum a' + a'.length) + C.card * (a'.length - 1) + (D - C.card) * (b'.length - 1)) ∧
-    (B.Nonempty → ∑ h ∈ Finset.Icc 1 D, layerW F h + C.card * (W₂ + r) + countGe a' D ≤
+    (B = ∅ → ∑ h ∈ Finset.Icc 1 D, layerW F h + C.card * credit ≤
+      D * Δ' + (excessSum a' + a'.length) + C.card * cap + (D - C.card) * (b'.length - 1)) ∧
+    (B.Nonempty → ∑ h ∈ Finset.Icc 1 D, layerW F h + C.card * credit + countGe a' D ≤
       D * Δ' + (excessSum a' + a'.length) + (if 2 ∈ B then a'.length else countGe a' 2) +
-      C.card * (a'.length - 1) + (D - B.card - C.card) * (b'.length - 1) +
+      C.card * cap + (D - B.card - C.card) * (b'.length - 1) +
       B.card * (countGe b' 2 - 1)) := by
   intro Δ' a' b'
   set A_set := (Finset.Icc 2 D) \ (B ∪ C)
@@ -152,16 +73,10 @@ lemma sum_layerW_k0_drop_Csave {D W₁ W₂ r : ℕ} (hD : 3 ≤ D)
           rw [Finset.sum_add_distrib, Finset.sum_add_distrib]
       _ = A_set.card * Δ' + (∑ h ∈ A_set, countGe a' h) + A_set.card * (b'.length - 1) := by
           rw [Finset.sum_const, Finset.sum_const, smul_eq_mul, smul_eq_mul]
-  have hsum_C : ∑ h ∈ C, layerW F h + C.card * (W₂ + r) ≤ C.card * Δ' + C.card * (a'.length - 1) := by
-    have hC1 : ∑ h ∈ C, layerW F h ≤ C.card * W₁ + C.card * (a'.length - 1) := by
-      calc ∑ h ∈ C, layerW F h
-        ≤ ∑ _h ∈ C, (W₁ + (a'.length - 1)) := Finset.sum_le_sum (fun h hh => by
-            have h1 := hWh_C h hh; dsimp only [a'] at ha'_len ⊢; omega)
-        _ = C.card * (W₁ + (a'.length - 1)) := by rw [Finset.sum_const, smul_eq_mul]
-        _ = C.card * W₁ + C.card * (a'.length - 1) := Nat.mul_add ..
-    have hC2 : C.card * Δ' = C.card * W₁ + C.card * (W₂ + r) := by
-      dsimp only [Δ']; rw [add_assoc, Nat.mul_add]
-    omega
+  have hsum_C : (∑ h ∈ C, layerW F h) + C.card * credit ≤ C.card * Δ' + C.card * cap := by
+    have paid := Finset.sum_le_sum hWh_C
+    simpa only [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, Nat.mul_add,
+      Δ'] using paid
   have hsum_cg_part : (∑ h ∈ A_set, countGe a' h) + (∑ h ∈ B, countGe a' h) + (∑ h ∈ C, countGe a' h) = excessSum a' := by
     have h1 := Finset.sum_sdiff hBC_sub (f := fun h => countGe a' h)
     have h2 := Finset.sum_union hBC_disj (f := fun h => countGe a' h)
@@ -204,6 +119,52 @@ lemma sum_layerW_k0_drop_Csave {D W₁ W₂ r : ℕ} (hD : 3 ≤ D)
       have : D - B.card - C.card = 1 + A_set.card := by omega
       rw [this, Nat.add_mul, one_mul]
     omega
+
+/-- Strengthened `sum_layerW_k0_drop` that preserves the `C.card * (W₂ + r)` saving on `h ∈ C`. -/
+lemma sum_layerW_k0_drop_Csave {D W₁ W₂ r : ℕ} (hD : 3 ≤ D)
+    {F : Finset (List ℕ × List ℕ)} {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (ha_le_D : ∀ i : Fin a.length, a[i] ≤ D)
+    (hW1_lt : W₁ < a.length) (hW2r_lt : W₂ + r < b.length)
+    (hW1 : layerW F 1 = a.length + b.length - 1)
+    {B C : Finset ℕ} (hB_sub : B ⊆ Finset.Icc 2 D) (hC_sub : C ⊆ Finset.Icc 3 D)
+    (hBC_disj : Disjoint B C)
+    (hWh_A : ∀ h ∈ (Finset.Icc 2 D) \ (B ∪ C), layerW F h ≤ countGe a h + b.length - 1)
+    (hWh_B : ∀ h ∈ B, layerW F h ≤ countGe a (h - 1) + countGe b 2 - 1)
+    (hWh_C : ∀ h ∈ C, layerW F h ≤ a.length - 1) :
+    let Δ' := W₁ + W₂ + r
+    let a' := a.drop W₁
+    let b' := b.drop (W₂ + r)
+    (B = ∅ → ∑ h ∈ Finset.Icc 1 D, layerW F h + C.card * (W₂ + r) ≤
+      D * Δ' + (excessSum a' + a'.length) + C.card * (a'.length - 1) + (D - C.card) * (b'.length - 1)) ∧
+    (B.Nonempty → ∑ h ∈ Finset.Icc 1 D, layerW F h + C.card * (W₂ + r) + countGe a' D ≤
+      D * Δ' + (excessSum a' + a'.length) + (if 2 ∈ B then a'.length else countGe a' 2) +
+      C.card * (a'.length - 1) + (D - B.card - C.card) * (b'.length - 1) +
+      B.card * (countGe b' 2 - 1)) := by
+  apply sum_layerW_k0_drop_cap hD ha hb ha_le_D hW1_lt hW2r_lt hW1 hB_sub hC_sub
+    hBC_disj hWh_A hWh_B
+  intro h hh
+  rw [List.length_drop]
+  have := hWh_C h hh
+  omega
+
+/-- The unshifted layer-sum formula is the specialization with zero drops. -/
+lemma sum_layerW_k0_global {D : ℕ} (hD : 3 ≤ D)
+    {F : Finset (List ℕ × List ℕ)} {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (ha_le_D : ∀ i : Fin a.length, a[i] ≤ D)
+    (hW1 : layerW F 1 = a.length + b.length - 1)
+    {B C : Finset ℕ} (hB_sub : B ⊆ Finset.Icc 2 D) (hC_sub : C ⊆ Finset.Icc 3 D)
+    (hBC_disj : Disjoint B C)
+    (hWh_A : ∀ h ∈ (Finset.Icc 2 D) \ (B ∪ C), layerW F h ≤ countGe a h + b.length - 1)
+    (hWh_B : ∀ h ∈ B, layerW F h ≤ countGe a (h - 1) + countGe b 2 - 1)
+    (hWh_C : ∀ h ∈ C, layerW F h ≤ a.length - 1) :
+    (B = ∅ → ∑ h ∈ Finset.Icc 1 D, layerW F h ≤
+      (excessSum a + a.length) + C.card * (a.length - 1) + (D - C.card) * (b.length - 1)) ∧
+    (B.Nonempty → ∑ h ∈ Finset.Icc 1 D, layerW F h + countGe a D ≤
+      (excessSum a + a.length) + (if 2 ∈ B then a.length else countGe a 2) +
+      C.card * (a.length - 1) + (D - B.card - C.card) * (b.length - 1) +
+      B.card * (countGe b 2 - 1)) := by
+  simpa using sum_layerW_k0_drop_Csave (W₁ := 0) (W₂ := 0) (r := 0) hD ha hb ha_le_D
+    (isValidSeq_length_pos ha) (isValidSeq_length_pos hb) hW1 hB_sub hC_sub hBC_disj hWh_A hWh_B hWh_C
 
 /-- Dropped layer-sum telescoping formula for `(B, C, A_set)` on `(a', b')`. -/
 lemma sum_layerW_k0_drop {D W₁ W₂ r : ℕ} (hD : 3 ≤ D)
@@ -291,67 +252,10 @@ private lemma lowdeg_k_ge2_D4_arith {D m k s' t' cb2 Wtop w_star e_const eH eHR 
     (hSa' : Sa' ≤ 2 * w_star + eHR) (heH : (t' - 1) + k2 + eHR ≤ eH) :
     Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
       D * w_star + e_const + eH := by
-  have h2W : 2 * Wtop ≤ e_const := by
-    have h4 : 4 * Wtop ≤ D * Wtop := Nat.mul_le_mul_right Wtop hD; omega
-  have h1 : m * (s' - 1) ≤ m * w_star := Nat.mul_le_mul_left m (by omega)
-  have h2 : (D - k - m) * (t' - 1) = (t' - 1) + (D - k - m - 1) * (t' - 1) := by
-    have heq : D - k - m = 1 + (D - k - m - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h3 : (D - k - m - 1) * (t' - 1) ≤ (D - k - m - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-  have h4 : k * (cb2 - 1) ≤ (k - 2) * w_star + cb2 + cb2 := by
-    have hka : k * (cb2 - 1) = (k - 2) * (cb2 - 1) + 2 * (cb2 - 1) := by
-      have heq : k = (k - 2) + 2 := by omega
-      conv_lhs => rw [heq, Nat.add_mul]
-    have hkb : (k - 2) * (cb2 - 1) ≤ (k - 2) * w_star := Nat.mul_le_mul_left _ (by omega)
+  have twice : 2 * Wtop ≤ e_const := by
+    have := Nat.mul_le_mul_right Wtop hD
     omega
-  have hsum_w : 2 * w_star + w_star + m * w_star + (D - k - m - 1) * w_star + (k - 2) * w_star = D * w_star := by
-    have heq : 2 + 1 + m + (D - k - m - 1) + (k - 2) = D := by omega
-    calc 2 * w_star + w_star + m * w_star + (D - k - m - 1) * w_star + (k - 2) * w_star
-        = (2 + 1 + m + (D - k - m - 1) + (k - 2)) * w_star := by ring
-      _ = D * w_star := by rw [heq]
-  linarith
-
-/-- Pure-`ℕ` arithmetic helper for `k₂ < c_{b'}(2)` (Case 2b-i, ALL `D ≥ 3`, ALL `k ≥ 1, m ≥ 0`). -/
-private lemma lowdeg_k2_lt_cb2_arith {D m k s' t' cb2 Wtop w_star e_const eH k2 Sa' : ℕ}
-    (hD : 3 ≤ D) (hk : 1 ≤ k) (hkm : k + m ≤ D - 1)
-    (hs' : s' ≤ w_star) (ht' : t' ≤ w_star) (ht'_pos : 1 ≤ t')
-    (hcb2_t' : cb2 ≤ t') (hcb2_pos : 1 ≤ cb2) (hW_ec : Wtop ≤ e_const)
-    (hiso : Sa' + s' + cb2 ≤ 2 * w_star + 2 + k2) (heH : k2 + t' ≤ eH) :
-    Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
-      D * w_star + e_const + eH := by
-  have hm_add : m * (s' - 1) + m ≤ m * w_star := by
-    by_cases hs0 : 1 ≤ s'
-    · calc m * (s' - 1) + m = m * ((s' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-        _ = m * s' := by rw [Nat.sub_add_cancel hs0]
-        _ ≤ m * w_star := Nat.mul_le_mul_left m hs'
-    · have hs'0 : s' = 0 := by omega
-      subst hs'0; simp only [Nat.zero_sub, mul_zero, zero_add]
-      exact Nat.le_mul_of_pos_right m (by omega)
-  have h2 : (D - k - m) * (t' - 1) = (t' - 1) + (D - k - m - 1) * (t' - 1) := by
-    have heq : D - k - m = 1 + (D - k - m - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h3 : (D - k - m - 1) * (t' - 1) + (D - k - m - 1) ≤ (D - k - m - 1) * w_star := by
-    calc (D - k - m - 1) * (t' - 1) + (D - k - m - 1)
-        = (D - k - m - 1) * ((t' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = (D - k - m - 1) * t' := by rw [Nat.sub_add_cancel ht'_pos]
-      _ ≤ (D - k - m - 1) * w_star := Nat.mul_le_mul_left _ ht'
-  have h4 : k * (cb2 - 1) = (cb2 - 1) + (k - 1) * (cb2 - 1) := by
-    have heq : k = 1 + (k - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h5 : (k - 1) * (cb2 - 1) + (k - 1) ≤ (k - 1) * w_star := by
-    calc (k - 1) * (cb2 - 1) + (k - 1)
-        = (k - 1) * ((cb2 - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = (k - 1) * cb2 := by rw [Nat.sub_add_cancel hcb2_pos]
-      _ ≤ (k - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-  have hsum_w : 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star = D * w_star := by
-    have heq : 2 + m + (D - k - m - 1) + (k - 1) = D := by omega
-    calc 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star
-        = (2 + m + (D - k - m - 1) + (k - 1)) * w_star := by ring
-      _ = D * w_star := by rw [heq]
-  have hsub_t' : (t' - 1) + 1 = t' := Nat.sub_add_cancel ht'_pos
-  have hsub_cb : (cb2 - 1) + 1 = cb2 := Nat.sub_add_cancel hcb2_pos
-  have hD_ge : 1 ≤ m + (D - k - m - 1) + (k - 1) := by omega
-  linarith
+  exact gap3_lowdeg_two_rows hk hkm hs' ht' ht'_pos hcb2_t' hcb2_k2 (by omega) hSa' heH
 
 set_option maxHeartbeats 400000 in
 /-- Pure-`ℕ` arithmetic helper for `C ≠ ∅` global `V_R + H_R` closure (both `k = 0` and `k = 1, m ≤ D - 3`). -/
@@ -1215,7 +1119,7 @@ theorem gap3_caseI_k0_lowdeg {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)
       B.card * (countGe b' 2 - 1) at hsum
     have hca'2_le : countGe a' 2 ≤ s' := by rw [← ha'_len]; exact List.length_filter_le ..
     have hif_le : (if 2 ∈ B then s' else countGe a' 2) ≤ s' := by split_ifs <;> omega
-    have har := lowdeg_k2_lt_cb2_arith (Sa' := excessSum a' + s') hD (Finset.card_pos.mpr hBne) hBC_le
+    have har := gap3_lowdeg_small_matching_rows (Sa' := excessSum a' + s') hD (Finset.card_pos.mpr hBne) hBC_le
       hs'_le ht'_le ht'_pos hcb'2_le_t' (by omega) hW_le_ec hiso' hk2_t'_eH
     rw [ha'_len, hb'_len] at hsum
     linarith only [hLF_sum, hsum, hif_le, har, hG_lb]

@@ -22,42 +22,81 @@ private lemma copy_leaf_inj_p {N : ℕ} {G : SimpleGraph (Fin N)} {a : List ℕ}
     Function.Injective (fun l : Fin a[i] => c ⟨i, l.succ⟩) := fun _ _ heq =>
   Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (c.injective heq)).2)
 
-/-- **Split-Component Star-Packing Obstruction (`lemma43_split_pack_obstruction`)**:
-Under gap split `(K*, Ks₁, Ks₂, X)` with `H = deleteVertsEdges (delIntEdgesList G Ks) X` and
-`∑ x ∈ K*, (delIntEdgesList G Ks).degree x ≤ b*`:
-for any `u ≥ 2, v ≥ 1` and any `t ≤ K*.card`, if
-`starPackCapGe a' u (K*.card - t + b*) < countGe a' u` and `t < countGe b' v`, then
-`countGe a' u + countGe b' v ≤ starPackCapGe a' u (K*.card - t + b*) + t + 1 + tauAB H (u - 1) (v - 1)`. -/
-theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
+/-- Smart `U_K` selection: for any `K : Finset α`, `f : α → ℕ`, and `t ≤ K.card`, there exists
+`U ⊆ K` of cardinality `t` such that `∑ x ∈ K \ U, f x ≤ (∑ x ∈ K, f x) - t`. -/
+lemma exists_subset_rem_sum_le {α : Type*} [DecidableEq α] (K : Finset α) (f : α → ℕ)
+    {t : ℕ} (ht : t ≤ K.card) :
+    ∃ U ⊆ K, U.card = t ∧ ∑ x ∈ K \ U, f x ≤ (∑ x ∈ K, f x) - t := by
+  have hne : (K.powersetCard t).Nonempty := by
+    obtain ⟨U₀, hsub, hcard⟩ := Finset.exists_subset_card_eq ht
+    exact ⟨U₀, Finset.mem_powersetCard.mpr ⟨hsub, hcard⟩⟩
+  obtain ⟨U, hUmem, hUmax⟩ := Finset.exists_max_image (K.powersetCard t) (fun S => ∑ x ∈ S, f x) hne
+  rcases Finset.mem_powersetCard.mp hUmem with ⟨hUK, hUcard⟩
+  refine ⟨U, hUK, hUcard, ?_⟩
+  by_cases hall0 : ∀ y ∈ K \ U, f y = 0
+  · rw [Finset.sum_eq_zero hall0]; exact Nat.zero_le _
+  · push Not at hall0
+    obtain ⟨y₀, hy₀mem, hy₀ne⟩ := hall0
+    have hy₀K : y₀ ∈ K := (Finset.mem_sdiff.mp hy₀mem).1
+    have hy₀notU : y₀ ∉ U := (Finset.mem_sdiff.mp hy₀mem).2
+    have hUpos : ∀ x ∈ U, 1 ≤ f x := by
+      intro x hx
+      by_contra hlt; push Not at hlt
+      let U' := insert y₀ (U.erase x)
+      have hy₀notEr : y₀ ∉ U.erase x := fun h => hy₀notU (Finset.mem_of_mem_erase h)
+      have hU'mem : U' ∈ K.powersetCard t := by
+        refine Finset.mem_powersetCard.mpr ⟨Finset.insert_subset hy₀K (Subset.trans (Finset.erase_subset ..) hUK), ?_⟩
+        rw [Finset.card_insert_of_notMem hy₀notEr, Finset.card_erase_of_mem hx]
+        have hpos : 1 ≤ U.card := Finset.card_pos.mpr ⟨x, hx⟩
+        omega
+      have hle := hUmax U' hU'mem
+      have hsum_U' : ∑ z ∈ U', f z = f y₀ + ∑ z ∈ U.erase x, f z :=
+        Finset.sum_insert hy₀notEr
+      have hsum_U : f x + ∑ z ∈ U.erase x, f z = ∑ z ∈ U, f z :=
+        Finset.add_sum_erase U f hx
+      omega
+    have ht_le_sum : t ≤ ∑ x ∈ U, f x := by
+      calc t = ∑ _x ∈ U, 1 := by rw [Finset.sum_const, smul_eq_mul, mul_one, hUcard]
+        _ ≤ ∑ x ∈ U, f x := Finset.sum_le_sum hUpos
+    have hsplit : (∑ x ∈ K \ U, f x) + ∑ x ∈ U, f x = ∑ x ∈ K, f x := Finset.sum_sdiff hUK
+    omega
+
+set_option maxHeartbeats 400000 in
+/-- A fixed coloring bounds the number of stars after deleting `t` vertices. The upper bound
+on the remaining red degree can be chosen independently of the coloring. -/
+theorem split_pack_of_coloring {N u v t : ℕ} {G : SimpleGraph (Fin N)}
     {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
     (hArr : Arrows G (starForestL a) (starForestL b))
     {Ks : List (Finset (Fin N))} {K_star : Finset (Fin N)} (hK : K_star ∈ Ks)
     {Ks₁ : Finset (Finset (Fin N))} (hKs₁ : Ks₁ ⊆ Ks.toFinset.erase K_star)
-    {X : Finset (Fin N)} {bstar u v t : ℕ}
-    (hbstar : ∑ x ∈ K_star, (delIntEdgesList G Ks).degree x ≤ bstar)
+    {X U : Finset (Fin N)} {R₀ : SimpleGraph (Fin N)} {B_rem : ℕ}
+    (hR₀deg : ∀ x, R₀.degree x ≤ u - 1)
+    (hB₀deg : ∀ x, (deleteVertsEdges (deleteVertsEdges (delIntEdgesList G Ks) X) U \ R₀).degree x ≤ v - 1)
+    (remaining : (∑ x ∈ K_star, R₀.degree x) - t ≤ B_rem)
     (hu : 2 ≤ u) (hv : 1 ≤ v) (ht_le : t ≤ K_star.card)
-    (hgt_a : starPackCapGe (a.drop (∑ K ∈ Ks₁, K.card / 2)) u (K_star.card - t + bstar) <
+    (hgt_a : starPackCapGe (a.drop (∑ K ∈ Ks₁, K.card / 2)) u
+        (K_star.card - t + B_rem) <
       countGe (a.drop (∑ K ∈ Ks₁, K.card / 2)) u)
     (hgt_b : t < countGe (b.drop ((∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2) + X.card)) v) :
     let W₁ := ∑ K ∈ Ks₁, K.card / 2
     let W₂ := ∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2
     let a' := a.drop W₁
     let b' := b.drop (W₂ + X.card)
-    let H := deleteVertsEdges (delIntEdgesList G Ks) X
     countGe a' u + countGe b' v ≤
-      starPackCapGe a' u (K_star.card - t + bstar) + t + 1 + tauAB H (u - 1) (v - 1) := by
-  intro W₁ W₂ a' b' H
+      starPackCapGe a' u (K_star.card - t + B_rem) + t + 1 + U.card := by
+  intro W₁ W₂ a' b'
+  set H := deleteVertsEdges (delIntEdgesList G Ks) X
   set Ks₂ := (Ks.toFinset.erase K_star) \ Ks₁
-  let mR := starPackCapGe a' u (K_star.card - t + bstar)
+  let mR := starPackCapGe a' u (K_star.card - t + B_rem)
   by_contra hbig; push Not at hbig
-  obtain ⟨U_K, hUK_sub, hUK_card⟩ := Finset.exists_subset_card_eq ht_le
+  set B₀ := deleteVertsEdges H U \ R₀
+  obtain ⟨U_K, hUK_sub, hUK_card, hKred_deg⟩ :=
+    exists_subset_rem_sum_le K_star (fun x => R₀.degree x) ht_le
   set K_red := K_star \ U_K
   have hKred_card : K_red.card = K_star.card - t := by
     rw [Finset.card_sdiff_of_subset hUK_sub, hUK_card]
-  obtain ⟨U, hUcol, hUcard⟩ := exists_min_tauAB H (u - 1) (v - 1)
-  obtain ⟨R₀, hR₀le, hR₀deg, hB₀deg⟩ := hUcol
-  set B₀ := deleteVertsEdges H U \ R₀
-  obtain ⟨U_R, hUR_sub, hUR_card⟩ := Finset.exists_subset_card_eq (Nat.min_le_left U.card (countGe a' u - 1 - mR))
+  obtain ⟨U_R, hUR_sub, hUR_card⟩ :=
+    Finset.exists_subset_card_eq (Nat.min_le_left U.card (countGe a' u - 1 - mR))
   set U_B := U \ U_R
   have hUB_card : U_B.card ≤ countGe b' v - 1 - t := by
     rw [Finset.card_sdiff_of_subset hUR_sub, hUR_card]; dsimp only [mR] at hbig ⊢; omega
@@ -124,33 +163,35 @@ theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
         · rcases Finset.mem_image.mp h' with ⟨l, _, rfl⟩; exact ⟨l.succ, rfl⟩
       obtain ⟨l₁, hl₁⟩ := hg i₁ h1; obtain ⟨l₂, hl₂⟩ := hg i₂ h2
       exact hne (congrArg Sigma.fst (c.injective (hl₁.trans hl₂.symm)))
-    have hEout_le : ∀ i ∈ J, (E_out i).card ≤ (delIntEdgesList G Ks).degree (c ⟨i, 0⟩) := by
+    have hEout_le : ∀ i ∈ J, (E_out i).card ≤ R₀.degree (c ⟨i, 0⟩) := by
       intro i hiJ
       have hnotK₁ : i ∉ I_K₁ := fun h1 => (Finset.mem_sdiff.mp hiJ).2 (Finset.mem_union_left _ h1)
-      rw [← (delIntEdgesList G Ks).card_neighborFinset_eq_degree]
+      have hnotUR : i ∉ I_UR := fun h1 => (Finset.mem_sdiff.mp hiJ).2 (Finset.mem_union_right _ h1)
+      rw [← R₀.card_neighborFinset_eq_degree]
       refine Finset.card_le_card (fun w hw => ?_)
       rcases Finset.mem_image.mp hw with ⟨l, hl, rfl⟩
       rw [mem_neighborFinset]
       have hRadj : R.Adj (c ⟨i, 0⟩) (c ⟨i, l.succ⟩) :=
         c.toHom.map_rel (starForest_adj_center_leaf (s := a.length) (n := fun r => a[r]) i l)
-      rcases hRadj.2 with hK1 | hKr | ⟨hH, _⟩ | hR0
+      rcases hRadj.2 with hK1 | hKr | ⟨_, hUR⟩ | hR0
       · exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ _, l, hRadj, hK1⟩) hnotK₁
       · exact absurd hKr.2 (Finset.mem_filter.mp hl).2
-      · exact (deleteVertsEdges_le _ _) hH
-      · exact (deleteVertsEdges_le _ _) ((deleteVertsEdges_le _ _) (hR₀le hR0))
+      · rcases hUR with hx | hy
+        · exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ _, 0, hx⟩) hnotUR
+        · exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ _, l.succ, hy⟩) hnotUR
+      · exact hR0
     have hsum_in : ∑ i ∈ J, (V_in i).card ≤ K_star.card - t := by
       rw [← hKred_card, ← Finset.card_biUnion hVin_disj]; exact Finset.card_le_card hVin_sub
-    have hsum_out : ∑ i ∈ J, (E_out i).card ≤ bstar := by
+    have hsum_out : ∑ i ∈ J, (E_out i).card ≤ B_rem := by
       calc ∑ i ∈ J, (E_out i).card
-          ≤ ∑ i ∈ J, (delIntEdgesList G Ks).degree (c ⟨i, 0⟩) := Finset.sum_le_sum hEout_le
-        _ = ∑ x ∈ J.image (fun i => c ⟨i, 0⟩), (delIntEdgesList G Ks).degree x := by
-            rw [Finset.sum_image (f := fun x => (delIntEdgesList G Ks).degree x)
+          ≤ ∑ i ∈ J, R₀.degree (c ⟨i, 0⟩) := Finset.sum_le_sum hEout_le
+        _ = ∑ x ∈ J.image (fun i => c ⟨i, 0⟩), R₀.degree x := by
+            rw [Finset.sum_image (f := fun x => R₀.degree x)
               (g := fun i : Fin a.length => c ⟨i, 0⟩) (fun _ _ _ _ h => congrArg Sigma.fst (c.injective h))]
-        _ ≤ ∑ x ∈ K_star, (delIntEdgesList G Ks).degree x :=
+        _ ≤ ∑ x ∈ K_red, R₀.degree x :=
             Finset.sum_le_sum_of_subset (fun x hx => by
-              rcases Finset.mem_image.mp hx with ⟨i, hi, rfl⟩
-              exact (Finset.mem_sdiff.mp (hJ_ctr i hi)).1)
-        _ ≤ bstar := hbstar
+              rcases Finset.mem_image.mp hx with ⟨i, hi, rfl⟩; exact hJ_ctr i hi)
+        _ ≤ B_rem := hKred_deg.trans remaining
     have hper_star : ∀ i ∈ J, a[i] + 1 ≤ (V_in i).card + (E_out i).card := by
       intro i _
       have hnot0 : c ⟨i, 0⟩ ∉ ((Finset.univ : Finset (Fin a[i])).filter (fun l => c ⟨i, l.succ⟩ ∈ K_red)).image
@@ -164,11 +205,11 @@ theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
       have hpart := Finset.card_filter_add_card_filter_not (s := (Finset.univ : Finset (Fin a[i])))
         (p := fun l : Fin a[i] => c ⟨i, l.succ⟩ ∈ K_red)
       rw [Finset.card_univ, Fintype.card_fin] at hpart; omega
-    have hsum_J : ∑ i ∈ J, (a[i] + 1) ≤ K_star.card - t + bstar := by
+    have hsum_J : ∑ i ∈ J, (a[i] + 1) ≤ K_star.card - t + B_rem := by
       calc ∑ i ∈ J, (a[i] + 1)
           ≤ ∑ i ∈ J, ((V_in i).card + (E_out i).card) := Finset.sum_le_sum hper_star
         _ = (∑ i ∈ J, (V_in i).card) + ∑ i ∈ J, (E_out i).card := Finset.sum_add_distrib
-        _ ≤ K_star.card - t + bstar := Nat.add_le_add hsum_in hsum_out
+        _ ≤ K_star.card - t + B_rem := Nat.add_le_add hsum_in hsum_out
     have hBig_card : Big.card = countGe a u := (countGe_eq_card_fin a u).symm
     have hcg_a' : countGe a' u = countGe a u - W₁ := ns_countGe_drop_antitone ha.2.2 W₁ u
     have hJ_ge : countGe a' u - U_R.card ≤ J.card := by
@@ -180,13 +221,12 @@ theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
         exact le_trans (Finset.card_le_card hsub) (Finset.card_union_le ..)
       have h2 : (I_K₁ ∪ I_UR).card ≤ I_K₁.card + I_UR.card := Finset.card_union_le ..
       omega
-    have hJ_pack_a : J.card ≤ starPackCapGe a u (K_star.card - t + bstar) :=
+    have hJ_pack_a : J.card ≤ starPackCapGe a u (K_star.card - t + B_rem) :=
       card_le_starPackCapGe_of_sum_le ha.2.2
         (fun i hi => (Finset.mem_filter.mp (Finset.mem_sdiff.mp hi).1).2) hsum_J
-    have hUR_le : U_R.card ≤ countGe a' u - 1 - mR := by
-      rw [hUR_card]; exact Nat.min_le_right ..
+    have hUR_le : U_R.card ≤ countGe a' u - 1 - mR := by rw [hUR_card]; exact Nat.min_le_right ..
     have hgt_a' : mR < countGe a' u := hgt_a
-    have hpack_le : starPackCapGe a u (K_star.card - t + bstar) ≤ mR :=
+    have hpack_le : starPackCapGe a u (K_star.card - t + B_rem) ≤ mR :=
       starPackCapGe_le_of_drop ha.2.2 hgt_a'
     omega
   · obtain ⟨c⟩ := hblue
@@ -202,8 +242,7 @@ theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
     have hIUB_le : I_UB.card ≤ U_B.card := stars_touching_le_card c U_B
     let BigB := Finset.univ.filter (fun i : Fin b.length => v ≤ b[i])
     have hBigB_sub : BigB ⊆ I_K₂ ∪ I_X ∪ I_UK ∪ I_UB := by
-      intro i hi
-      by_contra hnot
+      intro i hi; by_contra hnot
       have hnotK₂ : i ∉ I_K₂ := fun h => hnot (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ h)))
       have hnotX : i ∉ I_X := fun h => hnot (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_right _ h)))
       have hnotUK : i ∉ I_UK := fun h => hnot (Finset.mem_union_left _ (Finset.mem_union_right _ h))
@@ -245,7 +284,8 @@ theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
       have hc := Finset.card_le_card hsub
       rw [Finset.card_image_of_injective _ (copy_leaf_inj_p c i),
           Finset.card_univ, Fintype.card_fin, B₀.card_neighborFinset_eq_degree] at hc
-      have := hB₀deg (c ⟨i, 0⟩); omega
+      have hdegB : B₀.degree (c ⟨i, 0⟩) ≤ v - 1 := by convert hB₀deg (c ⟨i, 0⟩)
+      omega
     have hc := Finset.card_le_card hBigB_sub
     have hBigB_eq : BigB.card = countGe b v := (countGe_eq_card_fin b v).symm
     have hcg_b' : countGe b' v = countGe b v - (W₂ + X.card) := ns_countGe_drop_antitone hb.2.2 (W₂ + X.card) v
@@ -254,6 +294,39 @@ theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
     have h3 := Finset.card_union_le I_K₂ I_X
     have hgt_b' : t < countGe b' v := hgt_b
     omega
+
+/-- **Split-Component Star-Packing Obstruction (`lemma43_split_pack_obstruction`)**:
+Under gap split `(K*, Ks₁, Ks₂, X)` with `H = deleteVertsEdges (delIntEdgesList G Ks) X` and
+`∑ x ∈ K*, (delIntEdgesList G Ks).degree x ≤ b*`:
+for any `u ≥ 2, v ≥ 1` and any `t ≤ K*.card`, if
+`starPackCapGe a' u (K*.card - t + b*) < countGe a' u` and `t < countGe b' v`, then
+`countGe a' u + countGe b' v ≤ starPackCapGe a' u (K*.card - t + b*) + t + 1 + tauAB H (u - 1) (v - 1)`. -/
+theorem lemma43_split_pack_obstruction {N : ℕ} {G : SimpleGraph (Fin N)}
+    {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (hArr : Arrows G (starForestL a) (starForestL b))
+    {Ks : List (Finset (Fin N))} {K_star : Finset (Fin N)} (hK : K_star ∈ Ks)
+    {Ks₁ : Finset (Finset (Fin N))} (hKs₁ : Ks₁ ⊆ Ks.toFinset.erase K_star)
+    {X : Finset (Fin N)} {bstar u v t : ℕ}
+    (hbstar : ∑ x ∈ K_star, (delIntEdgesList G Ks).degree x ≤ bstar)
+    (hu : 2 ≤ u) (hv : 1 ≤ v) (ht_le : t ≤ K_star.card)
+    (hgt_a : starPackCapGe (a.drop (∑ K ∈ Ks₁, K.card / 2)) u (K_star.card - t + bstar) <
+      countGe (a.drop (∑ K ∈ Ks₁, K.card / 2)) u)
+    (hgt_b : t < countGe (b.drop ((∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2) + X.card)) v) :
+    let W₁ := ∑ K ∈ Ks₁, K.card / 2
+    let W₂ := ∑ K ∈ (Ks.toFinset.erase K_star) \ Ks₁, K.card / 2
+    let a' := a.drop W₁
+    let b' := b.drop (W₂ + X.card)
+    let H := deleteVertsEdges (delIntEdgesList G Ks) X
+    countGe a' u + countGe b' v ≤
+      starPackCapGe a' u (K_star.card - t + bstar) + t + 1 + tauAB H (u - 1) (v - 1) := by
+  intro W₁ W₂ a' b' H
+  obtain ⟨U, ⟨R₀, le, red, blue⟩, card⟩ := exists_min_tauAB H (u - 1) (v - 1)
+  have boundary : ∑ x ∈ K_star, R₀.degree x ≤ bstar := by
+    apply le_trans (Finset.sum_le_sum fun x _ => degree_le_of_le (v := x)
+      (le.trans ((deleteVertsEdges_le ..).trans (deleteVertsEdges_le ..)))) hbstar
+  rw [← card]
+  exact split_pack_of_coloring ha hb hArr hK hKs₁ red blue ((Nat.sub_le ..).trans boundary)
+    hu hv ht_le hgt_a hgt_b
 
 /-- Symmetric version of `lemma43_split_pack_obstruction` (swapping Red and Blue while keeping
 `a' = a.drop W₁` and `b' = b.drop (W₂ + X.card)`). -/

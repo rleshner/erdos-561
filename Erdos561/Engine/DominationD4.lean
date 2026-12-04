@@ -788,7 +788,7 @@ private lemma hasM1M2_of_le_three_fifths {N : ℕ} {C Out : Finset (Fin N)} (d :
 then `d_in(v) + d_out(v) + (2 - B₀.degree v) = 2` where `d_in = (C.filter (B₀.Adj v)).card`
 and `d_out = ((K \ C).filter (G_K.Adj v)).card`. -/
 private lemma deg_decomp_in_comp {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin N))
-    (K C : Finset (Fin N)) (hCK : C ⊆ K)
+    (K C : Finset (Fin N))
     (hGK_sub : ∀ u w, G_K.Adj u w → u ∈ K ∧ w ∈ K)
     (hRle : R₀ ≤ G_K) (hBeq : B₀ = G_K \ R₀)
     (hRdeg : ∀ u, R₀.degree u ≤ 2) (hBdeg : ∀ u, B₀.degree u ≤ 2)
@@ -833,7 +833,7 @@ private lemma deg_decomp_in_comp {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin N))
 
 /-- Path component distribution (`P_1`, `P_2`, `P_3`, and `P_m` for `m ≥ 4`). -/
 private lemma exists_comp_dist_path {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin N))
-    (K C : Finset (Fin N)) (hCK : C ⊆ K)
+    (K C : Finset (Fin N))
     (hGK_sub : ∀ u w, G_K.Adj u w → u ∈ K ∧ w ∈ K)
     (hRle : R₀ ≤ G_K) (hBeq : B₀ = G_K \ R₀)
     (hRdeg : ∀ u, R₀.degree u ≤ 2) (hBdeg : ∀ u, B₀.degree u ≤ 2)
@@ -911,7 +911,7 @@ private lemma exists_comp_dist_path {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin 
     rfl
   have hdef_split : ∑ v ∈ C, (4 - G_K.degree v) = 2 + ∑ v ∈ C, (2 - B₀.degree v) := by
     have h1 : ∑ v ∈ C, (4 - G_K.degree v) = ∑ v ∈ C, ((2 - R₀.degree v) + (2 - B₀.degree v)) :=
-      Finset.sum_congr rfl (fun v hv => (deg_decomp_in_comp G_K R₀ B₀ K C hCK hGK_sub hRle hBeq hRdeg hBdeg hR_closed v hv).2.2)
+      Finset.sum_congr rfl (fun v hv => (deg_decomp_in_comp G_K R₀ B₀ K C hGK_sub hRle hBeq hRdeg hBdeg hR_closed v hv).2.2)
     rw [h1, Finset.sum_add_distrib, hdefR_eq]
   have hOut_sub : outSet G_K K C ⊆ C := Finset.filter_subset _ _
   -- Split into m = 1, m = 2, m = 3, m ≥ 4
@@ -943,7 +943,7 @@ private lemma exists_comp_dist_path {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin 
         have h2 : u₂ = v₀ := by have := hOut_sub hu₂; rw [hCeq, Finset.mem_singleton] at this; exact this
         exact hne (h1.trans h2.symm)
     · -- Local cost check on P_1
-      have hd_decomp := deg_decomp_in_comp G_K R₀ B₀ K C hCK hGK_sub hRle hBeq hRdeg hBdeg hR_closed v₀ hv₀C
+      have hd_decomp := deg_decomp_in_comp G_K R₀ B₀ K C hGK_sub hRle hBeq hRdeg hBdeg hR_closed v₀ hv₀C
       have hdin0 : (C.filter (B₀.Adj v₀)).card = 0 := by
         rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
         intro w hw; rw [hCeq, Finset.mem_singleton] at hw; subst hw; exact B₀.loopless.irrefl v₀
@@ -997,11 +997,11 @@ private lemma exists_comp_dist_path {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin 
           rcases Finset.mem_insert.mp huC with rfl | hu1
           · rw [uniformDist_probDisjoint]
             have hc : ([({v₀} : Finset (Fin N)), {v₁}].countP (fun S => decide (Disjoint S {v₀}))) = 1 := by
-              simp [List.countP_cons, hne01]
+              simp [hne01]
             rw [hc]; norm_num
           · rw [Finset.mem_singleton.mp hu1, uniformDist_probDisjoint]
             have hc : ([({v₀} : Finset (Fin N)), {v₁}].countP (fun S => decide (Disjoint S {v₁}))) = 1 := by
-              simp [List.countP_cons, hne01.symm]
+              simp [hne01.symm]
             rw [hc]; norm_num
         · have h1 := hOut_sub hu₁; have h2 := hOut_sub hu₂; rw [hCeq] at h1 h2
           have hzero : d.probDisjoint {u₁, u₂} = 0 := probDisjoint_eq_zero_of_all_hit d _ (by
@@ -1070,16 +1070,16 @@ private lemma exists_comp_dist_path {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin 
           rcases Finset.mem_insert.mp hu with rfl | hu'
           · rw [uniformDist_probDisjoint]
             have hc : ([({v₁} : Finset (Fin N)), {v₀, v₂}].countP (fun S => decide (Disjoint S {v₀}))) = 1 := by
-              simp [List.countP_cons, h01]
+              simp [h01]
             rw [hc]; norm_num
           · rcases Finset.mem_insert.mp hu' with rfl | hu''
             · rw [uniformDist_probDisjoint]
               have hc : ([({v₁} : Finset (Fin N)), {v₀, v₂}].countP (fun S => decide (Disjoint S {v₁}))) = 1 := by
-                simp [List.countP_cons, h01.symm, h12]
+                simp [h01.symm, h12]
               rw [hc]; norm_num
             · rw [Finset.mem_singleton.mp hu'', uniformDist_probDisjoint]
               have hc : ([({v₁} : Finset (Fin N)), {v₀, v₂}].countP (fun S => decide (Disjoint S {v₂}))) = 1 := by
-                simp [List.countP_cons, h12.symm]
+                simp [h12.symm]
               rw [hc]; norm_num
         · have hexp : d.expCard = 3 / 2 := by
             rw [uniformDist_expCard]; simp [Finset.card_pair h02]; norm_num
@@ -1289,7 +1289,7 @@ private lemma exists_comp_dist_path {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin 
 set_option maxHeartbeats 800000 in
 /-- Cycle component distribution (`C_m` for `m ≥ 3`: general `m ∉ {4, 7}`, `C_4`, and `C_7`). -/
 private lemma exists_comp_dist_cycle {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin N))
-    (K C : Finset (Fin N)) (hCK : C ⊆ K)
+    (K C : Finset (Fin N))
     (hGK_sub : ∀ u w, G_K.Adj u w → u ∈ K ∧ w ∈ K)
     (hRle : R₀ ≤ G_K) (hBeq : B₀ = G_K \ R₀)
     (hRdeg : ∀ u, R₀.degree u ≤ 2) (hBdeg : ∀ u, B₀.degree u ≤ 2)
@@ -1307,7 +1307,7 @@ private lemma exists_comp_dist_cycle {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin
     exact this.symm
   have hdefB_le : ∑ v ∈ C, (2 - B₀.degree v) ≤ ∑ v ∈ C, (4 - G_K.degree v) := by
     refine Finset.sum_le_sum (fun v hv => ?_)
-    have h := (deg_decomp_in_comp G_K R₀ B₀ K C hCK hGK_sub hRle hBeq hRdeg hBdeg hR_closed v hv).2.2
+    have h := (deg_decomp_in_comp G_K R₀ B₀ K C hGK_sub hRle hBeq hRdeg hBdeg hR_closed v hv).2.2
     omega
   have hdefB_le_q : ((∑ v ∈ C, (2 - B₀.degree v) : ℕ) : ℚ) ≤ ((∑ v ∈ C, (4 - G_K.degree v) : ℕ) : ℚ) := by
     exact_mod_cast hdefB_le
@@ -1377,21 +1377,21 @@ private lemma exists_comp_dist_cycle {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin
         rcases Finset.mem_insert.mp hu with hua | hu1
         · rw [hua, uniformDist_probDisjoint]
           have hc : L5.countP (fun S => decide (Disjoint S {a})) = 3 := by
-            simp [L5, List.countP_cons, Finset.disjoint_singleton_right, hab, hac, hae]
+            simp [L5, Finset.disjoint_singleton_right, hab, hac, hae]
           rw [hc]; norm_num [L5]
         · rcases Finset.mem_insert.mp hu1 with hub | hu2
           · rw [hub, uniformDist_probDisjoint]
             have hc : L5.countP (fun S => decide (Disjoint S {b})) = 3 := by
-              simp [L5, List.countP_cons, Finset.disjoint_singleton_right, hab.symm, hbc, hbe]
+              simp [L5, Finset.disjoint_singleton_right, hab.symm, hbc, hbe]
             rw [hc]; norm_num [L5]
           · rcases Finset.mem_insert.mp hu2 with huc | hu3
             · rw [huc, uniformDist_probDisjoint]
               have hc : L5.countP (fun S => decide (Disjoint S {c})) = 3 := by
-                simp [L5, List.countP_cons, Finset.disjoint_singleton_right, hac.symm, hbc.symm, hce]
+                simp [L5, Finset.disjoint_singleton_right, hac.symm, hbc.symm, hce]
               rw [hc]; norm_num [L5]
             · rw [Finset.mem_singleton.mp hu3, uniformDist_probDisjoint]
               have hc : L5.countP (fun S => decide (Disjoint S {e})) = 3 := by
-                simp [L5, List.countP_cons, Finset.disjoint_singleton_right, hae.symm, hce.symm, hbe.symm]
+                simp [L5, Finset.disjoint_singleton_right, hae.symm, hce.symm, hbe.symm]
               rw [hc]; norm_num [L5]
       · have hexp : d.expCard = 8 / 5 := by
           rw [uniformDist_expCard]
@@ -1569,7 +1569,7 @@ private lemma exists_comp_dist_cycle {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin
             d.probDisjoint (insert v (C.filter (G_K.Adj v))) ≤
             ∑ v ∈ C, ((3 : ℚ) / 20 + ((2 - B₀.degree v : ℕ) : ℚ) / 5) := by
           refine Finset.sum_le_sum (fun v hv => ?_)
-          have hdec := (deg_decomp_in_comp G_K R₀ B₀ K C hCK hGK_sub hRle hBeq hRdeg hBdeg hR_closed v hv).2.1
+          have hdec := (deg_decomp_in_comp G_K R₀ B₀ K C hGK_sub hRle hBeq hRdeg hBdeg hR_closed v hv).2.1
           have hd0 := hdin0 v hv
           have hdout : ((K \ C).filter (G_K.Adj v)).card = B₀.degree v := by omega
           have hB2 := hBdeg v
@@ -1864,7 +1864,7 @@ private lemma exists_comp_dist_cycle {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin
             intro u
             have hstep := mul_le_mul_of_nonneg_left (hdA_pd_le u) (outFactor_nonneg (((K \ C).filter (G_K.Adj (idx u))).card))
             refine le_trans hstep ?_
-            have hdec := (deg_decomp_in_comp G_K R₀ B₀ K C hCK hGK_sub hRle hBeq hRdeg hBdeg hR_closed (idx u) (f u).2).2.1
+            have hdec := (deg_decomp_in_comp G_K R₀ B₀ K C hGK_sub hRle hBeq hRdeg hBdeg hR_closed (idx u) (f u).2).2.1
             have hdin := hdin_eq u
             have hB2 := hBdeg (idx u)
             set din := c7Deg3 mask.val u
@@ -1937,7 +1937,7 @@ private lemma exists_comp_dist_cycle {N : ℕ} (G_K R₀ B₀ : SimpleGraph (Fin
               have hdout_pos : 1 ≤ ((K \ C).filter (G_K.Adj x)).card := by
                 rcases (Finset.mem_filter.mp hx).2 with ⟨y, hy, hGxy⟩
                 exact Finset.card_pos.mpr ⟨y, Finset.mem_filter.mpr ⟨hy, hGxy⟩⟩
-              have hdec := (deg_decomp_in_comp G_K R₀ B₀ K C hCK hGK_sub hRle hBeq hRdeg hBdeg hR_closed x (hOut_sub hx)).2.1
+              have hdec := (deg_decomp_in_comp G_K R₀ B₀ K C hGK_sub hRle hBeq hRdeg hBdeg hR_closed x (hOut_sub hx)).2.1
               have hdin := hdin_eq a
               have ha_eq : idx a = x := by simp [idx, a]
               rw [ha_eq] at hdin
@@ -2443,7 +2443,6 @@ private theorem two_factor_domination_D4_aux {N : ℕ} (G G_K : SimpleGraph (Fin
         localCost G_K K (compSet c) d ≤
           (2 * ((compSet c).card : ℚ) + ((∑ v ∈ compSet c, (4 - G_K.degree v) : ℕ) : ℚ)) / 5 := by
     intro c hc
-    have hsubK := hcomp_inK c hc
     have hclosed := hcomp_closed c
     have hsupp_eq : ∀ x : Fin N, x ∈ c.supp ↔ x ∈ compSet c := by
       intro x; simp [compSet, SimpleGraph.ConnectedComponent.mem_supp_iff]
@@ -2457,10 +2456,10 @@ private theorem two_factor_domination_D4_aux {N : ℕ} (G G_K : SimpleGraph (Fin
       have hm1 : 1 ≤ c.supp.ncard := by
         obtain ⟨v, _, hvc⟩ := hc
         rw [hncard_eq]; exact Finset.card_pos.mpr ⟨v, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hvc⟩⟩
-      exact exists_comp_dist_path G_K R₀ B₀ K (compSet c) hsubK hGK_sub hRle hBeq.symm hRdeg hBdeg hclosed
+      exact exists_comp_dist_path G_K R₀ B₀ K (compSet c) hGK_sub hRle hBeq.symm hRdeg hBdeg hclosed
         c.supp.ncard hm1 (f.trans hsupp_equiv) (fun i j => by simpa [Equiv.trans_apply, hsupp_equiv] using hf i j)
     · rcases hcyc with ⟨hm3, ⟨f, hf⟩⟩
-      exact exists_comp_dist_cycle G_K R₀ B₀ K (compSet c) hsubK hGK_sub hRle hBeq.symm hRdeg hBdeg hclosed
+      exact exists_comp_dist_cycle G_K R₀ B₀ K (compSet c) hGK_sub hRle hBeq.symm hRdeg hBdeg hclosed
         c.supp.ncard hm3 (f.trans hsupp_equiv) (fun i j => by simpa [Equiv.trans_apply, hsupp_equiv] using hf i j)
   -- Build the list L over all components intersecting K
   let compsFinset : Finset R₀.ConnectedComponent :=

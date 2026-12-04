@@ -389,49 +389,6 @@ theorem fitBdry_pair_prefix {c : CaseIICtx} {j l M : ℕ} (top : CaseIITopData c
   push Not at donor
   exact ⟨_,(by have := (c.hK_bounds mem).2.2.1;omega),ordinary_sum top w K mem mass donor tall⟩
 
-/-- Through degree 21, the opposite matching inequality already funds the
-entire prefix for a second component, independently of the terminal cell. -/
-theorem fitBdry_pair_prefix_low {c : CaseIICtx} {j l : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap l)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    {K : Finset (Fin c.N)} (mem : K∈c.Ks.erase w.K_star) (degree : c.D≤21) (fail : ¬c.Goal) :
-    ∃ e, 1≤e ∧ (∑ h∈Icc 1 (c.D-1),layerW c.F h) ≤
-      (c.D-1)*(K.card/2)+∑ h∈Icc 1 (c.D-1),layerW (fitBdrySelected c K e) h := by
-  classical
-  let R := c.Ks.erase w.K_star
-  let k := K.card/2
-  let b := bdryDef c.G c.D K
-  have kMem := List.mem_of_mem_erase mem
-  have first : prefixMass c.Ks=w.w_star+prefixMass R :=
-    ((List.perm_cons_erase w.hK).map (fun J=>J.card/2)).sum_eq
-  have second : k≤prefixMass R := List.le_sum_of_mem (List.mem_map_of_mem (f:=fun J : Finset (Fin c.N)=>J.card/2) mem)
-  have delta : prefixMass c.Ks≤c.Δ := Nat.le_add_right ..
-  have small : k≤w.w_star := Nat.div_le_div_right (o.hK_max K kMem)
-  have same : v.w_star=w.w_star := congrArg (fun n : ℕ=>n/2) (le_antisymm (o.hK_max _ v.hK) (p.hK_max _ w.hK))
-  have wb : 3*w.b_star<c.D := (c.hK_bounds w.hK).1
-  have vb : 3*v.b_star<c.D := (c.hK_bounds v.hK).1
-  have wd : c.D≤2*w.w_star := (c.hK_bounds w.hK).2.2.2
-  have bd : b≤c.Bonus := top.hbdry_bonus K kMem
-  have gb : 3*b<2*k := (c.hK_bounds kMem).1.trans_le (c.hK_bounds kMem).2.2.2
-  let I := Icc 2 c.D
-  let g h := c.Δ-layerW c.F h
-  have hd := c.hD5
-  have last : c.D∈I := mem_Icc.mpr ⟨by omega,le_rfl⟩
-  have pen : c.D-1∈I.erase c.D := mem_erase.mpr ⟨by omega,mem_Icc.mpr ⟨by omega,by omega⟩⟩
-  have part := single_le_sum (f:=g) (fun _ _=>Nat.zero_le _) pen
-  have whole := sum_erase_add I g last
-  have gain : g (c.D-1)+g c.D+c.Bonus+1<w.w_star := by
-    by_contra! bad
-    apply fail (fitBdry_double_matching_budget top w v o p ?_)
-    change _≤2*(c.Bonus+(∑ h∈I,g h)+1)
-    omega
-  dsimp only [g] at gain
-  have mon := layerW_antitone_h c.F (show c.D-1≤c.D by omega)
-  apply fitBdry_pair_prefix top w v o p K kMem
-  · change 2*k≤c.Δ;omega
-  · change 3*k≤_;omega
-  · change 2*((2*k+1+b)/3)≤_;omega
-
 /-- A surviving terminal mixed cell can fund the first-row loss even when both
 earlier-width thresholds hold only through the penultimate row. -/
 theorem fitBdry_pair_terminal_hit_close {c : CaseIICtx} {j l U V : ℕ} (top : CaseIITopData c)
@@ -608,45 +565,5 @@ theorem fitBdry_double_selective_tail {c : CaseIICtx} {j l : ℕ} (top : CaseIIT
   change _≤c.D*(k+prefixMass P)+∑ h∈Icc 1 c.D,layerW (fitBdrySelectedAfter K q P) h
   rw [Nat.mul_add,Nat.add_assoc]
   exact base.trans (Nat.add_le_add_left rows _)
-
-/-- In an unpaid opposite overflow, the terminal width exceeds the combined
-mass of the other components by the unused half of the boundary bonus. -/
-theorem fitBdry_double_selective_light {c : CaseIICtx} {j l : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap l)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    {K : Finset (Fin c.N)} (mem : K∈c.Ks.erase w.K_star)
-    (mid : 2*gap2Q (K.card/2) (bdryDef c.G c.D K) 2≤layerW c.F c.D)
-    (light : ∀ L∈(c.Ks.erase w.K_star).erase K,L.card/2 ≤
-      K.card/2-gap2Q (K.card/2) (bdryDef c.G c.D K) 2+c.X.card+c.Bonus/2+1) : c.Goal := by
-  classical
-  by_contra fail
-  let R := c.Ks.erase w.K_star
-  let P := R.erase K
-  let k := K.card/2
-  let q := gap2Q k (bdryDef c.G c.D K) 2
-  have same : v.w_star=w.w_star := congrArg (fun n : ℕ=>n/2) (le_antisymm (o.hK_max _ v.hK) (p.hK_max _ w.hK))
-  have wB := top.hbdry_bonus _ w.hK
-  have vB := top.hbdry_bonus _ v.hK
-  change w.b_star≤c.Bonus at wB
-  change v.b_star≤c.Bonus at vB
-  have wb : 3*w.b_star<2*w.w_star := (c.hK_bounds w.hK).1.trans_le (c.hK_bounds w.hK).2.2.2
-  have vb : 3*v.b_star<2*v.w_star := (c.hK_bounds v.hK).1.trans_le (c.hK_bounds v.hK).2.2.2
-  have tail := single_le_sum (s:=Icc 2 c.D) (f:=fun h=>c.Δ-layerW c.F h) (fun _ _=>Nat.zero_le _)
-    (mem_Icc.mpr (show 2≤c.D ∧ c.D≤c.D by have := c.hD5;omega))
-  have lo : c.Δ+c.Bonus/2+1<w.w_star+layerW c.F c.D := by
-    by_contra! bad
-    exact fail (fitBdry_double_matching_budget top w v o p (by omega))
-  have first : prefixMass c.Ks=w.w_star+prefixMass R :=
-    ((List.perm_cons_erase w.hK).map (fun J=>J.card/2)).sum_eq
-  have second : prefixMass R=k+prefixMass P :=
-    ((List.perm_cons_erase mem).map (fun J=>J.card/2)).sum_eq
-  have delta : prefixMass c.Ks+c.X.card=c.Δ := rfl
-  have geom : 3*bdryDef c.G c.D K<2*k := (c.hK_bounds (List.mem_of_mem_erase mem)).1.trans_le
-    (c.hK_bounds (List.mem_of_mem_erase mem)).2.2.2
-  have k3 : 3≤k := (c.hK_bounds (List.mem_of_mem_erase mem)).2.2.1
-  have qdef : q=(2*k+1+bdryDef c.G c.D K)/3 := rfl
-  apply fail (fitBdry_double_selective_tail top w v o p mem light mid ?_)
-  change q+prefixMass P+(k-q+c.X.card+c.Bonus/2+1)≤layerW c.F c.D
-  omega
 
 end Erdos561

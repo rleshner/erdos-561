@@ -78,22 +78,6 @@ lemma sum_degree_delIntEdgesList_le_bdryDef {N D α : ℕ} {G : SimpleGraph (Fin
   have hdegD := hcomp.hdeg_G v hv
   omega
 
-/-- Generic `sum_layerW_le_targetLFam` helper for any `1 ≤ D`. -/
-lemma sum_layerW_Icc_le_targetLFam {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (D : ℕ) :
-    ∑ h ∈ Finset.Icc 1 D, layerW F h ≤ targetLFam F := by
-  rw [targetLFam_eq_sum_layerW hF]
-  set A := (Finset.Icc 1 D).filter (fun h => h ≤ ellFam F 2)
-  have hEq : ∑ h ∈ Finset.Icc 1 D, layerW F h = ∑ h ∈ A, layerW F h := by
-    rw [Finset.sum_subset (Finset.filter_subset ..)]
-    intro h hh hnot
-    have hgt : ellFam F 2 < h := by
-      by_contra hle; push Not at hle; exact hnot (Finset.mem_filter.mpr ⟨hh, hle⟩)
-    exact layerW_eq_zero_of_ellFam_lt hF hgt
-  rw [hEq]
-  exact Finset.sum_le_sum_of_subset (fun h hh => by
-    rcases Finset.mem_filter.mp hh with ⟨h1, h2⟩
-    exact Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp h1).1, h2⟩)
-
 /-- Close via `L(F') ≤ e(H)`. -/
 lemma close_by_LFp {N D L_bound Δ E_const need : ℕ} {G H : SimpleGraph (Fin N)}
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d d' k : ℕ}
@@ -107,25 +91,6 @@ lemma close_by_LFp {N D L_bound Δ E_const need : ℕ} {G H : SimpleGraph (Fin N
     (∑ h ∈ Finset.Icc 1 D, layerW (shiftFam n m d S k) h) + need ≤ G.edgeSet.ncard := by
   have h1 := sum_layerW_Icc_le_targetLFam (isValidFam_shiftFam hn hm d' S' k) D
   have h2 := hIH le_rfl hn hm hS' hH hF'_lt
-  omega
-
-/-- Close via `degree_peel_sum_tauAB` at any `1 ≤ M` with `M + 1 ≤ D`. -/
-lemma close_by_dpAB {N D M L_bound Δ E_const need : ℕ}
-    (hM1 : 1 ≤ M) (hMD : M + 1 ≤ D)
-    {G H : SimpleGraph (Fin N)}
-    {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d d' k : ℕ}
-    {S S' : Finset ℕ} (hS' : ∀ x ∈ S', x ≤ d')
-    (hH : ArrowsFam H (shiftFam n m d' S' k))
-    (hIH : IH_shift_le k L_bound)
-    (hF'_lt : targetLFam (shiftFam n m d' S' k) < L_bound)
-    (he_tot : D * Δ + E_const + H.edgeSet.ncard ≤ G.edgeSet.ncard)
-    (αf βf : ℕ → ℕ)
-    (hsum : ∀ h ∈ Finset.Icc (M + 2) D, αf h + βf h = h - 1)
-    (hgoal : (∑ h ∈ Finset.Icc 1 D, layerW (shiftFam n m d S k) h) + need ≤
-      D * Δ + E_const + (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) +
-        ∑ h ∈ Finset.Icc (M + 2) D, tauAB H (αf h) (βf h)) :
-    (∑ h ∈ Finset.Icc 1 D, layerW (shiftFam n m d S k) h) + need ≤ G.edgeSet.ncard := by
-  have hdp := degree_peel_sum_tauAB hn hm hS' hH hIH hF'_lt hM1 hMD αf βf hsum
   omega
 
 /-- Close via `degree_peel_sum_zeroOffset` at any `1 ≤ M ≤ D`. -/

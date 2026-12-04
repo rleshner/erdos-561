@@ -74,89 +74,23 @@ theorem row_mixed_gain19 {row W b D B P c g Y z cy gy : ℕ} (hr : row≤5) (lo 
 theorem pure_six_row {c : CaseIICtx} {j h row : ℕ} (top : CaseIITopData c)
     (w : TrappedWitness c j) (many : 2≤c.Ks.length) (large : 19≤c.D) (hr : row≤5) (enough : c.D≤h+(row+1)) :
     1000*tauAB c.G h 0+weight19 row*max w.w_star (2*w.b_star-2) ≤ 1000*(c.Δ+tauAB c.H h 0)+166*(c.Bonus+1) := by
-  classical
-  let S := c.Ks.toFinset
-  let wt (K : Finset (Fin c.N)) := K.card/2
-  let b (K : Finset (Fin c.N)) := bdryDef c.G c.D K
-  let charge (K : Finset (Fin c.N)) := min 6 (b K)
-  have cover (K) (mem : K∈S) :
-      ∃ Q⊆K, 1000*Q.card ≤ rho19 row*K.card+fine19 row*charge K ∧ ∀ z∈K, z∉Q → row+1≤degIn c.G Q z := by
-    have k := List.mem_toFinset.mp mem
-    have room := (c.hcomp _ k).hge
-    have debt : (∑ z∈K, (19-degIn c.G K z)) ≤ charge K := by
-      have bd : 3*b K<c.D := (c.hK_bounds k).1
-      have base : (∑ z∈K, (19-degIn c.G K z)) ≤ b K :=
-        sum_le_sum (fun _ _ => Nat.sub_le_sub_right large _)
-      apply le_min _ base
-      by_cases thin : ∃ z∈K, degIn c.G K z<19
-      · obtain ⟨z,hz,zlo⟩:=thin
-        have rest := sum_le_sum (s:=K.erase z) (fun i _ => Nat.sub_le_sub_right large (degIn c.G K i))
-        have one := sum_erase_add K (fun i => 19-degIn c.G K i) hz
-        have all := sum_erase_add K (fun i => c.D-degIn c.G K i) hz
-        change _=b K at all
-        omega
-      · apply (le_of_eq (sum_eq_zero (fun i hi => ?_))).trans (by decide : 0≤6)
-        have h : ¬degIn c.G K i<19 := fun t => thin ⟨i,hi,t⟩
-        omega
-    let d (z : Fin c.N) := min 19 (degIn c.G K z)
-    have deg (z) (hz : z∈K) : 13≤d z := by
-      have loss : c.D-degIn c.G K z ≤ b K :=
-        single_le_sum (f:=fun i => c.D-degIn c.G K i) (fun _ _ => Nat.zero_le _) hz
-      have bd : 3*b K<c.D := (c.hK_bounds k).1
-      dsimp [d]
-      omega
-    have pc : p19 row≤40 := by interval_cases row <;> decide
-    let L : Finset (Fin 40) := univ.filter (fun t => t.val < p19 row)
-    have cardL : L.card=p19 row := by
-      dsimp only [L]
-      interval_cases row <;> decide
-    let cost (z : Fin c.N) := rho19 row + fine19 row*(19-d z)
-    obtain ⟨Q,sub,rate,hits⟩:=vertex_neighbor_cover_rational (t:=39) (den:=1000) (r:=row+1) L c.G K
-      d cost (fun z hz => by have:=deg z hz;omega) (fun z _ => min_le_right ..) (fun z hz => by
-        rw [cardL]
-        exact binomial_rate19 hr (mem_Icc.mpr ⟨deg z hz,min_le_left ..⟩))
-    have deq (z) : 19-d z=19-degIn c.G K z := by dsimp [d];omega
-    simp only [cost,sum_add_distrib,sum_const,nsmul_eq_mul,Nat.cast_id,deq,←Finset.mul_sum] at rate
-    rw [Nat.mul_comm K.card] at rate
-    exact ⟨Q,sub,rate.trans (Nat.add_le_add_left (Nat.mul_le_mul_left (fine19 row) debt) _),hits⟩
-  let part (K : Finset (Fin c.N)) := if hk : K∈S then (cover K hk).choose else ∅
-  let Q := S.biUnion part
-  have rate (K) (mem : K∈S) : 1000*(part K).card ≤ rho19 row*K.card+fine19 row*charge K := by
-    simpa only [part,dif_pos mem] using (cover K mem).choose_spec.2.1
-  have bounded (K) (mem : K∈S) : (part K).card ≤ wt K := by
-    have k := List.mem_toFinset.mp mem
-    have odd := c.hodd K k
-    have d := (c.hcomp _ k).hge
-    have bd : 3*b K < c.D := (c.hK_bounds k).1
-    change K.card=2*wt K+1 at odd
-    have upper := rate K mem
-    rw [odd] at upper
-    exact row_part_bounded19 hr (min_le_left ..) upper
-  have kept (K) (mem : K∈c.Ks) (z) (hz : z∈K) (out : z∉Q) : row+1≤degIn c.G Q z := by
-    have k : K∈S := List.mem_toFinset.mpr mem
-    have sub : part K ⊆ Q := fun x hx => mem_biUnion.mpr ⟨K,k,hx⟩
-    have out' : z∉part K := fun hz => out (sub hz)
-    simp only [part,dif_pos k] at out'
-    have hit := (cover K k).choose_spec.2.2 z hz out'
-    simp only [part,dif_pos k] at sub
-    exact hit.trans (card_le_card (filter_subset_filter _ sub))
-  have tau := fitBdry_component_pure_tau Q kept enough
-  have star : w.K_star∈S := List.mem_toFinset.mpr w.hK
-  have others := sum_le_sum (s:=S.erase w.K_star) (fun K hk => bounded K (mem_erase.mp hk).2)
-  have qw := sum_erase_add S (fun K => (part K).card) star
-  have ww := sum_erase_add S wt star
-  have cost := card_biUnion_le (s:=S) (t:=part)
-  have all : (∑ K∈S, wt K)+c.X.card=c.Δ := by dsimp [S,wt];rw [List.sum_toFinset _ c.hnd];rfl
-  have size := rate w.K_star star
+  obtain ⟨cost,component,total⟩ := component_cover_savings (p:=p19 row) large (low:=13)
+    (by decide) (by decide) (by decide) (by interval_cases row <;> decide) (binomial_rate19 hr)
+    (fun bz bound => row_part_bounded19 hr bz bound) enough
+  have star : w.K_star ∈ c.Ks.toFinset := List.mem_toFinset.mpr w.hK
+  have one := single_le_sum (f:=fun K : Finset (Fin c.N) => K.card/2-cost K) (fun _ _ => Nat.zero_le _) star
+  have bal := Nat.sub_add_cancel (component _ w.hK).1
+  have size := (component _ w.hK).2
+  change 1000*cost w.K_star≤rho19 row*w.K_star.card+fine19 row*(min 6 w.b_star) at size
+  rw [w.hK_card] at size
+  change w.w_star - cost w.K_star ≤ _ at one
+  change w.w_star - cost w.K_star + cost w.K_star = w.w_star at bal
   have bd : w.b_star≤c.Bonus := top.hbdry_bonus _ w.hK
   have boundary : 3*w.b_star<c.D := (c.hK_bounds w.hK).1
-  have card := (c.hcomp _ w.hK).hge
-  rw [w.hK_card] at card
-  change 1000*(part w.K_star).card≤rho19 row*w.K_star.card+fine19 row*(min 6 w.b_star) at size
-  rw [w.hK_card] at size
-  have starGain := row_pure_gain19 hr large (by omega) boundary bd (le_trans (component_omission_credit top w.hK many) (Nat.le_add_right ..)) (min_le_left ..) (min_le_right ..) size
-  change _+w.w_star=_ at ww
-  change Q.card≤_ at cost
+  have room : c.D≤2*w.w_star := (c.hK_bounds w.hK).2.2.2
+  have pay := row_pure_gain19 hr large room boundary bd
+    ((component_omission_credit top w.hK many).trans (Nat.le_add_right ..))
+    (min_le_left ..) (min_le_right ..) size
   omega
 
 theorem mixed_six_row {c : CaseIICtx} {j h u v row : ℕ} (top : CaseIITopData c)
@@ -168,60 +102,20 @@ theorem mixed_six_row {c : CaseIICtx} {j h u v row : ℕ} (top : CaseIITopData c
       1000*(c.Δ+tauAB c.H (u-1) (v-1))+166*(c.Bonus+1) := by
   classical
   let S := c.Ks.toFinset
-  let b (K : Finset (Fin c.N)) := bdryDef c.G c.D K
   let wt (K : Finset (Fin c.N)) := K.card/2
-  let q (K : Finset (Fin c.N)) := (K.card+b K)/(u+1)
-  let p (K : Finset (Fin c.N)) := (K.card+b K)/(v+1)
-  let cap (K : Finset (Fin c.N)) := max (q K) (p K)
-  let both (K : Finset (Fin c.N)) := min (q K) (p K)
-  let P := S.sup both
-  let e := P-1
-  have odd (K) (hk : K∈S) : K.card=2*wt K+1 := c.hodd K (List.mem_toFinset.mp hk)
-  have degree (K) (hk : K∈S) : c.D≤2*wt K := by
-    have := (c.hcomp K (List.mem_toFinset.mp hk)).hge
-    have := odd K hk
-    omega
-  have boundary (K) (hk : K∈S) : 3*b K<c.D := (c.hK_bounds (List.mem_toFinset.mp hk)).1
-  have qu (K) : (u+1)*q K ≤ K.card+b K := Nat.mul_div_le ..
-  have pv (K) : (v+1)*p K ≤ K.card+b K := Nat.mul_div_le ..
-  have three (K) (hk : K∈S) : 3*cap K≤2*wt K+1+b K := by
-    have a := Nat.mul_le_mul_right (q K) (show 3≤u+1 by omega)
-    have d := Nat.mul_le_mul_right (p K) (show 3≤v+1 by omega)
-    have := qu K
-    have := pv K
-    have := odd K hk
-    dsimp only [cap]
-    omega
-  have fits (K) (hk : K∈S) : cap K ≤ wt K := by
-    have := three K hk
-    have := boundary K hk
-    have := degree K hk
-    omega
-  have star : w.K_star∈S := List.mem_toFinset.mpr w.hK
-  have ds : c.D ≤ 2*w.w_star := degree _ star
-  have highCap (K) (hk : K∈S) : min (q K) (p K) ≤ P := le_sup (f:=both) hk
+  obtain ⟨cap,P,debt,fits,size,bE,du,cost⟩ := component_mixed_savings w maximal hu hv mem red blue width
   let gain (K : Finset (Fin c.N)) := wt K-cap K
-  have cost : layerW c.F h+(∑ K ∈ S,gain K) ≤ c.Δ+tauAB c.H (u-1) (v-1)+e :=
-    fitBdry_component_allocation hu hv mem red blue width (fun K hk =>
-      (highCap K (List.mem_toFinset.mpr hk)).trans (by dsimp [e];omega))
-
-  have bonus : w.b_star≤c.Bonus := top.hbdry_bonus _ w.hK
-  have hbs : 3*w.b_star<c.D := boundary _ star
-  obtain ⟨E,he,peak⟩ := exists_mem_eq_sup S ⟨_,star⟩ both
-  change P= min (q E) (p E) at peak
-  have cardE := maximal _ (List.mem_toFinset.mp he)
-  rw [w.hK_card] at cardE
-  have bE := boundary _ he
   let den := max (u+1) (v+1)
-  have du : den*P ≤ E.card+b E := by
-    by_cases order : u≤v
-    · rw [show den=v+1 by dsimp [den];omega]
-      exact (Nat.mul_le_mul_left _ (peak.le.trans (min_le_right ..))).trans (pv E)
-    · rw [show den=u+1 by dsimp [den];omega]
-      exact (Nat.mul_le_mul_left _ (peak.le.trans (min_le_left ..))).trans (qu E)
+  change den*P ≤ _ at du
+  change layerW c.F h+(∑ K∈S,gain K) ≤ _ at cost
+  have star : w.K_star∈S := List.mem_toFinset.mpr w.hK
+  have three (K) (hk : K∈S) := size K hk 3 (by omega)
   have sc : 3*cap w.K_star≤2*w.w_star+1+w.b_star := three _ star
   have sg : gain w.K_star+cap w.K_star=w.w_star := Nat.sub_add_cancel (fits _ star)
-  have reduce (n) (l : n≤den) (over : b E≤6+(den-n)) : n*P≤2*w.w_star+7 := by
+  have ds : c.D≤2*w.w_star := (c.hK_bounds w.hK).2.2.2
+  have hbs : 3*w.b_star<c.D := (c.hK_bounds w.hK).1
+  have bonus : w.b_star≤c.Bonus := top.hbdry_bonus _ w.hK
+  have reduce (n) (l : n≤den) (over : debt≤6+(den-n)) : n*P≤2*w.w_star+7 := by
     by_cases zero : P=0
     · simp [zero]
     have extra : den-n≤(den-n)*P := Nat.le_mul_of_pos_right _ (by omega)
@@ -239,15 +133,7 @@ theorem mixed_six_row {c : CaseIICtx} {j h u v row : ℕ} (top : CaseIITopData c
       have prod := Nat.mul_le_mul_left den (show 2≤P by omega)
       omega
     · right
-      have threeU : 4≤u+1 := by omega
-      have threeV : 4≤v+1 := by omega
-      have c4 : 4*cap w.K_star≤2*w.w_star+1+w.b_star := by
-        have a := (Nat.mul_le_mul_right (q w.K_star) threeU).trans (qu _)
-        have d := (Nat.mul_le_mul_right (p w.K_star) threeV).trans (pv _)
-        rw [w.hK_card] at a d
-        change 4*max _ _ ≤ _
-        change _ ≤ _+w.b_star at a d
-        omega
+      have c4 : 4*cap w.K_star≤2*w.w_star+1+w.b_star := size _ star 4 (by omega)
       have dfix : denWide19 row≤den := by
         interval_cases row <;> norm_num [denWide19,den] at * <;> omega
       have deep : c.D+3≤2*den+row := by dsimp [den];omega
@@ -273,16 +159,14 @@ theorem mixed_six_row {c : CaseIICtx} {j h u v row : ℕ} (top : CaseIITopData c
     have lg := Nat.sub_add_cancel (fits L ls)
     change gain L+cap L=wt L at lg
     have arith := row_mixed_gain19 hr large ds hbs bonus (by omega : cap w.K_star+gain w.K_star=w.w_star)
-      (fun _ => ⟨degree L ls,boundary L ls,three L ls,(by omega : cap L+gain L=wt L)⟩) how
+      (fun _ => ⟨(c.hK_bounds (List.mem_toFinset.mp ls)).2.2.2,(c.hK_bounds (List.mem_toFinset.mp ls)).1,three L ls,(by omega : cap L+gain L=wt L)⟩) how
     simp only [if_neg (by omega : ¬w.b_star=0)] at arith
-    dsimp only [e] at cost
     omega
   · have alone := single_le_sum (s:=S) (f:=gain) (fun _ _ => Nat.zero_le _) star
     have z : w.b_star=0 := by omega
     have arith := row_mixed_gain19 (gy:=0) (z:=0) (Y:=0) (cy:=0) hr large ds hbs bonus
       (by omega : cap w.K_star+gain w.K_star=w.w_star) (fun ne => False.elim (ne z)) how
     simp only [if_pos z,mul_zero,add_zero] at arith
-    dsimp only [e] at cost
     omega
 
 

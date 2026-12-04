@@ -11,11 +11,11 @@ $$
 \max_{\substack{1\le i\le s,\;1\le j\le t\\i+j=k}}(n_i+m_j-1).
 $$
 
-The exported theorem, `Erdos561.erdos_561`, has the same statement as problem 561 in Formal Conjectures. [Lean proof](Erdos561.lean#L104) · [Formal Conjectures statement](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/561.lean)
+The exported theorem, `Erdos561.erdos_561`, has the same statement as problem 561 in Formal Conjectures. [Lean proof](Erdos561.lean#L76) · [Formal Conjectures statement](https://github.com/google-deepmind/formal-conjectures/blob/9097e2f90e66d2f6244209cb1c07f7120d17ec53/FormalConjectures/ErdosProblems/561.lean)
 
 ## Build and verify
 
-To clone the repository, use a GitHub account with read access. Install Git, Elan and Python 3.9 or later. Elan selects Lean 4.33.1 from `lean-toolchain`. Lake fetches Formal Conjectures and its dependencies at the Git revisions in the project's manifest. [Elan installation](https://github.com/leanprover/elan#installation) · [Lean toolchain](lean-toolchain) · [Dependency manifest](lake-manifest.json)
+Install Git, Elan and Python 3.9 or later. Elan selects Lean 4.33.1 from `lean-toolchain`. Lake fetches Formal Conjectures and its dependencies at the Git revisions in the project's manifest. [Elan installation](https://github.com/leanprover/elan#installation) · [Lean toolchain](lean-toolchain) · [Dependency manifest](lake-manifest.json)
 
 ```sh
 git clone https://github.com/rleshner/erdos-561.git
@@ -28,8 +28,8 @@ For a first build, `python3 scripts/verify.py --fetch-cache` also downloads prec
 
 ## Proof map
 
-- **Upper bound.** Taking one host star for each index $k$, with as many leaves as the corresponding maximum, gives the required coloring property and the stated edge count. [Upper-bound construction](Erdos561/Core/UpperBound.lean#L299)
-- **Lower bound.** The proof uses strong induction on families of shifted star forests. A matching-number estimate keeps the shift parameter at $k=0$. The Step 3 dispatcher handles the shift case and sends the two remaining cases to Gap 2 and Gap 3. [Matching bound](Erdos561/Gap3/Core/ShiftFamK0.lean#L78) · [Lower-bound induction](Erdos561/Gap3/Core/ShiftFamK0.lean#L96) · [Step 3 dispatcher](Erdos561.lean#L20)
+- **Upper bound.** Taking one host star for each index $k$, with as many leaves as the corresponding maximum, gives the required coloring property and the stated edge count. [Upper-bound construction](Erdos561/Core/UpperBound.lean#L297)
+- **Lower bound.** The proof uses strong induction on families of shifted star forests. A matching-number estimate keeps the shift parameter at $k=0$. The Step 3 dispatcher handles the shift case and sends the two remaining cases to Gap 2 and Gap 3. [Matching bound](Erdos561/Gap3/Core/ShiftFamK0.lean#L20) · [Lower-bound induction](Erdos561/Gap3/Core/ShiftFamK0.lean#L38) · [Step 3 dispatcher](Erdos561.lean#L16)
 - **Gap 2.** The pure branch splits according to which layers are trapped. If the first trapped layer is above height one, Case II uses edge bounds from the extracted components and then the fitting-boundary, zero-offset, NoTrig and Triggered arguments. [Gap 2 entry point](Erdos561/Gap2.lean#L16) · [Case II dispatcher](Erdos561/Gap2/CaseII.lean#L18) · [Case II proof guide](Erdos561/Gap2/TRIG_NOTRIG_API.md)
 - **Gap 3.** The non-shift branch uses a Tutte–Berge bound on the vertices of maximum degree and separates the remaining cases by the top-layer witnesses. [Gap 3 dispatcher](Erdos561/Gap3.lean#L37)
 

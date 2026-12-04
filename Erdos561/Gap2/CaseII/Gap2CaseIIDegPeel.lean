@@ -16,66 +16,145 @@ lemma layerW_shiftFam_drop1_le {n m : List ℕ} (hn : IsValidSeq n) (hm : IsVali
     {d k : ℕ} {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) (h : ℕ) (hh : 1 ≤ h) :
     layerW (shiftFam n m d S k) h ≤
       1 + layerW (shiftFam n m (d + 1) (finsetAdd S (Finset.range 2)) k) h := by
-  have hstep := step1Fam_shiftFam hn hm (k := k) hS
-  have hF := isValidFam_shiftFam hn hm d S k
-  set F := shiftFam n m d S k
-  set F₁ := shiftFam n m (d + 1) (finsetAdd S (Finset.range 2)) k
-  have hF₁_eq : F₁ = step1Fam F := by
-    dsimp only [F₁, F]
-    rw [hstep]
-    congr 1
-    ext z
-    simp only [mem_finsetAdd_iff, Finset.mem_range, Finset.mem_union, Finset.mem_image]
-    constructor
-    · rintro ⟨x, hx, w, hw, rfl⟩
-      have : w = 0 ∨ w = 1 := by omega
-      rcases this with rfl | rfl
-      · left; simpa using hx
-      · right; exact ⟨x, hx, rfl⟩
-    · rintro (hz | ⟨x, hx, rfl⟩)
-      · exact ⟨z, hz, 0, by omega, by omega⟩
-      · exact ⟨x, hx, 1, by omega, rfl⟩
-  -- Use `targetLFam_shiftFam_full_shift`? Even simpler: prove `layerW F h - 1 ≤ layerW (step1Fam F) h`
-  -- directly from `ellFam (step1Fam F) r = ellFam F (r + 1)`!
-  rw [hF₁_eq]
-  unfold layerW
-  by_cases hlen : lenFam F ≤ 1
-  · have hle1 : ((Finset.Icc 2 (lenFam F + 1)).filter (fun j => h ≤ ellFam F j)).card ≤ 1 := by
-      calc _ ≤ (Finset.Icc 2 (lenFam F + 1)).card := Finset.card_filter_le ..
-        _ = lenFam F + 1 + 1 - 2 := Nat.card_Icc ..
-        _ ≤ 1 := by omega
+  rw [layerW_shiftFam_full_shift hn hm hS 1 hh]
+  omega
+
+/-- Any `(α, β)` with `α = 0 ∨ β = 0 ∨ (Even α ∧ Even β)` admits an `(α, β)`-coloring
+whenever `Δ(G) ≤ α + β`. -/
+lemma hasABColoring_zeroOffset {N α β : ℕ} {G : SimpleGraph (Fin N)}
+    (hdeg : ∀ v : Fin N, G.degree v ≤ α + β)
+    (hzo : α = 0 ∨ β = 0 ∨ (Even α ∧ Even β)) :
+    HasABColoring G α β := by
+  rcases hzo with rfl | rfl | ⟨⟨p, hp⟩, ⟨q, hq⟩⟩
+  · exact hasABColoring_zero_left (fun v => by have := hdeg v; omega)
+  · exact hasABColoring_zero_right (fun v => by have := hdeg v; omega)
+  · have hcol := hasABColoring_even_even G p q (fun v => by have := hdeg v; omega)
+    have hα : 2 * p = α := by omega
+    have hβ : 2 * q = β := by omega
+    rwa [hα, hβ] at hcol
+
+private lemma tauAB_sum_delete_max {N : ℕ} (G : SimpleGraph (Fin N)) (v : Fin N)
+    (l u offset : ℕ) (a b : ℕ → ℕ)
+    (vanishes : ∀ h ∈ Icc l u, G.degree v + offset < h → tauAB G (a h) (b h) = 0) :
+    ∑ h ∈ Icc l u, tauAB G (a h) (b h) ≤
+      (∑ h ∈ Icc l u, tauAB (deleteVertexEdges G v) (a h) (b h)) +
+        (min u (G.degree v + offset) + 1 - l) := by
+  have step (h) (hh : h ∈ Icc l u) : tauAB G (a h) (b h) ≤
+      tauAB (deleteVertexEdges G v) (a h) (b h) + (if h ≤ G.degree v + offset then 1 else 0) := by
+    split_ifs with fits
+    · exact tauAB_le_deleteVertexEdges_succ G v _ _
+    · rw [vanishes h hh (Nat.lt_of_not_ge fits)]
+      exact Nat.zero_le _
+  have bound := Finset.sum_le_sum step
+  have cut : (Icc l u).filter (fun h => h ≤ G.degree v + offset) = Icc l (min u (G.degree v + offset)) := by
+    ext h
+    simp only [mem_filter, mem_Icc, le_min_iff]
+    tauto
+  simpa only [Finset.sum_add_distrib, Finset.sum_boole, Nat.cast_id, cut, Nat.card_Icc] using bound
+
+private lemma sum_split_deleteVertex_le {N : ℕ} (G : SimpleGraph (Fin N)) (v : Fin N) (caps : List (ℕ × ℕ)) :
+    (caps.map (fun p => tauAB G p.1 p.2)).sum ≤
+      (caps.map (fun p => tauAB (deleteVertexEdges G v) p.1 p.2)).sum + caps.length := by
+  induction caps with
+  | nil => simp
+  | cons p ps ih =>
+    simp only [List.map_cons, List.sum_cons, List.length_cons]
+    have := tauAB_le_deleteVertexEdges_succ G v p.1 p.2
     omega
-  · -- Map every `j ∈ Icc 3 (lenFam F + 1)` with `h ≤ ellFam F j` to `j - 1 ∈ Icc 2 (lenFam (step1Fam F) + 1)`!
-    set A := (Finset.Icc 2 (lenFam F + 1)).filter (fun j => h ≤ ellFam F j)
-    set B := (Finset.Icc 2 (lenFam (step1Fam F) + 1)).filter (fun j => h ≤ ellFam (step1Fam F) j)
-    have hsub : (A.erase 2).image (fun j => j - 1) ⊆ B := by
-      intro r hr
-      rcases Finset.mem_image.mp hr with ⟨j, hj, rfl⟩
-      rcases Finset.mem_erase.mp hj with ⟨hj_ne, hjA⟩
-      rcases Finset.mem_filter.mp hjA with ⟨hjI, hjell⟩
-      have hj3 : 3 ≤ j := by have := (Finset.mem_Icc.mp hjI).1; omega
-      have hell_r : h ≤ ellFam (step1Fam F) (j - 1) := by
-        rw [ellFam_step1Fam hF (by omega : 2 ≤ j - 1)]
-        have : j - 1 + 1 = j := by omega
-        rw [this]; exact hjell
-      have hr_le : j - 1 ≤ lenFam (step1Fam F) + 1 := by
-        by_contra hgt; push Not at hgt
-        have h0 := ellFam_eq_zero_of_gt (F := step1Fam F) hgt
-        omega
-      exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨by omega, hr_le⟩, hell_r⟩
-    have hinj : Set.InjOn (fun j : ℕ => j - 1) (A.erase 2 : Set ℕ) := by
-      intro j₁ hj₁ j₂ hj₂ heq
-      dsimp only at heq
-      have h1 := (Finset.mem_Icc.mp (Finset.mem_filter.mp (Finset.mem_erase.mp hj₁).2).1).1
-      have h2 := (Finset.mem_Icc.mp (Finset.mem_filter.mp (Finset.mem_erase.mp hj₂).2).1).1
-      omega
-    have hcard := Finset.card_le_card hsub
-    rw [Finset.card_image_of_injOn hinj] at hcard
-    have herase : A.card ≤ 1 + (A.erase 2).card := by
-      by_cases h2 : 2 ∈ A
-      · rw [Finset.card_erase_of_mem h2]; omega
-      · rw [Finset.erase_eq_of_notMem h2]; omega
-    omega
+
+/-- Lift a bounded-degree estimate through successive maximum-degree deletions. Each chosen width
+and each fixed split can fall by one. Above those terms, a split can fall only if its layer
+is at most the deleted degree, or one higher after the skipped layer. -/
+theorem degree_peel_with_tail {N D M q s slack L k : ℕ} {n m : List ℕ}
+    (hn : IsValidSeq n) (hm : IsValidSeq m)
+    (A : Finset ℕ) (hA : ∀ h ∈ A, 1 ≤ h) (caps : List (ℕ × ℕ))
+    (count : A.card + caps.length = q) (lower : M ≤ q) (upper : q ≤ M + 1)
+    (gap : s ≤ D → q + 1 ≤ s) (a b : ℕ → ℕ)
+    (mid : ∀ h ∈ Icc (q + 1) (s - 1), a h + b h = h - 1 ∧
+      (a h = 0 ∨ b h = 0 ∨ (Even (a h) ∧ Even (b h))))
+    (hi : ∀ h ∈ Icc (s + 1) D, a h + b h = h - 1)
+    (base : ∀ (G : SimpleGraph (Fin N)) d S, (∀ v, G.degree v ≤ M) → (∀ x ∈ S, x ≤ d) →
+      ArrowsFam G (shiftFam n m d S k) → targetLFam (shiftFam n m d S k) < L →
+      (∑ h ∈ A, layerW (shiftFam n m d S k) h) + (caps.map (fun p => tauAB G p.1 p.2)).sum ≤
+        G.edgeSet.ncard + slack)
+    {H : SimpleGraph (Fin N)} {d : ℕ} {S : Finset ℕ} (hs : ∀ x ∈ S, x ≤ d)
+    (arr : ArrowsFam H (shiftFam n m d S k)) (small : targetLFam (shiftFam n m d S k) < L) :
+    (∑ h ∈ A, layerW (shiftFam n m d S k) h) + (caps.map (fun p => tauAB H p.1 p.2)).sum +
+      (∑ h ∈ Icc (q + 1) (s - 1), tauAB H (a h) (b h)) +
+      (∑ h ∈ Icc (s + 1) D, tauAB H (a h) (b h)) ≤ H.edgeSet.ncard + slack := by
+  generalize he : H.edgeSet.ncard = e
+  induction e using Nat.strong_induction_on generalizing H d S with
+  | h e ih =>
+    have mid_zero {h t : ℕ} (hh : h ∈ Icc (q + 1) (s - 1)) (deg : ∀ v, H.degree v ≤ t) (lt : t < h) :
+        tauAB H (a h) (b h) = 0 := by
+      obtain ⟨sum, zo⟩ := mid h hh
+      exact tauAB_eq_zero_of_hasABColoring (hasABColoring_zeroOffset
+        (fun v => (deg v).trans (by omega)) zo)
+    have hi_zero {h t : ℕ} (hh : h ∈ Icc (s + 1) D) (deg : ∀ v, H.degree v ≤ t) (lt : t + 1 < h) :
+        tauAB H (a h) (b h) = 0 := by
+      have sum := hi h hh
+      exact tauAB_eq_zero_of_hasABColoring (hasABColoring_of_deg_lt_add
+        (fun v => (deg v).trans_lt (by omega)))
+    by_cases bounded : ∀ v, H.degree v ≤ M
+    · have low0 := Finset.sum_eq_zero (s := Icc (q + 1) (s - 1)) (fun h hh =>
+        mid_zero hh bounded (by have := (mem_Icc.mp hh).1; omega))
+      have high0 := Finset.sum_eq_zero (s := Icc (s + 1) D) (fun h hh =>
+        hi_zero hh bounded (by have ⟨h1, h2⟩ := mem_Icc.mp hh; have := gap (by omega); omega))
+      rw [low0, high0, Nat.add_zero, Nat.add_zero, ← he]
+      exact base H d S bounded hs arr small
+    · obtain ⟨w, hw⟩ := not_forall.mp bounded
+      obtain ⟨v, _, maxv⟩ := Finset.exists_max_image univ (fun u => H.degree u) ⟨w, mem_univ _⟩
+      have deg (u) : H.degree u ≤ H.degree v := maxv u (mem_univ _)
+      have large : M < H.degree v := (Nat.lt_of_not_ge hw).trans_le (deg w)
+      let H' := deleteVertexEdges H v
+      let S' := finsetAdd S (range 2)
+      have edges : H.edgeSet.ncard = H.degree v + H'.edgeSet.ncard :=
+        edgeSet_ncard_eq_degree_add_deleteVertexEdges H v
+      have single : deleteVertsEdges H {v} = H' := by ext x y; simp [deleteVertsEdges, H', deleteVertexEdges]
+      have arr' : ArrowsFam H' (shiftFam n m (d + 1) S' k) := by
+        simpa only [Finset.card_singleton, single] using arrowsFam_shiftFam_deleteVertsEdges hn hm hs arr {v}
+      have smaller := ih H'.edgeSet.ncard (by omega) (S := S') (finsetAdd_range_le (Δ := 1) hs) arr'
+        ((targetLFam_shiftFam_full_shift_le hn hm hs 1).trans_lt small) rfl
+      have widths : ∑ h ∈ A, layerW (shiftFam n m d S k) h ≤
+          A.card + ∑ h ∈ A, layerW (shiftFam n m (d + 1) S' k) h := by
+        simpa only [Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul, Nat.mul_one, Nat.cast_id] using
+          (Finset.sum_le_sum (fun h hh => layerW_shiftFam_drop1_le (k := k) hn hm hs h (hA h hh)))
+      have fixed := sum_split_deleteVertex_le H v caps
+      have mid_drop := tauAB_sum_delete_max H v (q + 1) (s - 1) 0 a b
+        (fun _ hh lt => mid_zero hh deg (by simpa using lt))
+      have hi_drop := tauAB_sum_delete_max H v (s + 1) D 1 a b
+        (fun _ hh lt => hi_zero hh deg lt)
+      have slots : q + (min (s - 1) (H.degree v + 0) + 1 - (q + 1)) +
+          (min D (H.degree v + 1) + 1 - (s + 1)) ≤ H.degree v := by
+        by_cases s ≤ D <;> omega
+      dsimp only [H'] at smaller edges
+      linarith only [widths, fixed, mid_drop, hi_drop, smaller, slots, count, edges, he]
+
+/-- General 1-skip degree peel: skips a single layer `s ∈ Icc (M + 1) D`, requiring
+zero-offset only on `Icc (M + 1) (s - 1)` and allowing arbitrary `(αf, βf)` on `Icc (s + 1) D`. -/
+theorem degree_peel_sum_skip_one {N D M s L_bound : ℕ} :
+    (hM1 : 1 ≤ M) → (hMs : M + 1 ≤ s) → (_hsD : s ≤ D) →
+    {H : SimpleGraph (Fin N)} →
+    {n m : List ℕ} → (hn : IsValidSeq n) → (hm : IsValidSeq m) → {d' k : ℕ} →
+    {S' : Finset ℕ} → (hS' : ∀ x ∈ S', x ≤ d') →
+    (hH : ArrowsFam H (shiftFam n m d' S' k)) →
+    (hIH : IH_shift_le k L_bound) →
+    (hLlt : targetLFam (shiftFam n m d' S' k) < L_bound) →
+    (αf βf : ℕ → ℕ) →
+    (hzo : ∀ h ∈ Finset.Icc (M + 1) (s - 1),
+      αf h + βf h = h - 1 ∧ (αf h = 0 ∨ βf h = 0 ∨ (Even (αf h) ∧ Even (βf h)))) →
+    (hhi : ∀ h ∈ Finset.Icc (s + 1) D, αf h + βf h = h - 1) →
+    (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) +
+      (∑ h ∈ Finset.Icc (M + 1) (s - 1), tauAB H (αf h) (βf h)) +
+      (∑ h ∈ Finset.Icc (s + 1) D, tauAB H (αf h) (βf h)) ≤ H.edgeSet.ncard := by
+  intro _ hMs _ H n m hn hm d' k S' hS' hH hIH hLlt αf βf hzo hhi
+  have bound := degree_peel_with_tail (M := M) (q := M) (slack := 0) hn hm
+    (Icc 1 M) (fun _ hh => (mem_Icc.mp hh).1) [] (by simp [Nat.card_Icc]) le_rfl
+    (Nat.le_succ M) (fun _ => hMs) αf βf hzo hhi
+    (fun G d S _ hs arr small => by
+      simpa using (sum_layerW_Icc_le_targetLFam (isValidFam_shiftFam hn hm d S k) M).trans
+        (hIH le_rfl hn hm hs arr small)) hS' hH hLlt
+  simpa using bound
 
 /-- **General `(α_h, β_h)` Max-Degree Inductive Peel (`degree_peel_sum_tauAB`)**:
 For any `H` arrowing `F' = shiftFam n m d' S' k` with `targetLFam F' < L_bound` and `IH_shift L_bound`,
@@ -91,102 +170,8 @@ theorem degree_peel_sum_tauAB {N D L_bound : ℕ} {H : SimpleGraph (Fin N)}
     (hsum : ∀ h ∈ Finset.Icc (M + 2) D, αf h + βf h = h - 1) :
     (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d' S' k) h) +
       ∑ h ∈ Finset.Icc (M + 2) D, tauAB H (αf h) (βf h) ≤ H.edgeSet.ncard := by
-  suffices hmain : ∀ e : ℕ, ∀ (G : SimpleGraph (Fin N)), G.edgeSet.ncard = e →
-      ∀ (d₀ : ℕ) (S₀ : Finset ℕ), (∀ x ∈ S₀, x ≤ d₀) →
-      ArrowsFam G (shiftFam n m d₀ S₀ k) →
-      targetLFam (shiftFam n m d₀ S₀ k) < L_bound →
-      (∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m d₀ S₀ k) h) +
-        ∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h) ≤ G.edgeSet.ncard by
-    exact hmain H.edgeSet.ncard H rfl d' S' hS' hH hLlt
-  intro e
-  induction e using Nat.strongRecOn with
-  | ind e ih =>
-    intro G he d₀ S₀ hS₀ hG hL
-    set F₀ := shiftFam n m d₀ S₀ k
-    by_cases hdegM : ∀ v : Fin N, G.degree v ≤ M
-    · have htau0 : ∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h) = 0 := by
-        refine Finset.sum_eq_zero (fun h hh => ?_)
-        have hhM : M + 2 ≤ h := (Finset.mem_Icc.mp hh).1
-        have hs := hsum h hh
-        exact tauAB_eq_zero_of_hasABColoring (hasABColoring_of_deg_lt_add (fun v => by
-          have := hdegM v; omega))
-      rw [htau0, add_zero]
-      have hF₀ := isValidFam_shiftFam hn hm d₀ S₀ k
-      have heG : targetLFam F₀ ≤ G.edgeSet.ncard := hIH le_rfl hn hm hS₀ hG hL
-      have hsum_le : ∑ h ∈ Finset.Icc 1 M, layerW F₀ h ≤ targetLFam F₀ := by
-        rw [targetLFam_eq_sum_layerW hF₀]
-        set A := (Finset.Icc 1 M).filter (fun h => h ≤ ellFam F₀ 2)
-        have hEq : ∑ h ∈ Finset.Icc 1 M, layerW F₀ h = ∑ h ∈ A, layerW F₀ h := by
-          rw [Finset.sum_subset (Finset.filter_subset ..)]
-          intro h hh hnot
-          have hgt : ellFam F₀ 2 < h := by
-            by_contra hle; push Not at hle; exact hnot (Finset.mem_filter.mpr ⟨hh, hle⟩)
-          exact layerW_eq_zero_of_ellFam_lt hF₀ hgt
-        rw [hEq]
-        exact Finset.sum_le_sum_of_subset (fun h hh => by
-          rcases Finset.mem_filter.mp hh with ⟨h1, h2⟩
-          exact Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp h1).1, h2⟩)
-      exact le_trans hsum_le heG
-    · push Not at hdegM
-      obtain ⟨v₀, hv₀⟩ := hdegM
-      have huniv : (Finset.univ : Finset (Fin N)).Nonempty := ⟨v₀, Finset.mem_univ v₀⟩
-      obtain ⟨v, _, hv_max⟩ := Finset.exists_max_image (Finset.univ : Finset (Fin N)) (fun u => G.degree u) huniv
-      have hdv_ge : M + 1 ≤ G.degree v := lt_of_lt_of_le hv₀ (hv_max v₀ (Finset.mem_univ v₀))
-      set G₁ := deleteVertexEdges G v
-      have he_eq : G.edgeSet.ncard = G.degree v + G₁.edgeSet.ncard :=
-        edgeSet_ncard_eq_degree_add_deleteVertexEdges G v
-      have he_lt : G₁.edgeSet.ncard < e := by omega
-      have hG₁_eq : G₁ = deleteVertsEdges G {v} := by
-        ext x y; simp [G₁, deleteVertexEdges, deleteVertsEdges]
-      set S₁ := finsetAdd S₀ (Finset.range 2)
-      have hS₁ : ∀ z ∈ S₁, z ≤ d₀ + 1 := finsetAdd_range_le hS₀
-      have hG₁_arr : ArrowsFam G₁ (shiftFam n m (d₀ + 1) S₁ k) := by
-        rw [hG₁_eq]
-        have := arrowsFam_shiftFam_deleteVertsEdges hn hm hS₀ hG {v}
-        simpa [Finset.card_singleton] using this
-      have hL₁ : targetLFam (shiftFam n m (d₀ + 1) S₁ k) < L_bound :=
-        lt_of_le_of_lt (targetLFam_shiftFam_full_shift_le hn hm hS₀ 1) hL
-      have hih := ih G₁.edgeSet.ncard he_lt G₁ rfl (d₀ + 1) S₁ hS₁ hG₁_arr hL₁
-      have hW_drop : ∑ h ∈ Finset.Icc 1 M, layerW F₀ h ≤
-          M + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) S₁ k) h := by
-        calc ∑ h ∈ Finset.Icc 1 M, layerW F₀ h
-            ≤ ∑ h ∈ Finset.Icc 1 M, (1 + layerW (shiftFam n m (d₀ + 1) S₁ k) h) :=
-              Finset.sum_le_sum (fun h hh => layerW_shiftFam_drop1_le hn hm hS₀ h (Finset.mem_Icc.mp hh).1)
-          _ = (Finset.Icc 1 M).card + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) S₁ k) h := by
-              rw [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, mul_one]
-          _ = M + ∑ h ∈ Finset.Icc 1 M, layerW (shiftFam n m (d₀ + 1) S₁ k) h := by
-              rw [Nat.card_Icc]; omega
-      have htau_drop : ∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h) ≤
-          (G.degree v - M) + ∑ h ∈ Finset.Icc (M + 2) D, tauAB G₁ (αf h) (βf h) := by
-        have hper : ∀ h ∈ Finset.Icc (M + 2) D,
-            tauAB G (αf h) (βf h) ≤
-            (if h ≤ G.degree v + 1 then 1 else 0) + tauAB G₁ (αf h) (βf h) := by
-          intro h hh
-          by_cases hle : h ≤ G.degree v + 1
-          · simp only [hle, ↓reduceIte]
-            have : tauAB G (αf h) (βf h) ≤ tauAB G₁ (αf h) (βf h) + 1 :=
-              tauAB_le_deleteVertexEdges_succ G v (αf h) (βf h); omega
-          · simp only [hle, ↓reduceIte, zero_add]
-            have hs := hsum h hh
-            have h0 : tauAB G (αf h) (βf h) = 0 :=
-              tauAB_eq_zero_of_hasABColoring (hasABColoring_of_deg_lt_add (fun u => by
-                have := hv_max u (Finset.mem_univ u); omega))
-            omega
-        calc ∑ h ∈ Finset.Icc (M + 2) D, tauAB G (αf h) (βf h)
-            ≤ ∑ h ∈ Finset.Icc (M + 2) D, ((if h ≤ G.degree v + 1 then 1 else 0) +
-                tauAB G₁ (αf h) (βf h)) := Finset.sum_le_sum hper
-          _ = (∑ h ∈ Finset.Icc (M + 2) D, if h ≤ G.degree v + 1 then 1 else 0) +
-              ∑ h ∈ Finset.Icc (M + 2) D, tauAB G₁ (αf h) (βf h) := Finset.sum_add_distrib
-          _ ≤ (G.degree v - M) + ∑ h ∈ Finset.Icc (M + 2) D, tauAB G₁ (αf h) (βf h) := by
-              gcongr
-              rw [Finset.sum_boole, Nat.cast_id]
-              have hsub : (Finset.Icc (M + 2) D).filter (fun h => h ≤ G.degree v + 1) ⊆
-                  Finset.Icc (M + 2) (G.degree v + 1) := fun h hh => by
-                rcases Finset.mem_filter.mp hh with ⟨h1, h2⟩
-                exact Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp h1).1, h2⟩
-              have hc := Finset.card_le_card hsub
-              rw [Nat.card_Icc] at hc; omega
-      omega
-
+  have bound := degree_peel_sum_skip_one hM1 (s := M + 1) le_rfl _hMD hn hm hS' hH hIH hLlt
+    αf βf (by simp) hsum
+  simpa using bound
 
 end Erdos561

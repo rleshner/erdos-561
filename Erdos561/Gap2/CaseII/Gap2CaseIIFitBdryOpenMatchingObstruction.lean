@@ -115,15 +115,6 @@ theorem fitBdry_source_cpw_index {c : CaseIICtx} (top : CaseIITopData c)
   exact cpw_of_arrows_lt_len ((by decide : 3 ≤ 5).trans c.hD5) c.G c.hdegG
     (c.hF_val _ m).1 (c.hF_val _ m).2 (c.hG _ m) (source_matching_upper top m)
 
-/-- The parity discount bounds the excess even for arbitrarily long blue lists. -/
-theorem fitBdry_source_parity_bound {c : CaseIICtx} (top : CaseIITopData c)
-    {A B : List ℕ} (m : (A,B) ∈ c.F) : 2+excessSum B ≤ A.length+evenCountL B := by
-  obtain ⟨k,_,ks,cap⟩ := fitBdry_source_cpw_index top m
-  have le := min_le_right ((k+B.length-1)/(k+1)) (1+evenCountL B)
-  have ak := isValidSeq_length_pos (c.hF_val _ m).1
-  change 1 ≤ A.length at ak
-  linarith only [cap,le,ks,Nat.sub_le k (k/c.D),Nat.sub_add_cancel ak]
-
 private lemma parity_sum {B : List ℕ} (hb : IsValidSeq B) :
     2*(∑ j : Fin B.length, (B[j]-1)/2) + evenCountL B = excessSum B := by
   classical

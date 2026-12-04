@@ -47,20 +47,10 @@ def SimArrows {V : Type*} (G : SimpleGraph V) (s t : ℕ)
 /-- Symmetry of the arrowing relation `Arrows`. -/
 lemma arrows_symm {V α β : Type*} {F : SimpleGraph V} {G : SimpleGraph α} {H : SimpleGraph β}
     (h : Arrows F G H) : Arrows F H G := by
-  intro R hRF
-  have hle : F \ R ≤ F := sdiff_le
-  have hss : F \ (F \ R) = R := by
-    ext u v
-    simp only [sdiff_adj]
-    constructor
-    · rintro ⟨hF, hnot⟩
-      by_contra hR
-      exact hnot ⟨hF, hR⟩
-    · intro hR
-      exact ⟨hRF hR, fun h => h.2 hR⟩
-  rcases h (F \ R) hle with hG | hH
-  · right; exact hG
-  · left; rwa [hss] at hH
+  intro R sub
+  rcases h (F \ R) sdiff_le with red | blue
+  · exact Or.inr red
+  · exact Or.inl (sdiff_sdiff_eq_self sub ▸ blue)
 
 /-- Isomorphism between `starForest s n` and `starForest (s - 0) (tailSeq n 0)`. -/
 def starForest_tailSeq_zero {s : ℕ} (n : Fin s → ℕ) :
@@ -127,38 +117,13 @@ lemma edgeSet_ncard_eq_degree_add_deleteVertexEdges {V : Type*} [Fintype V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (v : V) :
     G.edgeSet.ncard = G.degree v + (deleteVertexEdges G v).edgeSet.ncard := by
   classical
-  have hdisj : Disjoint (G.incidenceSet v) (deleteVertexEdges G v).edgeSet := by
-    rw [Set.disjoint_left]
-    intro e he1 he2
-    induction e using Sym2.ind with
-    | _ x y =>
-      rcases he1 with ⟨_, hmem⟩
-      rw [Sym2.mem_iff] at hmem
-      rw [mem_edgeSet] at he2
-      rcases hmem with rfl | rfl
-      · exact he2.2.1 rfl
-      · exact he2.2.2 rfl
-  have hunion : G.incidenceSet v ∪ (deleteVertexEdges G v).edgeSet = G.edgeSet := by
-    ext e
-    induction e using Sym2.ind with
-    | _ x y =>
-      simp only [Set.mem_union, mem_edgeSet, deleteVertexEdges]
-      constructor
-      · rintro (⟨h, _⟩ | ⟨h, _, _⟩)
-        · exact h
-        · exact h
-      · intro h
-        by_cases hx : x = v
-        · left; exact ⟨h, Sym2.mem_iff.mpr (Or.inl hx.symm)⟩
-        · by_cases hy : y = v
-          · left; exact ⟨h, Sym2.mem_iff.mpr (Or.inr hy.symm)⟩
-          · right; exact ⟨h, hx, hy⟩
-  rw [← hunion, Set.ncard_union_eq hdisj (Set.toFinite _) (Set.toFinite _)]
-  congr 1
-  rw [← G.card_incidenceFinset_eq_degree v, ← Set.ncard_coe_finset]
-  congr 1
-  ext e
-  simp [SimpleGraph.incidenceFinset]
+  have same : deleteVertexEdges G v = G.deleteIncidenceSet v := by
+    ext x y
+    exact deleteIncidenceSet_adj.symm
+  rw [same, ← G.coe_edgeFinset, ← (G.deleteIncidenceSet v).coe_edgeFinset,
+    Set.ncard_coe_finset, Set.ncard_coe_finset, card_edgeFinset_deleteIncidenceSet]
+  have bounded := G.degree_le_card_edgeFinset v
+  omega
 
 /-- **Red Vertex Deletion Lemma**: deleting all edges incident to any vertex `v` reduces
 `F(s, n)` to `F(s - 1, tailSeq n 1)` while preserving `H`. -/
@@ -324,6 +289,78 @@ theorem simArrows_deleteVertexEdges {V : Type*} {G : SimpleGraph V} {s t : ℕ}
       exact ⟨c.comp (heq ▸ hiso.symm.toCopy)⟩
 
 /-! ### Matching Deletion -/
+
+lemma starForest_edgeSet_ncard_le {N s : ℕ} {R : SimpleGraph (Fin N)}
+    {n : Fin s → ℕ} (h : (starForest s n).IsContained R) :
+    (∑ i : Fin s, n i) ≤ R.edgeSet.ncard := by
+  obtain ⟨copy⟩ := h
+  rw [← starForest_edgeSet_ncard, ← Nat.card_coe_set_eq, ← Nat.card_coe_set_eq]
+  exact Nat.card_le_card_of_injective copy.mapEdgeSet copy.mapEdgeSet.injective
+
+/-- Any graph `G` containing `starForest s n` (with `∀ r, 1 ≤ n r`) contains a matching `M ≤ G`
+of exact cardinality `s`. -/
+lemma exists_matching_of_isContained_starForest {N s : ℕ} {G : SimpleGraph (Fin N)}
+    {n : Fin s → ℕ} (hn1 : ∀ r, 1 ≤ n r) (hcopy : (starForest s n).IsContained G) :
+    ∃ M : SimpleGraph (Fin N), M ≤ G ∧
+      (∀ [DecidableRel M.Adj] (v : Fin N), M.degree v ≤ 1) ∧
+      M.edgeSet.ncard = s := by
+  classical
+  obtain ⟨c⟩ := hcopy
+  let E : Finset (Sym2 (Fin N)) :=
+    (Finset.univ : Finset (Fin s)).image (fun r => s(c ⟨r, 0⟩, c ⟨r, ⟨1, by have := hn1 r; omega⟩⟩))
+  let M : SimpleGraph (Fin N) := SimpleGraph.fromEdgeSet (E : Set (Sym2 (Fin N)))
+  have hE_sub : ∀ e ∈ E, e ∈ G.edgeSet := by
+    intro e he
+    rcases Finset.mem_image.mp he with ⟨r, _, rfl⟩
+    rw [mem_edgeSet]
+    exact c.toHom.map_rel (starForest_adj_center_leaf r ⟨0, hn1 r⟩)
+  have hM_adj : ∀ u v : Fin N, M.Adj u v ↔ s(u, v) ∈ E := by
+    intro u v
+    simp only [M, fromEdgeSet_adj, Finset.mem_coe]
+    constructor
+    · exact fun h => h.1
+    · intro h; exact ⟨h, G.ne_of_adj (hE_sub _ h)⟩
+  have hMle : M ≤ G := fun u v huv => hE_sub _ ((hM_adj u v).mp huv)
+  have hE_inj : Function.Injective (fun r : Fin s => s(c ⟨r, 0⟩, c ⟨r, ⟨1, by have := hn1 r; omega⟩⟩)) := by
+    intro r₁ r₂ h
+    rw [Sym2.eq_iff] at h
+    rcases h with ⟨ha, _⟩ | ⟨ha, _⟩
+    · exact congrArg Sigma.fst (c.injective ha)
+    · exact congrArg Sigma.fst (c.injective ha)
+  have hM_card : M.edgeSet.ncard = s := by
+    have heq : M.edgeSet = (E : Set (Sym2 (Fin N))) := by
+      ext e
+      induction e using Sym2.ind with
+      | _ u v => rw [mem_edgeSet, Finset.mem_coe, hM_adj]
+    rw [heq, Set.ncard_coe_finset, Finset.card_image_of_injective _ hE_inj, Finset.card_univ, Fintype.card_fin]
+  have hM_deg : ∀ [DecidableRel M.Adj] (v : Fin N), M.degree v ≤ 1 := by
+    intro _ v
+    rw [← M.card_neighborFinset_eq_degree v]
+    by_contra hgt
+    push Not at hgt
+    obtain ⟨w₁, hw₁, w₂, hw₂, hne⟩ := Finset.one_lt_card.mp hgt
+    rw [mem_neighborFinset, hM_adj] at hw₁ hw₂
+    rcases Finset.mem_image.mp hw₁ with ⟨r₁, _, h1⟩
+    rcases Finset.mem_image.mp hw₂ with ⟨r₂, _, h2⟩
+    -- Both `r₁` and `r₂` contain `v`, so `r₁ = r₂`, forcing `w₁ = w₂`!
+    rw [Sym2.eq_iff] at h1 h2
+    have hr : r₁ = r₂ := by
+      rcases h1 with ⟨ha, _⟩ | ⟨_, hb⟩ <;> rcases h2 with ⟨hc, _⟩ | ⟨_, hd⟩
+      · exact congrArg Sigma.fst (c.injective (ha.trans hc.symm))
+      · exact congrArg Sigma.fst (c.injective (ha.trans hd.symm))
+      · exact congrArg Sigma.fst (c.injective (hb.trans hc.symm))
+      · exact congrArg Sigma.fst (c.injective (hb.trans hd.symm))
+    subst hr
+    rcases h1 with ⟨ha, hb⟩ | ⟨ha, hb⟩ <;> rcases h2 with ⟨hc, hd⟩ | ⟨hc, hd⟩
+    · exact hne (hb.symm.trans hd)
+    · exfalso
+      have := congrArg (fun x : Σ i : Fin s, Fin (n i + 1) => x.2.val) (c.injective (ha.trans hd.symm))
+      simp at this
+    · exfalso
+      have := congrArg (fun x : Σ i : Fin s, Fin (n i + 1) => x.2.val) (c.injective (hb.trans hc.symm))
+      simp at this
+    · exact hne (ha.symm.trans hc)
+  exact ⟨M, hMle, hM_deg, hM_card⟩
 
 /-- **Red Matching Deletion Lemma**: removing a matching `M ≤ G` decrements every star size
 in `F(s, n)` by 1 while preserving `H`. -/

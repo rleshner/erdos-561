@@ -106,26 +106,6 @@ lemma hneed (ctx : CaseIICtx) : ctx.need + ctx.Ks.length ≤ ctx.E_const := by
 lemma hBonus_ge (ctx : CaseIICtx) : ctx.Ks.length ≤ ctx.Bonus := by
   have := ctx.hneed; dsimp only [Bonus, E_const] at this ⊢; omega
 
-lemma hBonus_D6 (ctx : CaseIICtx) (hD6 : ctx.D = 6) : 2 * ctx.Ks.length ≤ ctx.Bonus := by
-  have h1 := ctx.hneed_bdry
-  have hzero : ∀ K ∈ ctx.Ks, bdryDef ctx.G ctx.D K = 0 := fun K hK => by
-    have hb := (smallBdryComp_bounds ctx.hD5 ctx.hα3 (ctx.hcomp K hK)).1
-    have hp := (ctx.hcomp K hK).hb_par; omega
-  have hsum_const : ∀ (c : ℕ) (l : List (Finset (Fin ctx.N))), (l.map (fun _ => c)).sum = l.length * c := by
-    intro c l; induction l with
-    | nil => simp
-    | cons _ xs ih => simp [ih]; ring
-  have hsum_max : (ctx.Ks.map (fun K => max 1 (bdryDef ctx.G ctx.D K))).sum = ctx.Ks.length := by
-    have : ctx.Ks.map (fun K => max 1 (bdryDef ctx.G ctx.D K)) = ctx.Ks.map (fun _ => 1) :=
-      List.map_congr_left (fun K hK => by rw [hzero K hK]; simp)
-    rw [this, hsum_const, mul_one]
-  have hsum_ec : ctx.E_const = 3 * ctx.Ks.length := by
-    dsimp only [E_const]
-    have : ctx.Ks.map (fun K => (ctx.D - bdryDef ctx.G ctx.D K) / 2) = ctx.Ks.map (fun _ => 3) :=
-      List.map_congr_left (fun K hK => by rw [hzero K hK, hD6])
-    rw [this, hsum_const]; ring
-  dsimp only [Bonus] at *; omega
-
 /-- The degree used in the extraction turns total boundary defect into a lower bound on the bonus. -/
 lemma defect_mul_le_twice_bonus (c : CaseIICtx) {k : ℕ} (ha : k+3 ≤ c.α) :
     k * (c.Ks.map (bdryDef c.G c.D)).sum ≤ 2*c.Bonus := by
@@ -267,33 +247,9 @@ lemma swap_goal_iff (ctx : CaseIICtx) : ctx.swap.Goal ↔ ctx.Goal := by
     Finset.sum_congr rfl (fun h _ => layerW_image_swap ctx.F h)
   rw [hsum]
 
-/-! ### 2. Closure Wrappers on `CaseIICtx` -/
-
-lemma close_by_LFp_ctx (ctx : CaseIICtx)
-    (hgoal : (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤
-      ctx.D * ctx.Δ + ctx.E_const + ∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F' h) : ctx.Goal :=
-  close_by_LFp ctx.hn ctx.hm ctx.hS' ctx.hH_arr ctx.hIH ctx.hF'_lt ctx.he_tot hgoal
-
-lemma close_by_dpZ_ctx (ctx : CaseIICtx) {M : ℕ} (hM1 : 1 ≤ M) (hMD : M ≤ ctx.D)
-    (αf βf : ℕ → ℕ)
-    (hspec : ∀ h ∈ Finset.Icc (M + 1) ctx.D,
-      αf h + βf h = h - 1 ∧ (αf h = 0 ∨ βf h = 0 ∨ (Even (αf h) ∧ Even (βf h))))
-    (hgoal : (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤
-      ctx.D * ctx.Δ + ctx.E_const + (∑ h ∈ Finset.Icc 1 M, layerW ctx.F' h) +
-        ∑ h ∈ Finset.Icc (M + 1) ctx.D, tauAB ctx.H (αf h) (βf h)) : ctx.Goal :=
-  close_by_dpZ hM1 hMD ctx.hn ctx.hm ctx.hS' ctx.hH_arr ctx.hIH ctx.hF'_lt ctx.he_tot αf βf hspec hgoal
-
-lemma close_by_dpAB_ctx (ctx : CaseIICtx) {M : ℕ} (hM1 : 1 ≤ M) (hMD : M + 1 ≤ ctx.D)
-    (αf βf : ℕ → ℕ)
-    (hsum : ∀ h ∈ Finset.Icc (M + 2) ctx.D, αf h + βf h = h - 1)
-    (hgoal : (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤
-      ctx.D * ctx.Δ + ctx.E_const + (∑ h ∈ Finset.Icc 1 M, layerW ctx.F' h) +
-        ∑ h ∈ Finset.Icc (M + 2) ctx.D, tauAB ctx.H (αf h) (βf h)) : ctx.Goal :=
-  close_by_dpAB hM1 hMD ctx.hn ctx.hm ctx.hS' ctx.hH_arr ctx.hIH ctx.hF'_lt ctx.he_tot αf βf hsum hgoal
-
 end CaseIICtx
 
-/-! ### 3. `starPackCap` Bound & `u43_m_obstruction_right` -/
+/-! ### 2. `starPackCap` Bound & `u43_m_obstruction_right` -/
 
 lemma starPackCap_le_half {a : List ℕ} (ha : IsValidSeq a) (w : ℕ) :
     starPackCap a (2 * w + 1) ≤ w := by
@@ -357,7 +313,7 @@ theorem u43_m_obstruction_right {N : ℕ} {G : SimpleGraph (Fin N)}
   rw [hb₁_drop, hH_eq] at hres
   exact hres
 
-/-! ### 4. Trapped-Layer Witness & 4-Way Classification -/
+/-! ### 3. Trapped-Layer Witness & 4-Way Classification -/
 
 structure TrappedWitness (ctx : CaseIICtx) (h : ℕ) where
   hhT : h ∈ ctx.T

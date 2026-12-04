@@ -769,7 +769,7 @@ private theorem k0_both_fit_all {N D w a₁ b₁ bstar bonus sumMax e_const : �
         hK hK_odd hK_bstar hKs₁ hH_deg hWD1_le hm3_2e hbonus_eq hmem ha_head hb_head ha_lo ha_hi hb_lo hb_hi hst
         ha_fit u v h123 h4D hCa_D hv_all
 
-/-! ### 3. Master `k = 0` Case I Closure (`gap2_caseI_k0_of_extract` & `gap2_caseI_k0_or_caseII`) -/
+/-! ### 3. Master `k = 0` Case I Closure (`gap2_caseI_k0_of_extract` & `gap2_caseI_k0_or_untrapped`) -/
 
 /-- Helper: simple layer-grid extractor for `w ≤ D` (does not need `D + 1 ≤ w`!). -/
 private lemma k0_simple_layer_grid {D a₁ b₁ : ℕ} (ha₁ : 3 ≤ a₁) (hb₁ : 3 ≤ b₁) (hab : a₁ + b₁ = D + 2)
@@ -1330,25 +1330,6 @@ theorem gap2_caseI_k0_or_untrapped :
   · exact Or.inl (gap2_caseI_k0_of_extract hD hn hm hS hG hell hmem ha3 hb3 hsum rfl rfl
       e.hnd e.hdisj e.hne e.oddComponents e.hbdry3 e.hbdry7 e.hbdry_min e.hbdry_deg
       e.hweight (hWtop.trans e.htau) e.hbudget e.hbudget_min e.hedges e.hdeg e.hcover (lt_of_not_ge h1))
-
-/-- **Clean `k = 0` Case I vs Case II Dichotomy**:
-For ANY `k = 0` instance of `PureBranchIResidualShift`, EITHER `targetLFam F ≤ G.edgeSet.ncard`
-holds unconditionally (all Case I instances closed!), OR there exist extracted `(Ks, X)` from
-`branch1_lovasz_extract` in **Case II** (`layerW F 1 ≤ Δ + layerW F' 1`). -/
-theorem gap2_caseI_k0_or_caseII :
-    targetLFam (shiftFam n m d S 0) ≤ G.edgeSet.ncard ∨
-    ∃ (Ks : List (Finset (Fin N))) (X : Finset (Fin N)),
-      Ks.Nodup ∧ Ks.Pairwise Disjoint ∧ Ks ≠ [] ∧
-      (∀ K ∈ Ks, OddDegDComp G D K) ∧
-      (∀ K ∈ Ks, 3 * bdryDef G D K ≤ D - 1) ∧
-      (∀ K ∈ Ks, ∑ v ∈ K, (delIntEdgesList G Ks).degree v ≤ bdryDef G D K) ∧
-      let Δ := (Ks.map (fun K => K.card / 2)).sum + X.card
-      layerW (shiftFam n m d S 0) 1 ≤
-        Δ + layerW (shiftFam n m (d + Δ) (finsetAdd S (achievableSet Ks X)) 0) 1 := by
-  rcases gap2_caseI_k0_or_untrapped hD hdeg hn hm hS hG hell a_top b_top hmem ha3 hb3 hsum hWtop with
-    done | ⟨e, h1⟩
-  · exact Or.inl done
-  · exact Or.inr ⟨e.Ks, e.X, e.hnd, e.hdisj, e.hne, e.oddComponents, e.hbdry3, e.hbdry_deg, h1⟩
 
 end
 

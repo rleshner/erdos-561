@@ -355,40 +355,10 @@ private lemma tau_lt_Bne_D4_arith {D k m s' t' cb2 Wtop w_star e_const eH tau Sa
     (hiso : Sa' + s' + t' ≤ 2 * w_star + 2 + tau) :
     Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
       D * w_star + e_const + eH := by
-  have h2W : 2 * Wtop ≤ e_const := by
-    have : 4 * Wtop ≤ D * Wtop := Nat.mul_le_mul_right _ hD; omega
-  have hd1 : (D - k - m) * (t' - 1) = (t' - 1) + (D - k - m - 1) * (t' - 1) := by
-    have heq : D - k - m = 1 + (D - k - m - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have hk1 : k * (cb2 - 1) = (cb2 - 1) + (k - 1) * (cb2 - 1) := by
-    have heq : k = 1 + (k - 1) := by omega
-    conv_lhs => rw [heq, Nat.add_mul, one_mul]
-  have h1 : m * (s' - 1) + m ≤ m * w_star := by
-    calc m * (s' - 1) + m = m * ((s' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = m * s' := by rw [Nat.sub_add_cancel hs'_pos]
-      _ ≤ m * w_star := Nat.mul_le_mul_left _ hs'
-  have h2 : (D - k - m - 1) * (t' - 1) + (D - k - m - 1) ≤ (D - k - m - 1) * w_star := by
-    calc (D - k - m - 1) * (t' - 1) + (D - k - m - 1) = (D - k - m - 1) * ((t' - 1) + 1) := by rw [Nat.mul_add, mul_one]
-      _ = (D - k - m - 1) * t' := by rw [Nat.sub_add_cancel ht'_pos]
-      _ ≤ (D - k - m - 1) * w_star := Nat.mul_le_mul_left _ ht'
-  have h3 : (k - 1) * (cb2 - 1) ≤ (k - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-  have hwD : 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star = D * w_star := by
-    have heq : 2 + m + (D - k - m - 1) + (k - 1) = D := by omega
-    calc 2 * w_star + m * w_star + (D - k - m - 1) * w_star + (k - 1) * w_star
-        = (2 + m + (D - k - m - 1) + (k - 1)) * w_star := by ring
-      _ = D * w_star := by rw [heq]
-  have ht_sub : (t' - 1) + 1 = t' := Nat.sub_add_cancel ht'_pos
-  by_cases hcb : 1 ≤ cb2
-  · have hcb_sub : (cb2 - 1) + 1 = cb2 := Nat.sub_add_cancel hcb
-    linarith only [hd1, hk1, h1, h2, h3, hwD, ht_sub, hcb_sub, hcb2_W, h2W, hiso, htau_eH]
-  · have hcb0 : cb2 - 1 = 0 := by omega
-    rw [hcb0] at hk1 h3 ⊢
-    have hD2 : 1 ≤ m + (D - k - m - 1) ∨ 2 ≤ k := by omega
-    rcases hD2 with hge1 | hk2
-    · linarith only [hd1, hk1, h1, h2, h3, hwD, ht_sub, h2W, hiso, htau_eH, hge1]
-    · have h3' : (k - 1) * 0 + 1 ≤ (k - 1) * w_star := by
-        simp only [mul_zero, zero_add]; exact le_trans (by omega) (Nat.mul_le_mul_left (k - 1) (by omega : 1 ≤ w_star))
-      linarith only [hd1, hk1, h1, h2, h3', hwD, ht_sub, h2W, hiso, htau_eH]
+  have twice : 2 * Wtop ≤ e_const := by
+    have := Nat.mul_le_mul_right Wtop hD
+    omega
+  exact gap3_small_tau_nonempty_rows hD hk hkm hs' hs'_pos ht' ht'_pos hcb2_t' (by omega) (by omega) htau_eH hiso
 
 /-- Part B-1 (`τ_H < t'`): closes ALL `D ≥ 3, B.Nonempty ∨ C.Nonempty`! -/
 private theorem caseI_k0_tau_lt {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)}
@@ -648,38 +618,10 @@ private lemma highdeg_Bne_D4_arith {D k m s' t' cb2 Wtop w_star e_const eH eHR S
     (hSa' : Sa' ≤ 2 * w_star + eHR) (heH : 2 * (t' - 1) + eHR ≤ eH) :
     Sa' + s' + m * (s' - 1) + (D - k - m) * (t' - 1) + k * (cb2 - 1) + Wtop ≤
       D * w_star + e_const + eH := by
-  have h2W : 2 * Wtop ≤ e_const := by
-    have : 4 * Wtop ≤ D * Wtop := Nat.mul_le_mul_right _ hD; omega
-  have h1 : m * (s' - 1) ≤ m * w_star := Nat.mul_le_mul_left _ (by omega)
-  by_cases hd2 : 2 ≤ D - k - m
-  · have hd_sp : (D - k - m) * (t' - 1) = 2 * (t' - 1) + (D - k - m - 2) * (t' - 1) := by
-      have heq : D - k - m = 2 + (D - k - m - 2) := by omega
-      conv_lhs => rw [heq, Nat.add_mul]
-    have hk_sp : k * (cb2 - 1) = (cb2 - 1) + (k - 1) * (cb2 - 1) := by
-      have heq : k = 1 + (k - 1) := by omega
-      conv_lhs => rw [heq, Nat.add_mul, one_mul]
-    have h2 : (D - k - m - 2) * (t' - 1) ≤ (D - k - m - 2) * w_star := Nat.mul_le_mul_left _ (by omega)
-    have h3 : (k - 1) * (cb2 - 1) ≤ (k - 1) * w_star := Nat.mul_le_mul_left _ (by omega)
-    have hwD : 2 * w_star + w_star + m * w_star + (D - k - m - 2) * w_star + (k - 1) * w_star = D * w_star := by
-      have heq : 2 + 1 + m + (D - k - m - 2) + (k - 1) = D := by omega
-      calc _ = (2 + 1 + m + (D - k - m - 2) + (k - 1)) * w_star := by ring
-        _ = D * w_star := by rw [heq]
-    have hcb_le : cb2 - 1 ≤ Wtop := by omega
-    linarith only [hd_sp, hk_sp, h1, h2, h3, hwD, hSa', hs', heH, hcb_le, h2W]
-  · have hk2 : 2 ≤ k := by omega
-    have hd1 : D - k - m = 1 := by omega
-    rw [hd1, one_mul]
-    have hk_sp : k * (cb2 - 1) = (cb2 - 1) + (cb2 - 1) + (k - 2) * (cb2 - 1) := by
-      have heq : k = 1 + 1 + (k - 2) := by omega
-      conv_lhs => rw [heq, Nat.add_mul, Nat.add_mul, one_mul]
-    have h3 : (k - 2) * (cb2 - 1) ≤ (k - 2) * w_star := Nat.mul_le_mul_left _ (by omega)
-    have hwD : 2 * w_star + w_star + m * w_star + (k - 2) * w_star = D * w_star := by
-      have heq : 2 + 1 + m + (k - 2) = D := by omega
-      calc _ = (2 + 1 + m + (k - 2)) * w_star := by ring
-        _ = D * w_star := by rw [heq]
-    have hcb_le_t : cb2 - 1 ≤ t' - 1 := by omega
-    have hcb_le_W : cb2 - 1 ≤ Wtop := by omega
-    linarith only [hk_sp, h1, h3, hwD, hSa', hs', heH, hcb_le_t, hcb_le_W, h2W]
+  have twice : 2 * Wtop ≤ e_const := by
+    have := Nat.mul_le_mul_right Wtop hD
+    omega
+  exact gap3_highdeg_nonempty_rows hk hkm hnot_full hs' ht' ht'_pos hcb2_t' (by omega) hSa' heH
 
 /-- Part B-2a (`d_B^* ≥ 2`, `U_B.card = t' - 1`): closes ALL `D ≥ 3, B.Nonempty ∨ C.Nonempty`! -/
 private theorem caseI_k0_highdeg {N D : ℕ} (hD : 3 ≤ D) {G : SimpleGraph (Fin N)}

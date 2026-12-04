@@ -195,29 +195,27 @@ lemma targetLFam_dkFam_zero_zero_eq_targetL {s t : ℕ}
         (fun r => (List.ofFn n)[r]) (fun r => (List.ofFn m)[r]) k
     simpa [List.getElem_ofFn] using hle
 
-/-- Existence of a finite host graph on `Fin N` arrowing `(starForest s n, starForest t m)`. -/
-private lemma exists_arrows_starForest {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
-    {n : Fin s → ℕ} {m : Fin t → ℕ} (hn : Antitone n) (hm : Antitone m) :
-    ∃ (N : ℕ) (H : SimpleGraph (Fin N)), Arrows H (starForest s n) (starForest t m) := by
-  let K := s + t - 1
-  let L : Fin K → ℕ := fun idx => ell s t n m (idx.val + 2)
-  let H0 := starForest K L
-  let V0 := Σ idx : Fin K, Fin (L idx + 1)
-  let N := Fintype.card V0
-  let e : V0 ≃ Fin N := Fintype.equivFin V0
-  let H : SimpleGraph (Fin N) := H0.comap e.symm
-  refine ⟨N, H, ?_⟩
-  intro R hRH
-  let R0 : SimpleGraph V0 := R.comap e
-  have hR0 : R0 ≤ H0 := fun u v huv => by simpa [H] using hRH huv
-  rcases starForest_arrows_host s t hs ht n m hn hm R0 hR0 with h1 | h2
-  · left; obtain ⟨c⟩ := h1
-    let f : R0.Copy R := ⟨⟨e, fun {u v} h => h⟩, e.injective⟩
-    exact ⟨f.comp c⟩
-  · right; obtain ⟨c⟩ := h2
-    let f : (H0 \ R0).Copy (H \ R) :=
-      ⟨⟨e, fun {u v} h => ⟨by simpa [H] using h.1, h.2⟩⟩, e.injective⟩
-    exact ⟨f.comp c⟩
+/-- The lower bound for the unshifted pair of forests suffices for the size Ramsey formula. -/
+lemma sizeRamsey_eq_of_dkFam_zero {s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
+    {n : Fin s → ℕ} {m : Fin t → ℕ} (hn : Antitone n) (hm : Antitone m)
+    (hn1 : ∀ i, 1 ≤ n i) (hm1 : ∀ j, 1 ≤ m j)
+    (hLB : ∀ {N : ℕ} {G : SimpleGraph (Fin N)},
+      ArrowsFam G (dkFam (List.ofFn n) (List.ofFn m) 0 0) →
+      targetLFam (dkFam (List.ofFn n) (List.ofFn m) 0 0) ≤ G.edgeSet.ncard) :
+    sizeRamsey (starForest s n) (starForest t m) = targetL s t n m 0 := by
+  apply le_antisymm
+  · exact erdos_561_upper_bound s t hs ht n m hn hm
+  · refine le_sizeRamsey_of_forall_arrows (exists_host_arrows s t hs ht n m hn hm) ?_
+    intro N F hF
+    have hvn := isValidSeq_ofFn hs hn hn1
+    have hvm := isValidSeq_ofFn ht hm hm1
+    have hArrFam : ArrowsFam F (dkFam (List.ofFn n) (List.ofFn m) 0 0) := by
+      intro p hp
+      rw [dkFam_zero_zero hvn hvm, Finset.mem_singleton] at hp
+      rw [hp]
+      exact arrows_starForestL_of_starForest hF
+    have hbound := hLB hArrFam
+    rwa [targetLFam_dkFam_zero_zero_eq_targetL hs ht hn hm hn1 hm1] at hbound
 
 /-- **Exact Bridge to `FormalConjectures/ErdosProblems/561.lean` (`Erdos561.erdos_561`)**:
 Combines `erdos_561_upper_bound` with any universal `dkFam` lower bound `hLB` to prove
@@ -242,19 +240,7 @@ theorem erdos_561_of_dkFam_lower_bound
             (fun p ↦ (p.1.val + 1) + (p.2.val + 1) = k)).sup
               (fun p ↦ n p.1 + m p.2 - 1) := by
   intro s t hs ht n m hn hm hn1 hm1
-  change sizeRamsey (starForest s n) (starForest t m) = targetL s t n m 0
-  apply le_antisymm
-  · exact erdos_561_upper_bound s t hs ht n m hn hm
-  · refine le_sizeRamsey_of_forall_arrows (exists_arrows_starForest hs ht hn hm) ?_
-    intro N F hF
-    have hvn := isValidSeq_ofFn hs hn hn1
-    have hvm := isValidSeq_ofFn ht hm hm1
-    have hArrFam : ArrowsFam F (dkFam (List.ofFn n) (List.ofFn m) 0 0) := by
-      intro p hp
-      rw [dkFam_zero_zero hvn hvm, Finset.mem_singleton] at hp
-      rw [hp]
-      exact arrows_starForestL_of_starForest hF
-    have hbound := hLB hvn hvm hArrFam
-    rwa [targetLFam_dkFam_zero_zero_eq_targetL hs ht hn hm hn1 hm1] at hbound
+  exact sizeRamsey_eq_of_dkFam_zero hs ht hn hm hn1 hm1
+    (hLB (isValidSeq_ofFn hs hn hn1) (isValidSeq_ofFn ht hm hm1))
 
 end Erdos561

@@ -313,58 +313,26 @@ lemma oddDRegComp_card_ge {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Ad
     ← Set.ncard_eq_toFinset_card'] at hcard
   exact hcard
 
+/-- The handshaking identity on a regular component, at any parity. -/
+lemma compEdgeFinset_twice_card_of_regular {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
+    (D : ℕ) (C : G.ConnectedComponent) (regular : ∀ v ∈ C.supp, G.degree v = D) :
+    2 * (compEdgeFinset G C).card = D * C.supp.ncard := by
+  classical
+  rw [compEdgeFinset_card_eq_induce, ← SimpleGraph.sum_degrees_eq_twice_card_edges]
+  have deg (v : C.supp) : (G.induce C.supp).degree v = D :=
+    (degree_induce_component G C v).trans (regular v v.2)
+  trans ∑ _ : C.supp, D
+  · apply Finset.sum_congr
+    · ext v; simp
+    · intro v _
+      convert deg v
+  · rw [Finset.sum_const, Finset.card_univ, smul_eq_mul, Nat.mul_comm,
+      ← Nat.card_eq_fintype_card, Nat.card_coe_set_eq]
+
 lemma compEdgeFinset_twice_card_of_oddDRegComp {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
     (D : ℕ) (C : G.ConnectedComponent) (hC : IsOddDRegComp G D C) :
     2 * (compEdgeFinset G C).card = D * C.supp.ncard := by
-  classical
-  let GC : SimpleGraph C.supp.toFinset :=
-    { Adj := fun a b => G.Adj a.1 b.1
-      symm := ⟨fun _ _ h => h.symm⟩
-      loopless := ⟨fun a h => G.loopless.irrefl _ h⟩ }
-  have hdeg_GC : ∀ a : C.supp.toFinset, GC.degree a = D := by
-    intro a
-    rw [← GC.card_neighborFinset_eq_degree, ← hC.2 a.1 (Set.mem_toFinset.mp a.2), ← G.card_neighborFinset_eq_degree]
-    have hbij : GC.neighborFinset a = (G.neighborFinset a.1).attach.image (fun y =>
-        ⟨y.1, Set.mem_toFinset.mpr (by
-          have haC := Set.mem_toFinset.mp a.2
-          rw [ConnectedComponent.mem_supp_iff] at haC ⊢
-          exact (ConnectedComponent.eq.mpr ((mem_neighborFinset G a.1 y.1).mp y.2).reachable.symm).trans haC)⟩) := by
-      ext ⟨y, hy⟩
-      simp only [mem_neighborFinset, Finset.mem_image, Finset.mem_attach, true_and, Subtype.mk.injEq]
-      exact ⟨fun h => ⟨⟨y, (mem_neighborFinset G a.1 y).mpr h⟩, rfl⟩,
-        fun ⟨⟨z, hz⟩, heq⟩ => by subst heq; exact (mem_neighborFinset G a.1 z).mp hz⟩
-    rw [hbij, Finset.card_image_of_injective]
-    · simp
-    · intro x y h; exact Subtype.ext (congrArg (fun p : C.supp.toFinset => p.1) h)
-  have hhand := GC.sum_degrees_eq_twice_card_edges
-  have hsum : ∑ a : C.supp.toFinset, GC.degree a = D * C.supp.ncard := by
-    calc ∑ a : C.supp.toFinset, GC.degree a = ∑ _a : C.supp.toFinset, D := Finset.sum_congr rfl (fun a _ => hdeg_GC a)
-      _ = C.supp.toFinset.card * D := by simp
-      _ = D * C.supp.ncard := by rw [← Set.ncard_eq_toFinset_card', mul_comm]
-  have hcard_eq : (compEdgeFinset G C).card = GC.edgeFinset.card := by
-    let fE : Sym2 C.supp.toFinset → Sym2 (Fin N) := Sym2.map Subtype.val
-    have hfE_inj : Function.Injective fE := Sym2.map.injective Subtype.val_injective
-    have him : GC.edgeFinset.image fE = compEdgeFinset G C := by
-      ext e; induction e using Sym2.ind with
-      | _ u v =>
-        simp only [Finset.mem_image, compEdgeFinset, Finset.mem_filter, mem_edgeFinset, mem_edgeSet, fE]
-        constructor
-        · rintro ⟨e', he', heq⟩
-          induction e' using Sym2.ind with
-          | _ a b =>
-            simp only [Sym2.map_mk, Sym2.eq_iff] at heq
-            rcases heq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-            · exact ⟨he', a.1, Set.mem_toFinset.mp a.2, Sym2.mem_mk_left _ _⟩
-            · exact ⟨he'.symm, a.1, Set.mem_toFinset.mp a.2, Sym2.mem_mk_right _ _⟩
-        · rintro ⟨hGuv, w, hwC, hwmem⟩
-          rw [Sym2.mem_iff] at hwmem
-          have ⟨huC, hvC⟩ : u ∈ C.supp ∧ v ∈ C.supp := by
-            rcases hwmem with rfl | rfl
-            · exact ⟨hwC, by rw [ConnectedComponent.mem_supp_iff] at hwC ⊢; exact (ConnectedComponent.eq.mpr hGuv.reachable.symm).trans hwC⟩
-            · exact ⟨by rw [ConnectedComponent.mem_supp_iff] at hwC ⊢; exact (ConnectedComponent.eq.mpr hGuv.reachable).trans hwC, hwC⟩
-          exact ⟨s(⟨u, Set.mem_toFinset.mpr huC⟩, ⟨v, Set.mem_toFinset.mpr hvC⟩), hGuv, rfl⟩
-    rw [← him, Finset.card_image_of_injective _ hfE_inj]
-  omega
+  exact compEdgeFinset_twice_card_of_regular G D C hC.2
 
 /-- **Universal Even-$D$ Isolated-Component Dichotomy (`α ≤ β` form)**:
 For ANY odd `α, β ≥ 1` with `α ≤ β` (`D = α + β` even), if `Δ(G) ≤ D` and `¬ HasABColoring G α β`,

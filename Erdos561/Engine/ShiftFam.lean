@@ -233,127 +233,41 @@ lemma finsetAdd_range_succ (S : Finset ℕ) (Δ : ℕ) :
     · exact ⟨x, hx, w, by omega, rfl⟩
     · exact ⟨x, hx, w + 1, by omega, by omega⟩
 
+lemma ellFam_shiftFam_full_shift {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d k : ℕ} {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) (t : ℕ) :
+    ∀ i, 2 ≤ i → ellFam (shiftFam n m (d + t) (finsetAdd S (Finset.range (t + 1))) k) i =
+      ellFam (shiftFam n m d S k) (i + t) := by
+  have hS_t : ∀ t, ∀ z ∈ finsetAdd S (Finset.range (t + 1)), z ≤ d + t := by
+    intro t z hz
+    rcases mem_finsetAdd_iff.mp hz with ⟨x, hx, w, hw, rfl⟩
+    have := hS x hx; have := Finset.mem_range.mp hw; omega
+  induction t with
+  | zero => intro r _; simp only [Nat.add_zero, Nat.zero_add, finsetAdd_range_one]
+  | succ t iht =>
+    intro r hr
+    have hstep := step1Fam_shiftFam hn hm (k := k) (hS_t t)
+    have hval := isValidFam_shiftFam hn hm (d + t) (finsetAdd S (Finset.range (t + 1))) k
+    rw [show d + (t + 1) = (d + t) + 1 by omega, finsetAdd_range_succ, ← hstep,
+        ellFam_step1Fam hval hr, iht (r + 1) (by omega)]
+    congr 1; omega
+
+/-- A full shift subtracts its size from every positive layer width. -/
+lemma layerW_shiftFam_full_shift {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d k : ℕ} {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) (t : ℕ) {h : ℕ} (hh : 1 ≤ h) :
+    layerW (shiftFam n m (d + t) (finsetAdd S (Finset.range (t + 1))) k) h =
+      layerW (shiftFam n m d S k) h - t :=
+  layerW_of_shifted_rows (isValidFam_shiftFam hn hm _ _ _) (isValidFam_shiftFam hn hm _ _ _)
+    (ellFam_shiftFam_full_shift hn hm hS t) hh
+
 /-- Exact layer-width shift identity for `shiftFam` under full shift `S + [0..Δ]`. -/
 theorem targetLFam_shiftFam_full_shift {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
     (d k : ℕ) {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) (Δ : ℕ) :
     targetLFam (shiftFam n m (d + Δ) (finsetAdd S (Finset.range (Δ + 1))) k) =
       ∑ h ∈ Finset.Icc 1 (ellFam (shiftFam n m d S k) 2),
-        (layerW (shiftFam n m d S k) h - Δ) := by
-  have hS_t : ∀ t, ∀ z ∈ finsetAdd S (Finset.range (t + 1)), z ≤ d + t := by
-    intro t z hz
-    rcases mem_finsetAdd_iff.mp hz with ⟨x, hx, w, hw, rfl⟩
-    have := hS x hx; have := Finset.mem_range.mp hw; omega
-  have hell_shift : ∀ (t r : ℕ), 2 ≤ r →
-      ellFam (shiftFam n m (d + t) (finsetAdd S (Finset.range (t + 1))) k) r =
-        ellFam (shiftFam n m d S k) (r + t) := by
-    intro t; induction t with
-    | zero => intro r _; simp only [Nat.add_zero, Nat.zero_add, finsetAdd_range_one]
-    | succ t iht =>
-      intro r hr
-      have hstep := step1Fam_shiftFam hn hm (k := k) (hS_t t)
-      have hval := isValidFam_shiftFam hn hm (d + t) (finsetAdd S (Finset.range (t + 1))) k
-      rw [show d + (t + 1) = (d + t) + 1 by omega, finsetAdd_range_succ, ← hstep,
-          ellFam_step1Fam hval hr, iht (r + 1) (by omega)]
-      congr 1; omega
-  have hlen_le : ∀ t, lenFam (shiftFam n m (d + t) (finsetAdd S (Finset.range (t + 1))) k) ≤
-      lenFam (shiftFam n m d S k) - t := by
-    intro t; induction t with
-    | zero => rw [Nat.add_zero, Nat.sub_zero, finsetAdd_range_one]
-    | succ t iht =>
-      have hstep := step1Fam_shiftFam hn hm (k := k) (hS_t t)
-      rw [show d + (t + 1) = (d + t) + 1 by omega, finsetAdd_range_succ, ← hstep]
-      have h1 := lenFam_step1Fam_le (shiftFam n m (d + t) (finsetAdd S (Finset.range (t + 1))) k)
-      omega
-  set F := shiftFam n m d S k
-  set F' := shiftFam n m (d + Δ) (finsetAdd S (Finset.range (Δ + 1))) k
-  have hF : IsValidFam F := isValidFam_shiftFam hn hm d S k
-  have hF' : IsValidFam F' := isValidFam_shiftFam hn hm (d + Δ) _ k
-  by_cases hF'ne : F'.Nonempty
-  · have hlenF' : lenFam F' + 1 ≤ lenFam F + 1 - Δ := by
-      have h1 : lenFam F' ≤ lenFam F - Δ := hlen_le Δ
-      have hpos : 1 ≤ lenFam F' := by
-        obtain ⟨p, hp⟩ := hF'ne
-        have h1' := isValidSeq_length_pos (hF' p hp).1
-        have h2' := isValidSeq_length_pos (hF' p hp).2
-        have hle := Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp
-        change p.1.length + p.2.length - 1 ≤ lenFam F' at hle; omega
-      omega
-    rw [targetLFam_eq_sum_of_ge hlenF']
-    have hsum1 : ∑ r ∈ Finset.Icc 2 (lenFam F + 1 - Δ), ellFam F' r =
-        ∑ r ∈ Finset.Icc (2 + Δ) (lenFam F + 1), ellFam F r := by
-      refine Finset.sum_bij (fun r _ => r + Δ) ?_ ?_ ?_ ?_
-      · intro r hr; rw [Finset.mem_Icc] at hr ⊢; omega
-      · intro r₁ _ r₂ _ h; omega
-      · intro r hr; rw [Finset.mem_Icc] at hr
-        exact ⟨r - Δ, Finset.mem_Icc.mpr ⟨by omega, by omega⟩, by omega⟩
-      · intro r hr; exact hell_shift Δ r (Finset.mem_Icc.mp hr).1
-    rw [hsum1]
-    have hrew : ∀ r ∈ Finset.Icc (2 + Δ) (lenFam F + 1),
-        ellFam F r = ∑ h ∈ Finset.Icc 1 (ellFam F 2), if h ≤ ellFam F r then 1 else 0 := by
-      intro r hr
-      have hbd : ellFam F r ≤ ellFam F 2 := ellFam_antitone hF le_rfl (by have := (Finset.mem_Icc.mp hr).1; omega)
-      rw [Finset.sum_boole, Nat.cast_id]
-      have hflt : (Finset.Icc 1 (ellFam F 2)).filter (fun h => h ≤ ellFam F r) = Finset.Icc 1 (ellFam F r) := by
-        ext h; simp only [Finset.mem_filter, Finset.mem_Icc]; omega
-      rw [hflt, Nat.card_Icc]; omega
-    rw [Finset.sum_congr rfl hrew, Finset.sum_comm]
-    refine Finset.sum_congr rfl (fun h _ => ?_)
-    rw [Finset.sum_boole, Nat.cast_id]
-    have h1 : ∀ r ∈ Finset.Icc 2 (lenFam F + 1), h ≤ ellFam F r ↔ r ≤ layerW F h + 1 := by
-      intro r hr
-      constructor
-      · intro hge
-        have hsub : Finset.Icc 2 r ⊆ (Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k) := by
-          intro x hx; rw [Finset.mem_Icc] at hx
-          exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨hx.1, le_trans hx.2 (Finset.mem_Icc.mp hr).2⟩,
-            le_trans hge (ellFam_antitone hF hx.1 hx.2)⟩
-        have hle := Finset.card_le_card hsub
-        rw [Nat.card_Icc] at hle; change r + 1 - 2 ≤ layerW F h at hle; omega
-      · intro hrle; by_contra hlt; push Not at hlt
-        have hsub : (Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k) ⊆ Finset.Icc 2 (r - 1) := by
-          intro x hx; rcases Finset.mem_filter.mp hx with ⟨hxI, hxe⟩
-          rw [Finset.mem_Icc] at hxI ⊢; refine ⟨hxI.1, ?_⟩
-          by_contra hge; push Not at hge
-          have := ellFam_antitone hF (Finset.mem_Icc.mp hr).1 (by omega : r ≤ x)
-          omega
-        have hle := Finset.card_le_card hsub
-        rw [Nat.card_Icc] at hle; change layerW F h ≤ r - 1 + 1 - 2 at hle
-        have hr2 := (Finset.mem_Icc.mp hr).1; omega
-    have hW_le : layerW F h ≤ lenFam F := by
-      unfold layerW
-      calc _ ≤ (Finset.Icc 2 (lenFam F + 1)).card := Finset.card_filter_le _ _
-        _ = lenFam F := by simp [Nat.card_Icc]
-    have hflt : (Finset.Icc (2 + Δ) (lenFam F + 1)).filter (fun r => h ≤ ellFam F r) =
-        Finset.Icc (2 + Δ) (layerW F h + 1) := by
-      ext r; simp only [Finset.mem_filter, Finset.mem_Icc]
-      constructor
-      · rintro ⟨⟨h1', h2'⟩, hge⟩
-        exact ⟨h1', (h1 r (Finset.mem_Icc.mpr ⟨by omega, h2'⟩)).mp hge⟩
-      · rintro ⟨h1', h2'⟩
-        have hrI : r ∈ Finset.Icc 2 (lenFam F + 1) := Finset.mem_Icc.mpr ⟨by omega, by omega⟩
-        exact ⟨⟨h1', by omega⟩, (h1 r hrI).mpr h2'⟩
-    rw [hflt, Nat.card_Icc]; omega
-  · rw [Finset.not_nonempty_iff_eq_empty] at hF'ne
-    rw [hF'ne, targetLFam_empty]
-    symm; apply Finset.sum_eq_zero
-    intro h hh
-    have h0' : ellFam F (2 + Δ) = 0 := by
-      have hsh : ellFam F' 2 = ellFam F (2 + Δ) := hell_shift Δ 2 le_rfl
-      rw [hF'ne] at hsh; simp [ellFam] at hsh; exact hsh.symm
-    have hW_le : layerW F h ≤ Δ := by
-      unfold layerW
-      have hsub : (Finset.Icc 2 (lenFam F + 1)).filter (fun r => h ≤ ellFam F r) ⊆
-          Finset.Icc 2 (1 + Δ) := by
-        intro r hr; rcases Finset.mem_filter.mp hr with ⟨hrI, hge⟩
-        rw [Finset.mem_Icc] at hrI ⊢; refine ⟨hrI.1, ?_⟩
-        by_contra hgt; push Not at hgt
-        have := ellFam_antitone hF (by omega : 2 ≤ 2 + Δ) (by omega : 2 + Δ ≤ r)
-        have hh1 := (Finset.mem_Icc.mp hh).1; omega
-      have hle := Finset.card_le_card hsub
-      rw [Nat.card_Icc] at hle; omega
-    omega
+        (layerW (shiftFam n m d S k) h - Δ) :=
+  targetLFam_of_shifted_rows (isValidFam_shiftFam hn hm _ _ _) (isValidFam_shiftFam hn hm _ _ _)
+    (ellFam_shiftFam_full_shift hn hm hS Δ)
 
-set_option maxHeartbeats 400000 in
 /-- **Base Case `D = 2` for `shiftFam`** (exact 1-to-1 lift of `base_ell2_eq_three_dkFam`). -/
 theorem base_ell2_eq_three_shiftFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
     {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d k : ℕ}

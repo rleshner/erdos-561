@@ -1,7 +1,6 @@
 module
 
 public import Erdos561.Gap3.Leaf3.Gap3Leaf3ChitNo2TBr2A
-public import Erdos561.Gap3.Leaf3.Gap3Leaf3LayerSlack
 import Erdos561.Gap3.Leaf3.Gap3MixedEndpoints
 import all Erdos561.Gap3.Leaf3.Gap3SingletonLargeRedTransition
 

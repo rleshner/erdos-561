@@ -69,59 +69,6 @@ theorem fitBdry_source_high_blue_length {c : CaseIICtx} {h : ℕ} (w : TrappedWi
   dsimp only [z] at lower
   omega
 
-/-- Complementary component reserves separate the two source forests at both
-anchor heights. This also applies to extractions with several components. -/
-theorem fitBdry_opposite_anchor_counts {c : CaseIICtx} (hk : c.k=0) {j k : ℕ}
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (balance : v.W₁ ≤ w.W₂+c.X.card) :
-    countGe w.a k ≤ v.W₂ ∧ v.W₂+c.X.card+2 ≤ countGe v.b k ∧
-    countGe v.a j ≤ w.W₂ ∧ w.W₂+c.X.card+2 ≤ countGe w.b j := by
-  have bound {d : CaseIICtx} {h : ℕ} (x : TrappedWitness d h) (ox : FitBdryOneFitOverflow x)
-      (dk : d.k=0) {A B : List ℕ} (m : (A,B) ∈ d.F) (long : x.W₁+x.w_star < A.length) :
-      countGe B h ≤ x.W₂ ∧ x.W₂+d.X.card+2 ≤ countGe x.b h := by
-    have pos : 2 ≤ countGe (x.b.drop (x.W₂+d.X.card)) x.v := x.hyv_lo
-    rw [show x.v=h by linarith only [ox.hu1,x.huv],ns_countGe_drop_antitone x.hb.2.2] at pos
-    exact ⟨le_of_not_gt (fun hb => (Nat.not_le_of_lt long)
-      (fitBdry_source_high_blue_length x dk ox.hu1 m hb)),by omega⟩
-  have sw : c.swap.F=c.F.image Prod.swap := shiftFam_swap c.hS
-  have wm : (w.b,w.a) ∈ c.swap.F := sw ▸ mem_image.mpr ⟨_,w.hmem,rfl⟩
-  have vm : (v.b,v.a) ∈ c.F := by
-    have m := v.hmem
-    rw [sw,mem_image] at m
-    obtain ⟨⟨A,B⟩,pq,e⟩ := m
-    obtain ⟨rfl,rfl⟩ := Prod.mk_inj.mp e
-    exact pq
-  have same : w.w_star=v.w_star :=
-    congrArg (fun n : ℕ => n/2) (le_antisymm (p.hK_max _ w.hK) (o.hK_max _ v.hK))
-  have wm' : w.W₁+w.w_star+w.W₂+c.X.card=c.Δ := w.hsumΔ
-  have vm' : v.W₁+v.w_star+v.W₂+c.X.card=c.Δ := v.hsumΔ
-  have wo := o.ht_gt
-  have vo := p.ht_gt
-  change w.w_star+1 ≤ (w.b.drop (w.W₂+c.X.card)).length at wo
-  change v.w_star+1 ≤ (v.b.drop (v.W₂+c.X.card)).length at vo
-  rw [List.length_drop] at wo vo
-  obtain ⟨red,blue⟩ := bound v p hk wm (by omega)
-  exact ⟨red,blue,bound w o hk vm (by omega)⟩
-
-/-- Balanced opposite overflows require two original shifts at least
-`|X|+2` apart, even for an extraction with more than one component. -/
-theorem fitBdry_opposite_shift_gap {c : CaseIICtx} (hk : c.k=0) {j k : ℕ}
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
-    (balance : v.W₁ ≤ w.W₂+c.X.card) :
-    ∃ i ∈ c.S, ∃ t ∈ c.S, t+c.X.card+2 ≤ i := by
-  obtain ⟨i,hi,wa,_⟩ := fitBdry_k0_witness_shift w hk
-  obtain ⟨z,hz,_,vb⟩ := fitBdry_k0_witness_shift v hk
-  change z ∈ c.S.image (fun t => c.d-t) at hz
-  obtain ⟨t,ht,rfl⟩ := mem_image.mp hz
-  change v.b=c.n.drop (c.d-(c.d-t)) at vb
-  rw [Nat.sub_sub_self (c.hS t ht)] at vb
-  obtain ⟨a,b,_⟩ := fitBdry_opposite_anchor_counts hk w v o p balance
-  rw [wa,ns_countGe_drop_antitone c.hn.2.2] at a
-  rw [vb,ns_countGe_drop_antitone c.hn.2.2] at b
-  exact ⟨i,hi,t,ht,by omega⟩
-
 /-- A global count bound on all original pairs above a trapped blue anchor. -/
 theorem fitBdry_source_high_blue_counts {c : CaseIICtx} {h : ℕ} (w : TrappedWitness c h)
     (hk : c.k=0) (hu : w.u=1) {a b : List ℕ} (m : (a,b)∈c.F)
@@ -150,46 +97,5 @@ lemma fitBdry_single_boundary_zero {c : CaseIICtx} {h : ℕ} (top : CaseIITopDat
     le_trans (Nat.pos_of_ne_zero hn) (List.le_sum_of_mem (List.mem_map_of_mem w.hK))
   have := top.hb_pos_Ks2 ge
   omega
-
-private lemma top_below_flat {c : CaseIICtx} {h : ℕ} (w : TrappedWitness c h)
-    (hk : c.k=0) (o : FitBdryOneFitOverflow w) (single : c.Ks.length=1)
-    (flat : w.a'.length=w.w_star) {a b : List ℕ} (m : (a,b)∈c.F)
-    (red : 2 ≤ a[0]'(isValidSeq_length_pos (c.hF_val _ m).1)) :
-    b[0]'(isValidSeq_length_pos (c.hF_val _ m).2) < h := by
-  by_contra! high
-  obtain ⟨z₁,z₂⟩ := fitBdry_single_rest_zero w single
-  have ea := fitBdry_Ea_lt_c w o.hu1 o.hfitA o.hnotZO
-  rw [flat] at ea
-  have none : countGe w.a' 2 = 0 := by
-    have e : countGe w.a' 2 ≤ excessSum w.a' := by
-      simpa only [Nat.reduceSub,Nat.one_mul] using mul_countGe_le_excessSum w.ha' (by decide : 2≤2)
-    omega
-  have va := (c.hF_val _ m).1
-  have vb := (c.hF_val _ m).2
-  have ca := (getElem_ge_iff_lt_countGe va.2.2 (isValidSeq_length_pos va) 2).mp red
-  have cb := (getElem_ge_iff_lt_countGe vb.2.2 (isValidSeq_length_pos vb) h).mp high
-  have bound := fitBdry_source_high_blue_counts w hk o.hu1 m (z₂ ▸ cb) 2
-  rw [flat,none,z₁,Nat.sub_self,Nat.zero_add] at bound
-  exact Nat.not_lt_of_ge bound ca
-
-/-- With one component and both fitting lists of full half-component length, the
-two anchor height bounds exclude the genuine top pair. -/
-theorem fitBdry_double_one_flat_close {c : CaseIICtx} {h r : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c h) (v : TrappedWitness c.swap r)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v) (single : c.Ks.length=1)
-    (aw : w.a'.length=w.w_star) (av : v.a'.length=v.w_star) : c.Goal := by
-  obtain ⟨a,b,m,ha,hb,hs,_⟩ := top.hex_top
-  have ms : (b,a)∈c.swap.F := by
-    rw [show c.swap.F=c.F.image Prod.swap from shiftFam_swap c.hS]
-    exact mem_image.mpr ⟨(a,b),m,rfl⟩
-  have loB := top_below_flat w top.hk0 o single aw m ha
-  have loA := top_below_flat v top.hk0 p single av ms hb
-  have ca := fitBdry_open_anchor_cutoff w top o
-  have cb := fitBdry_open_anchor_cutoff v top.swap p
-  rw [fitBdry_single_boundary_zero top w single,Nat.add_zero] at ca
-  rw [fitBdry_single_boundary_zero top.swap v single,Nat.add_zero] at cb
-  change 2*r ≤ c.D at cb
-  exfalso
-  linarith only [loA,loB,ca,cb,hs]
 
 end Erdos561

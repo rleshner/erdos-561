@@ -60,19 +60,6 @@ theorem fitBdry_double_high_interior {c : CaseIICtx} {j k h U V : ℕ} (top : Ca
   rw [swap_layerW_F,same] at a
   exact a
 
-private lemma single_component_cover {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (single : c.Ks.length=1) (large : 147≤c.D) :
-    ∃ Q : Finset (Fin c.N), 3*Q.card ≤ w.K_star.card ∧
-      ∀ z ∈ w.K_star, z∉Q → 4≤degIn c.G Q z := by
-  have zero := fitBdry_single_boundary_zero top w single
-  change (∑ x ∈ w.K_star, (c.D-degIn c.G w.K_star x))=0 at zero
-  have full (z) (hz : z∈w.K_star) : degIn c.G w.K_star z = c.D := by
-    have le := (fitBdry_K_deg_props c w.hK).1 z hz
-    have rev := sum_eq_zero_iff.mp zero z hz
-    omega
-  obtain ⟨Q,_,size,cover⟩ := fitBdry_four_neighbor_set c.G w.K_star large full
-  exact ⟨Q,size,cover⟩
-
 /-- A pure maximizing endpoint is paid by the hitting number in the original graph. -/
 theorem fitBdry_width_endpoint_or_interior {c : CaseIICtx} {h : ℕ} (top : CaseIITopData c)
     (h2 : 2≤h) :
@@ -108,55 +95,5 @@ theorem fitBdry_width_endpoint_or_interior {c : CaseIICtx} {h : ℕ} (top : Case
     exact Or.inl (W.le.trans (arrows_starForest_v1_le_tauAB va vb (c.hG _ mem) h2
       (up ▸ red) (isValidSeq_length_pos vb)))
   exact Or.inr ⟨A,B,U,V,mem,by omega,by omega,eq,red,blue,width,W⟩
-
-private theorem last_four_credit {c : CaseIICtx} {j : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (single : c.Ks.length=1) (large : 147≤c.D)
-    (interior : ∀ h ∈ Icc (c.D-3) c.D, ∀ A B U V, (A,B)∈c.F →
-      2≤U → 2≤V → U+V=h+1 → 1≤countGe A U → 1≤countGe B V →
-      layerW c.F h = countGe c.n U+countGe c.m V-c.d-1 →
-      4*layerW c.F h ≤ 4*c.X.card+3*w.w_star) :
-    w.w_star ≤ ∑ h ∈ Icc (c.D-3) c.D,(c.Δ+tauAB c.H 0 (h-1)-layerW c.F h) := by
-  let T := Icc (c.D-3) c.D
-  obtain ⟨Q,size,cover⟩ := single_component_cover top w single large
-  obtain ⟨z₁,z₂⟩ := fitBdry_single_rest_zero w single
-  have mass := w.hsumΔ
-  change w.W₁+w.w_star+w.W₂+c.X.card=c.Δ at mass
-  simp only [z₁,z₂,Nat.zero_add,Nat.add_zero] at mass
-  have hge := (c.hcomp w.K_star w.hK).hge
-  have q : 4*Q.card ≤ 3*w.w_star := by rw [w.hK_card] at size hge; omega
-  have per (h) (hh : h ∈ T) : w.w_star ≤ 4*(c.Δ+tauAB c.H 0 (h-1)-layerW c.F h) := by
-    obtain ⟨lo,hi⟩ := mem_Icc.mp hh
-    rcases fitBdry_width_endpoint_or_interior top (show 2≤h by omega) with endpt | ⟨A,B,U,V,m,u,v,eq,red,blue,width,_⟩
-    · have hit := fitBdry_single_pure_tau w single Q cover (show c.D ≤ h-1+4 by omega)
-      rw [tauAB_comm c.H (h-1) 0] at hit
-      have lim := endpt.trans hit
-      omega
-    · have bound := interior h hh A B U V m u v eq red blue width
-      omega
-  have summed := sum_le_sum (s := T) per
-  rw [sum_const,nsmul_eq_mul,←Finset.mul_sum] at summed
-  have card : T.card=4 := by simp only [T,Nat.card_Icc]; omega
-  rw [card] at summed
-  change w.w_star ≤ ∑ h ∈ T, _
-  exact Nat.le_of_mul_le_mul_left summed (by decide)
-
-/-- For a single component of degree at least 147, the last four layers pay opposite
-overflow at every pair of anchors. -/
-theorem fitBdry_double_single_large_degree {c : CaseIICtx} {j k : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (v : TrappedWitness c.swap k)
-    (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v) (single : c.Ks.length=1)
-    (large : 147≤c.D) : c.Goal := by
-  have last := last_four_credit top w single large (fun h hh _ _ U V _ u b eq _ _ width =>
-    fitBdry_double_high_interior top w v o p single (by have := (mem_Icc.mp hh).1; omega) u b eq width)
-  have sub : Icc (c.D-3) c.D ⊆ Icc 2 c.D :=
-    fun h hh => mem_Icc.mpr ⟨(by omega : 2≤c.D-3).trans (mem_Icc.mp hh).1,(mem_Icc.mp hh).2⟩
-  have more := sum_le_sum_of_subset_of_nonneg (f := fun h => c.Δ+tauAB c.H 0 (h-1)-layerW c.F h)
-    sub (fun _ _ _ => Nat.zero_le _)
-  apply fitBdry_double_matching_hitting_budget top w v o p
-  have same : v.w_star=w.w_star := congrArg (fun n : ℕ => n/2)
-    (le_antisymm (o.hK_max _ v.hK) (p.hK_max _ w.hK))
-  simp only [fitBdry_single_boundary_zero top w single,fitBdry_single_boundary_zero top.swap v single,
-    Nat.mul_zero,Nat.zero_sub,Nat.max_zero,same]
-  linarith only [last,more,Nat.zero_le c.Bonus]
 
 end Erdos561

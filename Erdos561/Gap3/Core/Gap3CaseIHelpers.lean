@@ -173,6 +173,53 @@ lemma uncond_forest_bound {N : ℕ} {G : SimpleGraph (Fin N)}
     dsimp only [a', W₁] at ha'_len
     omega
 
+/-- Helper: `countGe a u + countGe b v - 1 ≤ layerW F h` for any `(a, b) ∈ F` and `u + v ≥ h + 1`. -/
+lemma layerW_ge_countGe_add_of_mem {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F)
+    {a b : List ℕ} (hmem : (a, b) ∈ F) {h u v : ℕ} (huv : h + 1 ≤ u + v)
+    (hcu : 1 ≤ countGe a u) (hcv : 1 ≤ countGe b v) :
+    countGe a u + countGe b v - 1 ≤ layerW F h := by
+  have single := layerW_singleton_ge_of_countGe (hF _ hmem).1 (hF _ hmem).2 hcu hcv
+  refine single.trans ((layerW_antitone_h _ (by omega : h ≤ u + v - 1)).trans ?_)
+  have sub : {(a, b)} ⊆ F := Finset.singleton_subset_iff.mpr hmem
+  have len : lenFam {(a,b)} ≤ lenFam F := Finset.sup_mono sub
+  refine Finset.card_le_card (fun i hi => ?_)
+  obtain ⟨range, high⟩ := Finset.mem_filter.mp hi
+  exact Finset.mem_filter.mpr ⟨Finset.Icc_subset_Icc_right (Nat.add_le_add_right len 1) range,
+    high.trans (Finset.sup_mono sub)⟩
+
+/-- An allowed split preserves a supported pair of counts after subtracting the total drop. -/
+lemma layerW_drop_of_split {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d Δ : ℕ} {S T : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d)
+    {a b : List ℕ} (mem : (a, b) ∈ shiftFam n m d S 0)
+    {y h u v : ℕ} (hy : y ∈ T) (hyΔ : y ≤ Δ) (huv : h + 1 ≤ u + v)
+    (red : y < countGe a u) (blue : Δ - y < countGe b v) :
+    countGe a u + countGe b v - 1 ≤ Δ + layerW (shiftFam n m (d + Δ) (finsetAdd S T) 0) h := by
+  obtain ⟨_, x, hx, c, hc, ra, rb⟩ := mem_shiftFam_iff.mp mem
+  obtain rfl : c = 0 := Nat.le_zero.mp hc
+  simp only [dropSeqIter_zero (fun z hz => hn.2.1 z (List.mem_of_mem_drop hz))] at ra
+  simp only [Nat.sub_zero, dropSeqIter_zero (fun z hz => hm.2.1 z (List.mem_of_mem_drop hz))] at rb
+  have source := isValidFam_shiftFam hn hm d S 0 _ mem
+  have ra' := ns_countGe_drop_antitone source.1.2.2 y u
+  have rb' := ns_countGe_drop_antitone source.2.2.2 (Δ - y) v
+  dsimp only at ra' rb'
+  have ne {l : List ℕ} {j t : ℕ} (pos : j < countGe l t) : l.drop j ≠ [] := by
+    apply List.ne_nil_of_length_pos
+    rw [List.length_drop]
+    have bounded : countGe l t ≤ l.length := List.length_filter_le ..
+    omega
+  have moved : (a.drop y, b.drop (Δ - y)) ∈ shiftFam n m (d + Δ) (finsetAdd S T) 0 := by
+    refine mem_shiftFam_iff.mpr ⟨⟨ne red, ne blue⟩, x + y,
+      mem_finsetAdd_iff.mpr ⟨x, hx, y, hy, rfl⟩, 0, le_rfl, ?_, ?_⟩
+    · simp only [ra, List.drop_drop, dropSeqIter_zero (fun z hz => hn.2.1 z (List.mem_of_mem_drop hz))]
+    · have bound := hS x hx
+      simp only [rb, List.drop_drop, Nat.sub_zero,
+        dropSeqIter_zero (fun z hz => hm.2.1 z (List.mem_of_mem_drop hz))]
+      congr 1
+      omega
+  have width := layerW_ge_countGe_add_of_mem (isValidFam_shiftFam hn hm _ _ 0) moved huv
+    (by omega : 1 ≤ countGe (a.drop y) u) (by omega : 1 ≤ countGe (b.drop (Δ-y)) v)
+  omega
+
 /-- Helper: given `Ks_sub` and `y ∈ achievableSet Ks_sub X` with `y < countGe a u` and
 `Δ_sub - y < countGe b v`, proves `countGe a u + countGe b v - 1 ≤ Δ_sub + layerW F_sub h`. -/
 lemma layerW_drop_of_achievable_k0 {N : ℕ} {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
@@ -188,61 +235,35 @@ lemma layerW_drop_of_achievable_k0 {N : ℕ} {n m : List ℕ} (hn : IsValidSeq n
     countGe a u + countGe b v - 1 ≤
       Δ_sub + layerW (shiftFam n m (d + Δ_sub) (finsetAdd S (achievableSet Ks_sub X)) 0) h := by
   intro Δ_sub
-  set F_sub := shiftFam n m (d + Δ_sub) (finsetAdd S (achievableSet Ks_sub X)) 0
-  have hw_eq : (Ks_sub.map (fun K => K.card / 2)).sum = (Ks_sub.map (fun K => (K.card - 1) / 2)).sum := by
-    congr 1; refine List.map_congr_left (fun K hK => by rcases hodd_sub K hK with ⟨w, hw⟩; omega)
-  have hy_le : y ≤ Δ_sub := by have := achievableSet_le_delta hnd_sub hy; omega
-  obtain ⟨_, x0, hx0S, c0, hc0, hx0_a, hx0_b⟩ := mem_shiftFam_iff.mp hmem
-  have hc0z : c0 = 0 := by omega
-  subst hc0z; dsimp only at hx0_a hx0_b
-  rw [dropSeqIter_zero (fun z hz => hn.2.1 z (List.mem_of_mem_drop hz))] at hx0_a
-  rw [Nat.sub_zero, dropSeqIter_zero (fun z hz => hm.2.1 z (List.mem_of_mem_drop hz))] at hx0_b
-  have hx0_le := hS x0 hx0S
-  let a' := n.drop (x0 + y)
-  let b' := m.drop (d + Δ_sub - (x0 + y))
-  have ha'_eq : a' = a.drop y := by dsimp only [a']; rw [hx0_a, List.drop_drop, add_comm]
-  have hb'_eq : b' = b.drop (Δ_sub - y) := by
-    dsimp only [b']; rw [hx0_b, List.drop_drop, show (d - x0) + (Δ_sub - y) = d + Δ_sub - (x0 + y) by omega]
-  have hF_val := isValidFam_shiftFam hn hm d S 0
-  have ha_v : IsValidSeq a := (hF_val _ hmem).1
-  have hb_v : IsValidSeq b := (hF_val _ hmem).2
-  have hca' : countGe a' u = countGe a u - y := by rw [ha'_eq]; exact ns_countGe_drop_antitone ha_v.2.2 y u
-  have hcb' : countGe b' v = countGe b v - (Δ_sub - y) := by rw [hb'_eq]; exact ns_countGe_drop_antitone hb_v.2.2 (Δ_sub - y) v
-  have hca'_le : countGe a' u ≤ a'.length := List.length_filter_le ..
-  have hcb'_le : countGe b' v ≤ b'.length := List.length_filter_le ..
-  have ha'_ne : a' ≠ [] := List.ne_nil_of_length_pos (by omega)
-  have hb'_ne : b' ≠ [] := List.ne_nil_of_length_pos (by omega)
-  have hp_mem : (a', b') ∈ F_sub := mem_shiftFam_iff.mpr ⟨⟨ha'_ne, hb'_ne⟩, x0 + y,
-    mem_finsetAdd_iff.mpr ⟨x0, hx0S, y, hy, rfl⟩, 0, le_rfl,
-    by rw [dropSeqIter_zero (fun z hz => hn.2.1 z (List.mem_of_mem_drop hz))],
-    by rw [Nat.sub_zero, dropSeqIter_zero (fun z hz => hm.2.1 z (List.mem_of_mem_drop hz))]⟩
-  have hFsub_val := isValidFam_shiftFam hn hm (d + Δ_sub) (finsetAdd S (achievableSet Ks_sub X)) 0
-  have hsub : Finset.Icc 2 (countGe a' u + countGe b' v) ⊆
-      (Finset.Icc 2 (lenFam F_sub + 1)).filter (fun k => h ≤ ellFam F_sub k) := by
-    intro k hk; simp only [Finset.mem_Icc, Finset.mem_filter] at hk ⊢
-    have hlen_le : a'.length + b'.length - 1 ≤ lenFam F_sub :=
-      Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp_mem
-    refine ⟨⟨hk.1, by omega⟩, ?_⟩
-    have hle_ell : ellPair a' b' k ≤ ellFam F_sub k :=
-      Finset.le_sup (f := fun q : List ℕ × List ℕ => ellPair q.1 q.2 k) hp_mem
-    let i_val := min (k - 2) (countGe a' u - 1)
-    let j_val := k - 2 - i_val
-    have hi_a : i_val < a'.length := by omega
-    have hj_b : j_val < b'.length := by omega
-    have ha_i : u ≤ a'[i_val]'hi_a := (getElem_ge_iff_lt_countGe (hFsub_val _ hp_mem).1.2.2 hi_a u).mpr (by
-      dsimp only; omega)
-    have hb_j : v ≤ b'[j_val]'hj_b := (getElem_ge_iff_lt_countGe (hFsub_val _ hp_mem).2.2.2 hj_b v).mpr (by
-      dsimp only; omega)
-    have hmem_k : ((⟨i_val, hi_a⟩ : Fin a'.length), (⟨j_val, hj_b⟩ : Fin b'.length)) ∈
-        (Finset.univ : Finset (Fin a'.length × Fin b'.length)).filter (fun q => q.1.val + 1 + (q.2.val + 1) = k) :=
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp only; omega⟩
-    have hsup := Finset.le_sup (f := fun q : Fin a'.length × Fin b'.length => a'[q.1] + b'[q.2] - 1) hmem_k
-    change a'[i_val]'hi_a + b'[j_val]'hj_b - 1 ≤ ellPair a' b' k at hsup
-    omega
-  have hle := Finset.card_le_card hsub
-  rw [Nat.card_Icc] at hle
-  change countGe a' u + countGe b' v + 1 - 2 ≤ layerW F_sub h at hle
-  omega
+  have same : (Ks_sub.map (fun K => K.card / 2)).sum = (Ks_sub.map (fun K => (K.card - 1) / 2)).sum := by
+    congr 1
+    exact List.map_congr_left (fun K hK => by rcases hodd_sub K hK with ⟨w, hw⟩; omega)
+  have bounded := achievableSet_le_delta hnd_sub hy
+  rw [same] at bounded
+  exact layerW_drop_of_split hn hm hS hmem hy bounded huv hcu hcv
+
+lemma targetLFam_le_of_subset {F₁ F₂ : Finset (List ℕ × List ℕ)} (hsub : F₁ ⊆ F₂) :
+    targetLFam F₁ ≤ targetLFam F₂ := by
+  have bound : lenFam F₁ + 1 ≤ lenFam F₂ + 1 := Nat.add_le_add_right (Finset.sup_mono hsub) 1
+  rw [targetLFam_eq_sum_of_ge bound]
+  exact Finset.sum_le_sum (fun _ _ => Finset.sup_mono hsub)
+
+/-- Every positive extraction from a nonempty shifted family strictly decreases its target. -/
+lemma targetLFam_lt_of_shift {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d k Δ : ℕ} {S T : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) (allowed : ∀ y ∈ T, y ≤ Δ)
+    (nonempty : (shiftFam n m d S k).Nonempty) (positive : 1 ≤ Δ) :
+    targetLFam (shiftFam n m (d + Δ) (finsetAdd S T) k) < targetLFam (shiftFam n m d S k) := by
+  have sub : finsetAdd S T ⊆ finsetAdd S (Finset.range (Δ + 1)) := by
+    intro z hz
+    obtain ⟨x, hx, y, hy, rfl⟩ := mem_finsetAdd_iff.mp hz
+    exact mem_finsetAdd_iff.mpr ⟨x, hx, y, Finset.mem_range.mpr (Nat.lt_succ_of_le (allowed y hy)), rfl⟩
+  refine lt_of_le_of_lt (targetLFam_le_of_subset (shiftFam_mono_S sub)) ?_
+  have valid := isValidFam_shiftFam hn hm d S k
+  have pos := targetLFam_pos_of_nonempty valid nonempty
+  rw [targetLFam_shiftFam_full_shift hn hm d k hS Δ, targetLFam_eq_sum_layerW valid]
+  rw [targetLFam_eq_sum_layerW valid] at pos
+  obtain ⟨h, hh, high⟩ := (Finset.sum_pos_iff_of_nonneg (fun _ _ => Nat.zero_le _)).mp pos
+  exact Finset.sum_lt_sum (fun i _ => Nat.sub_le _ _) ⟨h, hh, by omega⟩
 
 /-- Strict drop `targetLFam F_sub < targetLFam F` for `k = 0` whenever `1 ≤ Δ_sub` and `F.Nonempty`. -/
 lemma targetLFam_sub_lt_k0 {N : ℕ} {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
@@ -255,58 +276,11 @@ lemma targetLFam_sub_lt_k0 {N : ℕ} {n m : List ℕ} (hn : IsValidSeq n) (hm : 
     targetLFam (shiftFam n m (d + Δ_sub) (finsetAdd S (achievableSet Ks_sub X)) 0) <
       targetLFam (shiftFam n m d S 0) := by
   intro Δ_sub
-  set F := shiftFam n m d S 0
-  set F_sub := shiftFam n m (d + Δ_sub) (finsetAdd S (achievableSet Ks_sub X)) 0
-  have hw_eq : (Ks_sub.map (fun K => K.card / 2)).sum = (Ks_sub.map (fun K => (K.card - 1) / 2)).sum := by
-    congr 1; refine List.map_congr_left (fun K hK => by rcases hodd_sub K hK with ⟨w, hw⟩; omega)
-  have hsub_full : F_sub ⊆ shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0 :=
-    shiftFam_mono_S (fun z hz => by
-      rcases mem_finsetAdd_iff.mp hz with ⟨x, hx, w, hw, rfl⟩
-      have hw_le := achievableSet_le_delta hnd_sub hw
-      exact mem_finsetAdd_iff.mpr ⟨x, hx, w, Finset.mem_range.mpr (by omega), rfl⟩)
-  have hle_full : targetLFam F_sub ≤
-      targetLFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) := by
-    have hlen_le : lenFam F_sub ≤ lenFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) :=
-      Finset.sup_mono hsub_full
-    have hell_le : ∀ k, ellFam F_sub k ≤
-        ellFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) k :=
-      fun k => Finset.sup_mono hsub_full
-    unfold targetLFam
-    calc ∑ k ∈ Finset.Icc 2 (lenFam F_sub + 1), ellFam F_sub k
-        ≤ ∑ k ∈ Finset.Icc 2 (lenFam F_sub + 1),
-            ellFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) k :=
-          Finset.sum_le_sum (fun k _ => hell_le k)
-      _ ≤ ∑ k ∈ Finset.Icc 2 (lenFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) + 1),
-            ellFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) k :=
-          Finset.sum_le_sum_of_subset (fun k hk => Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hk).1, by
-            have := (Finset.mem_Icc.mp hk).2; omega⟩)
-  have hfull_eq := targetLFam_shiftFam_full_shift hn hm d 0 hS Δ_sub
-  have hF_val := isValidFam_shiftFam hn hm d S 0
-  have hell_pos : 1 ≤ ellFam F 2 := by
-    obtain ⟨p, hp⟩ := hFne
-    have h1 := isValidSeq_length_pos (hF_val p hp).1; have h2 := isValidSeq_length_pos (hF_val p hp).2
-    have hle := Finset.le_sup (f := fun q : List ℕ × List ℕ => ellPair q.1 q.2 2) hp
-    have hm0 : ((⟨0, h1⟩ : Fin p.1.length), (⟨0, h2⟩ : Fin p.2.length)) ∈
-        (Finset.univ : Finset (Fin p.1.length × Fin p.2.length)).filter (fun q => q.1.val + 1 + (q.2.val + 1) = 2) :=
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩
-    have hs := Finset.le_sup (f := fun q : Fin p.1.length × Fin p.2.length => p.1[q.1] + p.2[q.2] - 1) hm0
-    have hp1 := isValidSeq_pos (hF_val p hp).1 ⟨0, h1⟩; have hp2 := isValidSeq_pos (hF_val p hp).2 ⟨0, h2⟩
-    change p.1[(⟨0, h1⟩ : Fin p.1.length)] + p.2[(⟨0, h2⟩ : Fin p.2.length)] - 1 ≤ ellPair p.1 p.2 2 at hs
-    change ellPair p.1 p.2 2 ≤ ellFam F 2 at hle; omega
-  have hLF_eq : targetLFam F = ∑ h ∈ Finset.Icc 1 (ellFam F 2), layerW F h :=
-    targetLFam_eq_sum_layerW hF_val
-  have hW1_pos : 1 ≤ layerW F 1 := by
-    obtain ⟨p, hp⟩ := hFne
-    have h1 := isValidSeq_length_pos (hF_val p hp).1; have h2 := isValidSeq_length_pos (hF_val p hp).2
-    have hlen := Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp
-    change p.1.length + p.2.length - 1 ≤ lenFam F at hlen
-    exact Finset.card_pos.mpr ⟨2, Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨le_rfl, by omega⟩, by omega⟩⟩
-  have hstrict : ∑ h ∈ Finset.Icc 1 (ellFam F 2), (layerW F h - Δ_sub) < ∑ h ∈ Finset.Icc 1 (ellFam F 2), layerW F h :=
-    Finset.sum_lt_sum (fun h _ => Nat.sub_le _ _) ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, hell_pos⟩, by omega⟩
-  dsimp only [F] at hLF_eq hstrict ⊢
-  change targetLFam (shiftFam n m (d + Δ_sub) (finsetAdd S (Finset.range (Δ_sub + 1))) 0) =
-    ∑ h ∈ Finset.Icc 1 (ellFam (shiftFam n m d S 0) 2), (layerW (shiftFam n m d S 0) h - Δ_sub) at hfull_eq
-  omega
+  refine targetLFam_lt_of_shift hn hm hS (fun y hy => ?_) hFne hDelta_pos
+  have same : (Ks_sub.map (fun K => K.card / 2)).sum = (Ks_sub.map (fun K => (K.card - 1) / 2)).sum := by
+    congr 1
+    exact List.map_congr_left (fun K hK => by rcases hodd_sub K hK with ⟨w, hw⟩; omega)
+  simpa only [same] using achievableSet_le_delta hnd_sub hy
 
 /-- **`D = 3` `S_drop` Dichotomy (`W_4 ≥ 2`)**:
 Either there exists `Ks_sub ⊆ Ks` closing by selective-dropping IH (for `C = ∅`, `B = ∅` or `B = {2}`
@@ -431,5 +405,38 @@ lemma d3_sdrop_dichotomy {N : ℕ} {G : SimpleGraph (Fin N)}
         have hcb' : W₂ + X.card < cb2 := hcb_pos hB2
         omega
     · right; omega
+
+/-- **Layer-`h` Achiever Extraction (`layerW_achieved_pair_k0`)**:
+For any `shiftFam n m d S 0` and `h ≥ 1` with `1 ≤ layerW F h`, there exist `x ∈ S` and
+`u, v ≥ 1` with `u + v = h + 1`, `1 ≤ countGe (n.drop x) u`, `1 ≤ countGe (m.drop (d - x)) v`,
+and `layerW F h = countGe (n.drop x) u + countGe (m.drop (d - x)) v - 1` (with `(n.drop x, m.drop (d - x)) ∈ F`). -/
+theorem layerW_achieved_pair_k0 {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d : ℕ} {S : Finset ℕ} {h : ℕ} (hh : 1 ≤ h)
+    (hpos : 1 ≤ layerW (shiftFam n m d S 0) h) :
+    ∃ x ∈ S, ∃ u v : ℕ,
+      (n.drop x, m.drop (d - x)) ∈ shiftFam n m d S 0 ∧
+      1 ≤ u ∧ 1 ≤ v ∧ u + v = h + 1 ∧
+      1 ≤ countGe (n.drop x) u ∧ 1 ≤ countGe (m.drop (d - x)) v ∧
+      layerW (shiftFam n m d S 0) h ≤ countGe (n.drop x) u + countGe (m.drop (d - x)) v - 1 := by
+  let F := shiftFam n m d S 0
+  have valid : IsValidFam F := isValidFam_shiftFam hn hm d S 0
+  have nonempty : F.Nonempty := by
+    by_contra! empty
+    change 1 ≤ layerW F h at hpos
+    rw [empty] at hpos
+    simp [layerW, lenFam] at hpos
+  obtain ⟨⟨a,b⟩,mem,maximum⟩ := Finset.exists_mem_eq_sup F nonempty
+    (fun q => layerW ({q} : Finset (List ℕ × List ℕ)) h)
+  have width := (layerW_eq_sup_singleton valid h hh).trans maximum
+  obtain ⟨u,v,hu,hv,level,red,blue,count⟩ :=
+    layerW_singleton_achieved (valid _ mem).1 (valid _ mem).2 hh (width ▸ hpos)
+  obtain ⟨_,x,hx,i,hi,ra,rb⟩ := mem_shiftFam_iff.mp mem
+  have zero : i=0 := by omega
+  subst i
+  simp only [dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))] at ra
+  simp only [Nat.sub_zero, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))] at rb
+  subst a
+  subst b
+  exact ⟨x,hx,u,v,mem,hu,hv,level,red,blue,(width.trans count).le⟩
 
 end Erdos561

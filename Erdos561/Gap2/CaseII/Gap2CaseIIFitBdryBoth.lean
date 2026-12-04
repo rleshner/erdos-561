@@ -366,37 +366,7 @@ theorem fitBdry_k0_bothFit_sum_le_of_D_ne_mid {ctx : CaseIICtx} {h₀ : ℕ} (w 
     have hSb_eq : Sb + t = excessSum w.b' + 2 * t := by have := list_sum_eq_len_add_excessSum w.hb'; omega
     have hs_le : s ≤ w.w_star := by omega
     have ht_le : t ≤ w.w_star := by omega
-    have hdeg_in : ∀ x ∈ w.K_star, 4 ≤ degIn ctx.G w.K_star x := fun x hx => by
-      have hcov := ctx.hcomp w.K_star w.hK
-      have hKb := smallBdryComp_bounds ctx.hD5 ctx.hα3 hcov
-      have hdeg_eq : degIn ctx.G w.K_star x + (delIntEdgesList ctx.G ctx.Ks).degree x = ctx.G.degree x := by
-        have hdisj_nb : Disjoint (w.K_star.filter (fun y => ctx.G.Adj x y))
-            ((delIntEdgesList ctx.G ctx.Ks).neighborFinset x) := by
-          rw [Finset.disjoint_left]; intro y hy1 hy2
-          have hadj := (delIntEdgesList_adj_iff ctx.G ctx.Ks x y).mp ((mem_neighborFinset ..).mp hy2)
-          exact hadj.2 w.K_star w.hK ⟨hx, (Finset.mem_filter.mp hy1).1⟩
-        have hunion : w.K_star.filter (fun y => ctx.G.Adj x y) ∪
-            (delIntEdgesList ctx.G ctx.Ks).neighborFinset x = ctx.G.neighborFinset x := by
-          ext y; simp only [Finset.mem_union, Finset.mem_filter, mem_neighborFinset, delIntEdgesList_adj_iff]
-          constructor
-          · rintro (⟨_, h⟩ | ⟨h, _⟩) <;> exact h
-          · intro hG
-            by_cases hyK : y ∈ w.K_star
-            · exact Or.inl ⟨hyK, hG⟩
-            · refine Or.inr ⟨hG, fun K hKm ⟨hxK, hyK'⟩ => ?_⟩
-              by_cases hKe : K = w.K_star
-              · exact hyK (hKe ▸ hyK')
-              · exact Finset.disjoint_left.mp (ctx.hdisj.forall hKm w.hK hKe) hxK hx
-        have hc := Finset.card_union_of_disjoint hdisj_nb
-        rw [hunion, ctx.G.card_neighborFinset_eq_degree, (delIntEdgesList ctx.G ctx.Ks).card_neighborFinset_eq_degree] at hc
-        exact hc.symm
-      have hbd_le : (delIntEdgesList ctx.G ctx.Ks).degree x ≤ w.b_star :=
-        le_trans (Finset.single_le_sum (f := fun v => (delIntEdgesList ctx.G ctx.Ks).degree v)
-          (fun _ _ => Nat.zero_le _) hx) w.hbstar_deg
-      have hGx : ctx.G.degree x = ctx.D := hcov.hdeg_G x hx
-      dsimp only [TrappedWitness.b_star] at hbd_le
-      have h3b : 3 * bdryDef ctx.G ctx.D w.K_star < ctx.D := hKb.1
-      omega
+    have hdeg_in := (fitBdry_K_deg_props ctx w.hK).2.1
     have hD_no_bdry : ∀ u0 v0 : ℕ, 1 ≤ u0 → 1 ≤ v0 → u0 + v0 = ctx.D + 1 →
         layerW ctx.F ctx.D + w.w_star + 1 ≤ ctx.Δ + countGe w.a' u0 + countGe w.b' v0 →
         2 ≤ u0 ∧ 2 ≤ v0 := fun u0 v0 hu1 hv1 huv hle => by

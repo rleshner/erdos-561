@@ -71,20 +71,17 @@ private lemma bdryDef_eq_crossEdges_add {N M : ℕ} (G : SimpleGraph (Fin N))
   unfold bdryDef
   rw [Finset.sum_congr rfl hpt, Finset.sum_add_distrib, ← card_crossEdges_eq_sum, ← card_crossEdges_eq_sum]
 
-/-- **Universal Even-`M` Odd-Odd Component Extraction**:
-For even `M = α + β` (`Odd α, Odd β, 1 ≤ α ≤ β`, `Δ(G) ≤ M`, `¬ HasABColoring G α β`),
-extracts pairwise disjoint `Ks` with
-`(inducedOn G K).edgeSet.ncard = M * (K.card / 2) + (M - bdryDef G M K) / 2` and
-`M * (tauAB G α β - 1) ≤ 2 * (Ks.map (fun K => (M - bdryDef G M K) / 2)).sum`. -/
-theorem exists_ab_evenM_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
-    (hM_even : Even M) (hα1 : 1 ≤ α) (hα_le_β : α ≤ β) (hsum : α + β = M)
+/-- Extract the deficient components after orienting the two color bounds.
+The parity assumption excludes edges from a deficient component into the second barrier set. -/
+theorem exists_ab_oriented_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
+    (hα1 : 1 ≤ α) (hβ1 : 1 ≤ β) (hsum : α + β = M)
+    (orientation : (Odd M ∧ Even β) ∨ (Even M ∧ α ≤ β))
     (hdeg : ∀ v : Fin N, G.degree v ≤ M)
     (hnoCol : ¬ HasABColoring G α β) :
     ∃ Ks : List (Finset (Fin N)),
       Ks.Nodup ∧ Ks.Pairwise Disjoint ∧
       (∀ K ∈ Ks, (inducedOn G K).edgeSet.ncard = M * (K.card / 2) + (M - bdryDef G M K) / 2) ∧
       M * (tauAB G α β - 1) ≤ 2 * (Ks.map (fun K => (M - bdryDef G M K) / 2)).sum := by
-  have hβ1 : 1 ≤ β := by omega
   obtain ⟨S, T, Cs, hST, hCs_sub, _, hCs_disj, hCs_comp, hCs_deg, _, hCs_par, hdef_ub⟩ :=
     lovasz_ab_factor_criterion_deficiency N G α β hα1 hβ1 (by rw [hsum]; exact hdeg) hnoCol
   obtain ⟨A, htau_A⟩ := tauAB_le_gadget_deficiency G α β (by rw [hsum]; exact hdeg)
@@ -138,53 +135,43 @@ theorem exists_ab_evenM_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
         _ = M * C.card := by simp [mul_comm]
     omega
   have hQ_props : ∀ C ∈ Qs,
-      (crossEdges G C T).card = 0 ∧ Odd C.card ∧ Even (bdryDef G M C) ∧
+      (crossEdges G C T).card = 0 ∧ 2 * ((M - bdryDef G M C) / 2) = M - bdryDef G M C ∧
       bdryDef G M C = (crossEdges G C S).card ∧
       (inducedOn G C).edgeSet.ncard = M * (C.card / 2) + (M - bdryDef G M C) / 2 := by
     intro C hCQ
     have ⟨hC, hlt⟩ := Finset.mem_filter.mp hCQ
     have hb_eq := hbdry_eq C hC
     have hhC := hhand_C C hC
-    have hb_even : Even (bdryDef G M C) := by
-      rcases hM_even with ⟨k, hk⟩
-      have hMC : M * C.card = 2 * (k * C.card) := by rw [hk]; ring
-      exact ⟨k * C.card - (inducedOn G C).edgeSet.ncard, by omega⟩
+    obtain ⟨r, hr⟩ := hCs_par C hC
     have heT0 : (crossEdges G C T).card = 0 := by
       by_contra hne
-      have heT1 : 1 ≤ (crossEdges G C T).card := by omega
-      by_cases heS : 1 ≤ (crossEdges G C S).card
-      · have : α + β ≤ α * (crossEdges G C S).card + β * (crossEdges G C T).card := by nlinarith
+      have bound := Nat.le_mul_of_pos_right β (by omega : 0 < (crossEdges G C T).card)
+      have heS0 : (crossEdges G C S).card = 0 := by
+        by_contra hS
+        have := Nat.le_mul_of_pos_right α (by omega : 0 < (crossEdges G C S).card)
         omega
-      · have heS0 : (crossEdges G C S).card = 0 := by omega
-        have heT_even : Even (crossEdges G C T).card := by rwa [hb_eq, heS0, zero_add] at hb_even
-        rcases heT_even with ⟨r, hr⟩
-        have hr1 : 1 ≤ r := by omega
-        have : 2 * β ≤ β * (crossEdges G C T).card := by nlinarith
+      rcases orientation with ⟨_, p, hp⟩ | ⟨⟨k, hk⟩, order⟩
+      · have hβC : β * C.card = 2 * (p * C.card) := by rw [hp]; ring
+        omega
+      · have hMC : M * C.card = 2 * (k * C.card) := by rw [hk]; ring
+        have hT2 : 2 ≤ (crossEdges G C T).card := by omega
+        have := Nat.mul_le_mul_left β hT2
         omega
     have hb_eqS : bdryDef G M C = (crossEdges G C S).card := by omega
     have hC_odd : Odd C.card := by
-      have hpar := hCs_par C hC
-      rw [← hb_eqS] at hpar
-      rcases hb_even with ⟨r, hr⟩
-      by_contra hnot
-      have hCe : Even C.card := Nat.not_odd_iff_even.mp hnot
-      rcases hCe with ⟨q, hq⟩
-      rcases hpar with ⟨t, ht⟩
-      have hβq : β * C.card = 2 * (β * q) := by rw [hq]; ring
+      by_contra even
+      obtain ⟨q, hq⟩ := Nat.not_odd_iff_even.mp even
+      have hMCard : M * C.card = 2 * (M * q) := by rw [hq]; ring
+      have hβCard : β * C.card = 2 * (β * q) := by rw [hq]; ring
       omega
-    refine ⟨heT0, hC_odd, hb_even, hb_eqS, ?_⟩
-    rcases hC_odd with ⟨q, hq⟩
-    rcases hM_even with ⟨k, hk⟩
-    rcases hb_even with ⟨r, hr⟩
-    have hleM : bdryDef G M C ≤ M := by
-      have h1 : bdryDef G M C ≤ α * bdryDef G M C := Nat.le_mul_of_pos_left _ (by omega)
-      have h2 : α * bdryDef G M C < M := by rw [hb_eqS]; omega
-      omega
-    have hdiv1 : C.card / 2 = q := by omega
-    have hdiv2 : (M - bdryDef G M C) / 2 = k - r := by omega
-    rw [hdiv1, hdiv2]
-    have hmul : M * C.card = 2 * (M * q) + 2 * k := by rw [hq, hk]; ring
-    omega
+    obtain ⟨q, hq⟩ := hC_odd
+    have hMCard : M * C.card = 2 * (M * q) + M := by rw [hq]; ring
+    have hsmall := Nat.le_mul_of_pos_right (bdryDef G M C) hα1
+    rw [Nat.mul_comm] at hsmall
+    have hbound : bdryDef G M C ≤ M := by rw [← hb_eqS] at hlt; omega
+    have hhalf : C.card / 2 = q := by omega
+    rw [hhalf]
+    exact ⟨heT0, by omega, hb_eqS, by omega⟩
   have hsum_Z : (M : ℤ) * ((Cs.card : ℤ) - lovaszA G α β S T) ≤
       2 * (∑ C ∈ Qs, ((M - bdryDef G M C) / 2 : ℕ) : ℕ) := by
     have hcomb_Z : ((∑ C ∈ Cs, (α * (crossEdges G C S).card + β * (crossEdges G C T).card) : ℕ) : ℤ) ≤
@@ -217,13 +204,13 @@ theorem exists_ab_evenM_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
         ((M : ℤ) - ((α * (crossEdges G C S).card + β * (crossEdges G C T).card : ℕ) : ℤ)) ≤
         ∑ C ∈ Qs, (2 * ((M - bdryDef G M C) / 2 : ℕ) : ℤ) := by
       refine Finset.sum_le_sum (fun C hCQ => ?_)
-      obtain ⟨heT0, _, hb_even, hb_eqS, _⟩ := hQ_props C hCQ
+      obtain ⟨heT0, hhalf, hb_eqS, _⟩ := hQ_props C hCQ
       have hlt := (Finset.mem_filter.mp hCQ).2
       have hle_nat : M - (α * (crossEdges G C S).card + β * (crossEdges G C T).card) ≤
           2 * ((M - bdryDef G M C) / 2) := by
         rw [heT0, mul_zero, add_zero, ← hb_eqS]
         have h1 : bdryDef G M C ≤ α * bdryDef G M C := Nat.le_mul_of_pos_left _ (by omega)
-        rcases hM_even with ⟨k, hk⟩; rcases hb_even with ⟨r, hr⟩; omega
+        omega
       have hle_Z : ((M - (α * (crossEdges G C S).card + β * (crossEdges G C T).card) : ℕ) : ℤ) ≤
           (2 * ((M - bdryDef G M C) / 2 : ℕ) : ℤ) := by exact_mod_cast hle_nat
       have hsub_Z : (M : ℤ) - ((α * (crossEdges G C S).card + β * (crossEdges G C T).card : ℕ) : ℤ) =
@@ -239,7 +226,7 @@ theorem exists_ab_evenM_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
     exact hCs_disj (Finset.mem_filter.mp (Finset.mem_toList.mp hK₁)).1
       (Finset.mem_filter.mp (Finset.mem_toList.mp hK₂)).1 hne
   · intro K hK
-    exact (hQ_props K (Finset.mem_toList.mp hK)).2.2.2.2
+    exact (hQ_props K (Finset.mem_toList.mp hK)).2.2.2
   · have hmap : (Qs.toList.map (fun K => (M - bdryDef G M K) / 2)).sum =
         ∑ K ∈ Qs, (M - bdryDef G M K) / 2 := by
       rw [← Multiset.sum_coe, ← Multiset.map_coe, Finset.coe_toList]; rfl
@@ -256,6 +243,21 @@ theorem exists_ab_evenM_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
           mul_le_mul_of_nonneg_left (by linarith only [htau_def]) hM0
         linarith only [h2, hsum_Z]
     exact_mod_cast hZ
+
+/-- **Universal Even-`M` Odd-Odd Component Extraction**:
+For even `M = α + β` (`Odd α, Odd β, 1 ≤ α ≤ β`, `Δ(G) ≤ M`, `¬ HasABColoring G α β`),
+extracts pairwise disjoint `Ks` with
+`(inducedOn G K).edgeSet.ncard = M * (K.card / 2) + (M - bdryDef G M K) / 2` and
+`M * (tauAB G α β - 1) ≤ 2 * (Ks.map (fun K => (M - bdryDef G M K) / 2)).sum`. -/
+theorem exists_ab_evenM_comps {N M α β : ℕ} {G : SimpleGraph (Fin N)}
+    (hM_even : Even M) (hα1 : 1 ≤ α) (hα_le_β : α ≤ β) (hsum : α + β = M)
+    (hdeg : ∀ v : Fin N, G.degree v ≤ M)
+    (hnoCol : ¬ HasABColoring G α β) :
+    ∃ Ks : List (Finset (Fin N)),
+      Ks.Nodup ∧ Ks.Pairwise Disjoint ∧
+      (∀ K ∈ Ks, (inducedOn G K).edgeSet.ncard = M * (K.card / 2) + (M - bdryDef G M K) / 2) ∧
+      M * (tauAB G α β - 1) ≤ 2 * (Ks.map (fun K => (M - bdryDef G M K) / 2)).sum :=
+  exists_ab_oriented_comps hα1 (hα1.trans hα_le_β) hsum (Or.inr ⟨hM_even, hα_le_β⟩) hdeg hnoCol
 
 end
 

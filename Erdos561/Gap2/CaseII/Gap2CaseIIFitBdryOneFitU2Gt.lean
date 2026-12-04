@@ -324,50 +324,6 @@ lemma fitBdry_z_w_and_Fblue_active {ctx : CaseIICtx} (hk0 : ctx.k = 0) {h₀ : �
     omega
   exact ⟨z_w, hz_mem, ha'_eq, hb'_eq, hmt, by omega⟩
 
-/-- Lower bound on `layerW (ctx.F_blue w.K_star) h` from `(U, V)` at `z_w` when `1 ≤ countGe w.a' U`
-and `gap2Q w.w_star w.b_star V < countGe w.b' V` (`2 ≤ V`). -/
-lemma fitBdry_Fblue_ge_of_UV_gt {ctx : CaseIICtx} (hk0 : ctx.k = 0) {h₀ : ℕ}
-    (w : TrappedWitness ctx h₀) {z_w : ℕ} (hz_mem : z_w ∈ ctx.S_rest w.K_star)
-    (ha'_eq : ∀ U, countGe w.a' U = countGe ctx.n U - z_w)
-    (hb'_eq : ∀ V, countGe w.b' V = countGe ctx.m V - (ctx.d + ctx.Δ_rest w.K_star - z_w))
-    (hmt : 1 ≤ exactRemQKCount ctx.m (w.K_star.card / 2) (bdryDef ctx.G ctx.D w.K_star) ctx.k 1)
-    {h U V : ℕ} (hh : 1 ≤ h) (hU1 : 1 ≤ U) (hV2 : 2 ≤ V) (hUV : U + V = h + 1)
-    (hxU : 1 ≤ countGe w.a' U) (hyV : gap2Q w.w_star w.b_star V < countGe w.b' V) :
-    countGe w.a' U + countGe w.b' V - gap2Q w.w_star w.b_star V - 1 ≤
-      layerW (ctx.F_blue w.K_star) h := by
-  have hred : z_w < countGe ctx.n U := by have := ha'_eq U; omega
-  have hVhd : V ≤ ctx.m.headD 0 := by
-    by_contra hlt; push Not at hlt
-    have h0 : countGe ctx.m V = 0 := by
-      rw [countGe_eq_card_fin, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-      intro i _
-      have hi0 : ctx.m[i] ≤ ctx.m[0]'(isValidSeq_length_pos ctx.hm) :=
-        isValidSeq_antitone ctx.hm
-          (show (⟨0, isValidSeq_length_pos ctx.hm⟩ : Fin ctx.m.length) ≤ i from Fin.mk_le_mk.mpr (Nat.zero_le _))
-      have hhd : ctx.m.headD 0 = ctx.m[0]'(isValidSeq_length_pos ctx.hm) := by
-        rw [List.headD_eq_head?, List.head?_eq_getElem?,
-          List.getElem?_eq_getElem (isValidSeq_length_pos ctx.hm)]
-        rfl
-      omega
-    have := hb'_eq V; omega
-  have hsub := exactRemQKCount_ge_sub ctx.m (w.K_star.card / 2) (bdryDef ctx.G ctx.D w.K_star) ctx.k le_rfl hVhd
-  have hnotle : ¬ V ≤ ctx.k := by omega
-  have hVk : V - ctx.k = V := by omega
-  rw [if_neg hnotle, hVk] at hsub
-  have hmin_le : min (w.K_star.card / 2) (gap2Q (w.K_star.card / 2) (bdryDef ctx.G ctx.D w.K_star) V) ≤
-      gap2Q w.w_star w.b_star V := Nat.min_le_right ..
-  have hblue : ctx.d + ctx.Δ_rest w.K_star - z_w <
-      exactRemQKCount ctx.m (w.K_star.card / 2) (bdryDef ctx.G ctx.D w.K_star) ctx.k V := by
-    have := hb'_eq V; omega
-  have hge := layerW_shiftFam_ge_of_UV (k := ctx.k) (h := h) (U := U) (V := V)
-    ctx.hn (isValidSeq_exactRemQK _ _ _ _ hmt)
-    (ctx.hS_rest w.K_star) hz_mem hh hU1 (by omega) (by omega) hred
-    (by rw [countGe_exactRemQK _ _ _ _ (by omega)]; exact hblue)
-  rw [countGe_exactRemQK _ _ _ _ (by omega)] at hge
-  have h1 := ha'_eq U; have h2 := hb'_eq V; have hle := ctx.hS_rest w.K_star z_w hz_mem
-  change _ ≤ layerW (ctx.F_blue w.K_star) h at hge
-  omega
-
 /-- Whenever `1 ≤ countGe w.a' 2` and `w.w_star + 1 ≤ w.b'.length`, coloring `w.Ks₁`, ALL edges of
 `H₀ := deleteVertsEdges ctx.H Z` (degree `≤ 1`), and `min (countGe w.a' 2 - 1) Z.card` vertices of
 `Z` Red prevents any Red `starForestL w.a`, forcing a Blue `starForestL w.b` with `S_e = ∅` and

@@ -1,7 +1,8 @@
 module
 
 public import Erdos561.Gap3.Core.Gap3CaseIICChitTMain
-public import Erdos561.Gap3.Leaf2.Gap3Leaf2RegimeII
+public import Erdos561.Gap3.Leaf2.Gap3Leaf2
+public import Erdos561.Gap3.Leaf2.Gap3Leaf2RegimeI
 
 @[expose] public section
 

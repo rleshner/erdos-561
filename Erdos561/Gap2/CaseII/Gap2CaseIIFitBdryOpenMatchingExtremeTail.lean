@@ -184,13 +184,4 @@ theorem fitBdry_extreme_slice_before {c : CaseIICtx} {j h : ℕ} (top : CaseIITo
   have trunc (x y : ℕ) : x ≤ x-y+y := by omega
   linarith only [bound,z.hgt,trunc (countGe w.b' h) (w.w_star+1-w.a'.length)]
 
-/-- A height-three anchor cannot occur in the single-component extreme residual. -/
-theorem fitBdry_extreme_three_close {c : CaseIICtx} {j h : ℕ} (top : CaseIITopData c)
-    (w : TrappedWitness c j) (o : FitBdryOneFitOverflow w) (single : c.Ks.length=1)
-    (hj : j=3) (large : w.w_star+2≤countGe w.b' 2)
-    (hno : ∀ k ∈ c.T, ¬IsZOCovered c k → ∀ v : TrappedWitness c k, v.v ≠ 1)
-    (z : FitBdryViolatingSlice w h) : c.Goal := by
-  obtain ⟨lo,up⟩ := fitBdry_extreme_slice_before top w o single hj.ge large hno z
-  exact False.elim (by omega)
-
 end Erdos561

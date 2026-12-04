@@ -60,30 +60,6 @@ theorem fitBdry_open_budget_sum {ctx : CaseIICtx} (htop : CaseIITopData ctx)
   exact (fitBdry_open_tail_degrees (le_trans (by decide : 1 ≤ 4) hm4) T (Finset.min'_le T) w.b').trans
     (fitBdry_open_budget_pack htop w hs hm4 (hn _ hm) (hss _ hm))
 
-theorem fitBdry_open_budget_population {ctx : CaseIICtx} (htop : CaseIITopData ctx)
-    {h₀ : ℕ} (w : TrappedWitness ctx h₀) (hs : w.a'.length ≤ w.w_star)
-    (T : Finset ℕ) (hsub : T ⊆ Icc 4 ctx.D) (hne : T.Nonempty)
-    (hn : ∀ h ∈ T, ¬ IsZOCovered ctx h)
-    (hss : ∀ h ∈ T, layerW ctx.F h + w.w_star ≤ ctx.Δ + (w.a'.length + countGe w.b' h - 1)) :
-    (T.card+3)*((w.w_star+1-w.a'.length)+1) ≤ w.w_star := by
-  set c := w.w_star+1-w.a'.length
-  have hc : c+w.a'.length=w.w_star+1 := Nat.sub_add_cancel (Nat.le_succ_of_le hs)
-  have hp (h : ℕ) (hh : h ∈ T) : c+1 ≤ countGe w.b' h := by
-    have hpos : ctx.Δ < layerW ctx.F h := Nat.lt_of_not_ge (fun hle =>
-      hn _ hh ⟨0,h-1,Nat.zero_add _,Or.inl rfl,le_trans hle (Nat.le_add_right ..)⟩)
-    have hs1 := isValidSeq_length_pos w.ha'
-    have hsy := Nat.sub_add_cancel (le_trans hs1 (Nat.le_add_right w.a'.length (countGe w.b' h)))
-    linarith only [hss h hh, hpos, hsy, hc]
-  have hsum := Finset.sum_le_sum hp
-  rw [Finset.sum_const, smul_eq_mul] at hsum
-  have hk := T.min'_mem hne
-  have hk4 := (Finset.mem_Icc.mp (hsub hk)).1
-  have hm3 : 3 ≤ T.min' hne - 1 := by omega
-  have hm := Nat.mul_le_mul hm3 (hp _ hk)
-  have hall := fitBdry_open_budget_sum htop w hs T hsub hne hn hss
-  rw [Nat.add_mul]
-  linarith only [hm,hsum,hall]
-
 theorem fitBdry_open_budget_smart {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
     (hs : w.a'.length ≤ w.w_star) {h : ℕ} (hh : 2 ≤ h) :
     countGe w.b' h ≤ (w.K_star.card-(w.a'.length-1)+(w.b_star-(w.a'.length-1)))/(h+1) +

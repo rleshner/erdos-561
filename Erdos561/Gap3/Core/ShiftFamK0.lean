@@ -1,7 +1,7 @@
 module
 
 public import Erdos561.Engine.ShiftFamExtract
-public import Erdos561.Gap2.Core.Gap2Peel
+public import Erdos561.Step3.LayerBounds
 
 @[expose] public section
 
@@ -14,64 +14,6 @@ open scoped Classical
 /-- Pure `k = 0` strong induction hypothesis for `shiftFam n m d S 0`. -/
 abbrev IH_shift_k0 (L_bound : ℕ) : Prop :=
   IH_shift_le 0 L_bound
-
-/-- Layer 1 width never exceeds `lenFam F`. -/
-lemma layerW_one_le_lenFam (F : Finset (List ℕ × List ℕ)) :
-    layerW F 1 ≤ lenFam F := by
-  unfold layerW
-  by_cases h0 : lenFam F = 0
-  · rw [h0]; simp
-  · calc ((Finset.Icc 2 (lenFam F + 1)).filter (fun k => 1 ≤ ellFam F k)).card
-        ≤ (Finset.Icc 2 (lenFam F + 1)).card := Finset.card_filter_le ..
-      _ = lenFam F + 1 + 1 - 2 := Nat.card_Icc ..
-      _ = lenFam F := by omega
-
-/-- Every layer `h ≥ 2` of any valid family `F` arrowed by `G` is bounded by `tauAB G α β`
-for some `α + β = h - 1` (including `layerW F h = 0`). -/
-lemma exists_tauAB_ge_layerW {N : ℕ} {G : SimpleGraph (Fin N)}
-    {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (hG : ArrowsFam G F)
-    {h : ℕ} (hh : 2 ≤ h) :
-    ∃ α β : ℕ, α + β = h - 1 ∧ layerW F h ≤ tauAB G α β := by
-  by_cases h0 : layerW F h = 0
-  · exact ⟨h - 1, 0, by omega, by omega⟩
-  · have hpos : 1 ≤ layerW F h := by omega
-    have hFne : F.Nonempty := by
-      by_contra hemp
-      rw [Finset.not_nonempty_iff_eq_empty] at hemp
-      subst hemp
-      have : layerW ∅ h = 0 := by unfold layerW; simp [lenFam]
-      omega
-    obtain ⟨⟨a, b⟩, hp, hpmax⟩ := Finset.exists_mem_eq_sup F hFne
-      (fun q => layerW ({q} : Finset (List ℕ × List ℕ)) h)
-    have hWh_eq : layerW F h = layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h := by
-      rw [layerW_eq_sup_singleton hF h (by omega), hpmax]
-    have hWh_pos' : 1 ≤ layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h := by omega
-    obtain ⟨u, v, hu1, hv1, huv, hAu, hBv, hWeq⟩ :=
-      layerW_singleton_achieved (hF (a, b) hp).1 (hF (a, b) hp).2 (h := h) (by omega) hWh_pos'
-    refine ⟨u - 1, v - 1, by omega, ?_⟩
-    rw [hWh_eq, hWeq]
-    exact tauAB_ge_of_arrows (hG (a, b) hp) hu1 hv1 hAu hBv
-
-/-- **Universal `ν + ∑_{h ≥ 2} W_h(F) ≤ e(G)` Theorem**:
-For any valid family `F`, any graph `G` with `ArrowsFam G F`, and any `K : ℕ`,
-`matchingNum G + ∑ h ∈ Finset.Icc 2 K, layerW F h ≤ G.edgeSet.ncard`. -/
-theorem arrowsFam_nu_add_sum_layerW_le_edges {N : ℕ} {G : SimpleGraph (Fin N)}
-    {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (hG : ArrowsFam G F) (K : ℕ) :
-    matchingNum G + ∑ h ∈ Finset.Icc 2 K, layerW F h ≤ G.edgeSet.ncard := by
-  have hex : ∀ h : ℕ, ∃ p : ℕ × ℕ,
-      (2 ≤ h → p.1 + p.2 = h - 1 ∧ layerW F h ≤ tauAB G p.1 p.2) := by
-    intro h
-    by_cases hh : 2 ≤ h
-    · obtain ⟨α, β, hsum, hle⟩ := exists_tauAB_ge_layerW hF hG hh
-      exact ⟨(α, β), fun _ => ⟨hsum, hle⟩⟩
-    · exact ⟨(0, 0), fun hh' => absurd hh' hh⟩
-  choose f hf using hex
-  have hpeel := simultaneous_nu_tauAB_peel G K (fun h => (f h).1) (fun h => (f h).2)
-    (fun h hh => (hf h (Finset.mem_Icc.mp hh).1).1)
-  have hsum_le : ∑ h ∈ Finset.Icc 2 K, layerW F h ≤
-      ∑ h ∈ Finset.Icc 2 K, tauAB G (f h).1 (f h).2 :=
-    Finset.sum_le_sum (fun h hh => (hf h (Finset.mem_Icc.mp hh).1).2)
-  omega
 
 /-- Whenever `G` arrows a valid family `F` and `lenFam F ≤ matchingNum G`,
 `targetLFam F ≤ G.edgeSet.ncard`. -/

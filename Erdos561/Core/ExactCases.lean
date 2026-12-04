@@ -28,35 +28,6 @@ namespace Erdos561
 
 open SimpleGraph Finset
 
-/-- Helper: existence of an arrowing host graph on some `Fin N` for any star forests. -/
-lemma exists_host_arrows (s t : ℕ) (hs : 1 ≤ s) (ht : 1 ≤ t)
-    (n : Fin s → ℕ) (m : Fin t → ℕ) (hn : Antitone n) (hm : Antitone m) :
-    ∃ (N : ℕ) (F : SimpleGraph (Fin N)), Arrows F (starForest s n) (starForest t m) := by
-  classical
-  let K := s + t - 1
-  let L : Fin K → ℕ := fun idx => ell s t n m (idx.val + 2)
-  let H0 := starForest K L
-  let V0 := Σ idx : Fin K, Fin (L idx + 1)
-  let N := Fintype.card V0
-  let e : V0 ≃ Fin N := Fintype.equivFin V0
-  let H : SimpleGraph (Fin N) := H0.comap e.symm
-  refine ⟨N, H, ?_⟩
-  intro R hRH
-  let R0 : SimpleGraph V0 := R.comap e
-  have hR0 : R0 ≤ H0 := by
-    intro u v huv
-    have h1 : H.Adj (e u) (e v) := hRH huv
-    simpa [H] using h1
-  rcases starForest_arrows_host s t hs ht n m hn hm R0 hR0 with h1 | h2
-  · left
-    obtain ⟨c⟩ := h1
-    let f : R0.Copy R := ⟨⟨e, fun {u v} h => h⟩, e.injective⟩
-    exact ⟨f.comp c⟩
-  · right
-    obtain ⟨c⟩ := h2
-    let f : (H0 \ R0).Copy (H \ R) := ⟨⟨e, fun {u v} h => ⟨by simpa [H] using h.1, h.2⟩⟩, e.injective⟩
-    exact ⟨f.comp c⟩
-
 /-- Helper: `HasABColoring G α 0` whenever `Δ(G) ≤ α`. -/
 lemma hasABColoring_right_zero {V : Type*} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
     (α : ℕ) (hdeg : ∀ v : V, G.degree v ≤ α) :

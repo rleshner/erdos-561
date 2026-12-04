@@ -214,14 +214,6 @@ lemma targetLFam_F_red_lt (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : 
   exact ctx.hFsub_lt _ (isValidFam_shiftFam (isValidSeq_exactRemQK _ _ _ _ hnt) ctx.hm _ _ _)
     hle_W (ctx.arrows_F_red hK)
 
-lemma close_by_remBlue_ctx (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : K_star ∈ ctx.Ks)
-    (hmt : 1 ≤ exactRemQKCount ctx.m (K_star.card / 2) (bdryDef ctx.G ctx.D K_star) ctx.k 1)
-    (hgoal : (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤
-      ctx.D * ctx.Δ + ctx.E_const + ∑ h ∈ Finset.Icc 1 ctx.D, layerW (ctx.F_blue K_star) h) :
-    ctx.Goal :=
-  close_by_remBlue ctx.hn ctx.hm ctx.hS ctx.hG ctx.hIH ctx.hnd ctx.hcomp hK ctx.X ctx.he_tot
-    ctx.hFsub_lt hmt hgoal
-
 lemma close_by_remRed_ctx (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : K_star ∈ ctx.Ks)
     (hnt : 1 ≤ exactRemQKCount ctx.n (K_star.card / 2) (bdryDef ctx.G ctx.D K_star) ctx.k 1)
     (hgoal : (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤
@@ -229,19 +221,6 @@ lemma close_by_remRed_ctx (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : 
     ctx.Goal :=
   close_by_remRed ctx.hn ctx.hm ctx.hS ctx.hG ctx.hIH ctx.hnd ctx.hcomp hK ctx.X ctx.he_tot
     ctx.hFsub_lt hnt hgoal
-
-lemma close_by_dpZ_remBlue_ctx (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : K_star ∈ ctx.Ks)
-    (hmt : 1 ≤ exactRemQKCount ctx.m (K_star.card / 2) (bdryDef ctx.G ctx.D K_star) ctx.k 1)
-    {M : ℕ} (hM1 : 1 ≤ M) (hMD : M ≤ ctx.D) (αf βf : ℕ → ℕ)
-    (hspec : ∀ h ∈ Finset.Icc (M + 1) ctx.D,
-      αf h + βf h = h - 1 ∧ (αf h = 0 ∨ βf h = 0 ∨ (Even (αf h) ∧ Even (βf h))))
-    (hgoal : (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤
-      ctx.D * ctx.Δ + ctx.E_const + (∑ h ∈ Finset.Icc 1 M, layerW (ctx.F_blue K_star) h) +
-        ∑ h ∈ Finset.Icc (M + 1) ctx.D, tauAB ctx.H (αf h) (βf h)) :
-    ctx.Goal := by
-  have hdp := degree_peel_sum_zeroOffset hM1 hMD ctx.hn (isValidSeq_exactRemQK _ _ _ _ hmt)
-    (ctx.hS_rest K_star) (ctx.arrows_F_blue hK) ctx.hIH (ctx.targetLFam_F_blue_lt hK hmt) αf βf hspec
-  have he := ctx.he_tot; unfold Goal Δ E_const H F_blue at *; omega
 
 lemma close_by_dpZ_remRed_ctx (ctx : CaseIICtx) {K_star : Finset (Fin ctx.N)} (hK : K_star ∈ ctx.Ks)
     (hnt : 1 ≤ exactRemQKCount ctx.n (K_star.card / 2) (bdryDef ctx.G ctx.D K_star) ctx.k 1)
