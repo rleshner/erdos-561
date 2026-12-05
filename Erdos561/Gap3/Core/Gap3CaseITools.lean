@@ -12,44 +12,6 @@ namespace Erdos561
 
 open scoped Classical
 
-/-- For an antitone list `a`, `u ≤ a[i] ↔ i < countGe a u`. -/
-lemma getElem_ge_iff_lt_countGe {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) {i : ℕ} (hi : i < a.length) (u : ℕ) :
-    u ≤ a[i]'hi ↔ i < countGe a u := by
-  rw [countGe_eq_card_fin]
-  have hanti : ∀ (j k : Fin a.length), j.val ≤ k.val → a[k] ≤ a[j] := fun j k hjk => by
-    rcases Nat.eq_or_lt_of_le hjk with hEq | hlt
-    · have : j = k := Fin.ext hEq; rw [this]
-    · exact List.pairwise_iff_getElem.mp ha j.val k.val j.isLt k.isLt hlt
-  constructor
-  · intro hui
-    have hsub : (Finset.univ : Finset (Fin a.length)).filter (fun j => j.val ≤ i) ⊆
-        (Finset.univ : Finset (Fin a.length)).filter (fun j => u ≤ a[j]) := by
-      intro j hj; simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
-      exact le_trans hui (hanti j ⟨i, hi⟩ hj)
-    have hcard : ((Finset.univ : Finset (Fin a.length)).filter (fun j => j.val ≤ i)).card = i + 1 := by
-      let f : Fin (i + 1) → Fin a.length := fun k => ⟨k.val, by omega⟩
-      have hfinj : Function.Injective f := fun k1 k2 h => Fin.ext (congrArg (Fin.val : Fin a.length → ℕ) h)
-      have heq : (Finset.univ : Finset (Fin a.length)).filter (fun j => j.val ≤ i) = Finset.univ.image f := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image]
-        exact ⟨fun hj => ⟨⟨j.val, by omega⟩, rfl⟩, fun ⟨k, hk⟩ => by have hval := congrArg Fin.val hk; dsimp only [f] at hval; omega⟩
-      rw [heq, Finset.card_image_of_injective _ hfinj, Finset.card_univ, Fintype.card_fin]
-    have hle := Finset.card_le_card hsub; omega
-  · intro hlt
-    by_contra hnot; push Not at hnot
-    have hsub : (Finset.univ : Finset (Fin a.length)).filter (fun j => u ≤ a[j]) ⊆
-        (Finset.univ : Finset (Fin a.length)).filter (fun j => j.val < i) := by
-      intro j hj; simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
-      by_contra hge; push Not at hge
-      have h1 : a[j] ≤ a[i]'hi := hanti ⟨i, hi⟩ j hge; omega
-    have hcard : ((Finset.univ : Finset (Fin a.length)).filter (fun j => j.val < i)).card = i := by
-      let f : Fin i → Fin a.length := fun k => ⟨k.val, by omega⟩
-      have hfinj : Function.Injective f := fun k1 k2 h => Fin.ext (congrArg (Fin.val : Fin a.length → ℕ) h)
-      have heq : (Finset.univ : Finset (Fin a.length)).filter (fun j => j.val < i) = Finset.univ.image f := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image]
-        exact ⟨fun hj => ⟨⟨j.val, hj⟩, rfl⟩, fun ⟨k, hk⟩ => by have hval := congrArg Fin.val hk; dsimp only [f] at hval; omega⟩
-      rw [heq, Finset.card_image_of_injective _ hfinj, Finset.card_univ, Fintype.card_fin]
-    have hle := Finset.card_le_card hsub; omega
-
 /-- Sum of `countGe a h` for `h ∈ Icc 1 D` equals `excessSum a + a.length` whenever all entries are `≤ D`. -/
 lemma sum_countGe_eq_excessSum_add_len {a : List ℕ} (ha : IsValidSeq a) {D : ℕ}
     (hD_ge : ∀ i : Fin a.length, a[i] ≤ D) :

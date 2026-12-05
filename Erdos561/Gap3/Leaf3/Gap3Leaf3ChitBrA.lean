@@ -255,74 +255,26 @@ private lemma chit_brA_Cbig_empty_Bne
         linarith only [hLF_sum, hdrop_B1, hRed_cg2, heH_HR, hcb_le_k2,
           hsplit_t1, hsplit_b1, hrem_t1, hrem_b1, hwD2, hW_ec, hG_lb, hD_BC_m1]
 
-private lemma arith_B0_single {C D W_red t Δ : ℕ}
-    (hC1 : 1 ≤ C) (hCD : C + 2 ≤ D) (hW : 2 * W_red + t ≤ 2 * Δ) (ht : t ≤ Δ) :
-    (C + 1) * W_red + (D - C) * t ≤ D * Δ := by
-  by_cases h2D : 3 * C + 1 ≤ 2 * D
-  · have h1 : (C + 1) * (2 * W_red + t) ≤ (C + 1) * (2 * Δ) := Nat.mul_le_mul_left _ hW
-    have h2 : (2 * D - 3 * C - 1) * t ≤ (2 * D - 3 * C - 1) * Δ := Nat.mul_le_mul_left _ ht
-    have hcoef : 2 * (D - C) = (C + 1) + (2 * D - 3 * C - 1) := by omega
-    have h3 : 2 * ((C + 1) * W_red + (D - C) * t) =
-        (C + 1) * (2 * W_red + t) + (2 * D - 3 * C - 1) * t := by
-      calc 2 * ((C + 1) * W_red + (D - C) * t)
-          = (C + 1) * (2 * W_red) + 2 * (D - C) * t := by ring
-        _ = (C + 1) * (2 * W_red) + ((C + 1) + (2 * D - 3 * C - 1)) * t := by rw [hcoef]
-        _ = (C + 1) * (2 * W_red + t) + (2 * D - 3 * C - 1) * t := by ring
-    have h4 : (C + 1) * (2 * Δ) + (2 * D - 3 * C - 1) * Δ ≤ 2 * D * Δ := by
-      have h5 : (C + 1) * 2 + (2 * D - 3 * C - 1) ≤ 2 * D := by omega
-      nlinarith only [h5]
-    linarith only [h1, h2, h3, h4]
-  · push Not at h2D
-    have h1 : (C + 1) * (2 * W_red + t) ≤ (C + 1) * (2 * Δ) := Nat.mul_le_mul_left _ hW
-    have h2 : 2 * ((C + 1) * W_red + (D - C) * t) ≤ (C + 1) * (2 * W_red + t) := by
-      have h3 : 2 * (D - C) ≤ C + 1 := by omega
-      nlinarith only [h3]
-    have h3 : (C + 1) * (2 * Δ) ≤ 2 * D * Δ := by
-      have h4 : (C + 1) * 2 ≤ 2 * D := by omega
-      nlinarith only [h4]
-    linarith only [h1, h2, h3]
+private lemma weighted_component_slack {C D W t Δ : ℕ} (hCD : C + 2 ≤ D)
+    (hW : W ≤ Δ) (ht : t ≤ Δ) :
+    (C + 1) * W + (D - C) * t + C * (Δ - W) + 2 * (Δ - t) ≤ D * Δ + W := by
+  have gain := Nat.mul_le_mul_right (Δ - t) (show 2 ≤ D - C by omega)
+  zify [hW, ht, show C ≤ D by omega] at gain ⊢
+  linarith only [gain]
 
-private lemma arith_B0_kr2 {C D W_red t Δ : ℕ}
-    (hC1 : 1 ≤ C) (hCD : C + 2 ≤ D) (hW1 : W_red ≤ Δ) (hW2 : W_red ≤ 2 * (Δ - t)) (ht : t ≤ Δ) :
-    (C + 1) * W_red + (D - C) * t ≤ D * Δ := by
-  by_cases h2t : 2 * t ≤ Δ
-  · have h1 : (C + 1) * W_red ≤ (C + 1) * Δ := Nat.mul_le_mul_left _ hW1
-    have h2 : (D - C) * (2 * t) ≤ (D - C) * Δ := Nat.mul_le_mul_left _ h2t
-    have h3 : (2 * (C + 1) + (D - C)) * Δ ≤ 2 * D * Δ := by
-      have h4 : 2 * (C + 1) + (D - C) ≤ 2 * D := by omega
-      exact Nat.mul_le_mul_right Δ h4
-    nlinarith only [h1, h2, h3]
-  · push Not at h2t
-    have h1 : (C + 1) * W_red ≤ (C + 1) * (2 * (Δ - t)) := Nat.mul_le_mul_left _ hW2
-    have h2 : 2 * ((C + 1) * (Δ - t)) + (D - C) * t ≤ D * Δ := by
-      zify [show C ≤ D by omega, ht]
-      have hDc : (C : ℤ) ≤ D - 2 := by omega
-      have h2t' : (Δ : ℤ) ≤ 2 * t := by omega
-      have hc1 : (1 : ℤ) ≤ C := by omega
-      nlinarith only [hDc, h2t', hc1, ht]
-    linarith only [h1, h2]
+private lemma weighted_component_bound {C D W t Δ : ℕ} (hC : 1 ≤ C) (hCD : C + 2 ≤ D)
+    (hW : W ≤ Δ) (ht : t ≤ Δ) (budget : 2 * W + 2 * t ≤ 3 * Δ) :
+    (C + 1) * W + (D - C) * t ≤ D * Δ := by
+  have weighted := weighted_component_slack hCD hW ht
+  have saving := Nat.mul_le_mul_right (Δ - W) hC
+  omega
 
 private lemma arith_B0_kr3 {C D W_red t Δ : ℕ}
     (hCD : C + 2 ≤ D) (hW1 : W_red ≤ Δ) (hW2 : 2 * W_red ≤ 3 * (Δ - t)) (ht : t ≤ Δ) :
     4 * ((C + 1) * W_red + (D - C) * t) + W_red ≤ 4 * D * Δ := by
-  by_cases h3t : 3 * t ≤ Δ
-  · have h1 : (4 * C + 5) * W_red ≤ (4 * C + 5) * Δ := Nat.mul_le_mul_left _ hW1
-    have h2 : 4 * (D - C) * (3 * t) ≤ 4 * (D - C) * Δ := Nat.mul_le_mul_left _ h3t
-    have h3 : 3 * (4 * C + 5) + 4 * (D - C) ≤ 12 * D := by omega
-    have h4 : (3 * (4 * C + 5) + 4 * (D - C)) * Δ ≤ 12 * D * Δ := Nat.mul_le_mul_right Δ h3
-    nlinarith only [h1, h2, h4]
-  · push Not at h3t
-    have h1 : (4 * C + 5) * (2 * W_red) ≤ (4 * C + 5) * (3 * (Δ - t)) := Nat.mul_le_mul_left _ hW2
-    have h2 : 3 * (4 * C + 5) * (Δ - t) + 8 * (D - C) * t ≤ 8 * D * Δ := by
-      zify [show C ≤ D by omega, ht]
-      have hDc : (0 : ℤ) ≤ 24 * ((D : ℤ) - C) - 45 := by omega
-      have h3t' : (0 : ℤ) ≤ 3 * t - Δ := by omega
-      have hdt : (0 : ℤ) ≤ Δ - t := by omega
-      have hc0 : (0 : ℤ) ≤ 12 * C := by omega
-      have hid : 3 * ((8 : ℤ) * D * Δ - (3 * (4 * C + 5) * (Δ - t) + 8 * (D - C) * t)) =
-          (3 * t - Δ) * (12 * C) + (Δ - t) * (24 * (D - C) - 45) := by ring
-      nlinarith only [hid, hDc, h3t', hdt, hc0]
-    linarith only [h1, h2]
+  have weighted := weighted_component_slack hCD hW1 ht
+  rw [Nat.mul_assoc 4 D]
+  omega
 
 private lemma uncond_Vin_vertex_edge_bdry_bound {N : ℕ} {R H_R : SimpleGraph (Fin N)}
     {K_red : Finset (Finset (Fin N))}
@@ -949,7 +901,7 @@ private lemma chit_brA_B0_lt_k1
         have := le_trans ht_le_WD hWD_le_Kmax; omega
       have h2 : w_tot ≤ Δ := by rw [hΔ_eq]; exact Nat.le_add_right _ _
       linarith only [hw₀_eq, h1, hw₀_le_Km, hK₂_le_er, hsum_er_tot, h2, ht_pos]
-    exact arith_B0_single hC_pos (by omega) hw₀_t (by linarith only [ht_lt_Δ'])
+    exact weighted_component_bound hC_pos (by omega) (by omega) (by omega) (by omega)
   rcases hKred_prop with hmin_er | ⟨hKr1, K₀, hK₀_Ks, hKreq, _, _⟩
   · by_cases hKr1 : K_red.card = 1
     · obtain ⟨K₀, hKreq⟩ := Finset.card_eq_one.mp hKr1
@@ -968,7 +920,7 @@ private lemma chit_brA_B0_lt_k1
             rw [hWred_eq, hKreq, Finset.sum_insert (Finset.notMem_singleton.mpr hne), Finset.sum_singleton]
           omega
         have hcomb_arith : (C.card + 1) * W_red + (D - C.card) * t ≤ D * Δ :=
-          arith_B0_kr2 hC_pos (by omega) hWred_le_Δ hWred_2g (by linarith only [ht_lt_Δ'])
+          weighted_component_bound hC_pos (by omega) hWred_le_Δ (by omega) (by omega)
         have hKW_ec : K_red.card + W ≤ e_const + D := by omega
         linarith only [hLF_sum, hsum, hcomb_s, hcomb_arith, hKW_ec, hD_C_t, hCD_eq, hG_ge]
       · push Not at hKr3
@@ -1290,179 +1242,71 @@ private lemma peel_H2_down_to_3 {N D : ℕ} (H₂ : SimpleGraph (Fin N))
       (V : Set (Fin N)).PairwiseDisjoint Drop ∧
       (∀ h ∈ Finset.Icc 3 D, ∀ w : Fin N,
         (deleteVertsEdges H₂ (V.filter (fun u => h ≤ k_deg u))).degree w ≤ h - 1) := by
-  suffices hrec : ∀ k : ℕ, ∀ (V : Finset (Fin N)) (k_deg : Fin N → ℕ)
-      (Drop : Fin N → Finset (Sym2 (Fin N))),
-      (Finset.univ \ V).card ≤ k →
-      (∀ u ∈ V, 3 ≤ k_deg u ∧ k_deg u ≤ D - 1) →
-      (∀ u ∈ V, Drop u ⊆ (deleteVertsEdges H₂ ∅).edgeFinset) →
-      (∀ u ∈ V, ∀ e ∈ Drop u, u ∈ e) →
-      (∀ u ∈ V, (Drop u).card = k_deg u) →
-      (V : Set (Fin N)).PairwiseDisjoint Drop →
-      (∀ h ∈ Finset.Icc 3 D, (∀ u ∈ V, h ≤ k_deg u) ∨
-        ∀ w : Fin N, (deleteVertsEdges H₂ (V.filter (fun u => h ≤ k_deg u))).degree w ≤ h - 1) →
-      ∃ (V' : Finset (Fin N)) (k_deg' : Fin N → ℕ) (Drop' : Fin N → Finset (Sym2 (Fin N))),
-        (∀ u ∈ V', 3 ≤ k_deg' u ∧ k_deg' u ≤ D - 1) ∧
-        (∀ u ∈ V', Drop' u ⊆ H₂.edgeFinset) ∧
-        (∀ u ∈ V', ∀ e ∈ Drop' u, u ∈ e) ∧
-        (∀ u ∈ V', (Drop' u).card = k_deg' u) ∧
-        (V' : Set (Fin N)).PairwiseDisjoint Drop' ∧
-        (∀ h ∈ Finset.Icc 3 D, ∀ w : Fin N,
-          (deleteVertsEdges H₂ (V'.filter (fun u => h ≤ k_deg' u))).degree w ≤ h - 1) by
-    exact hrec N ∅ (fun _ => 0) (fun _ => ∅) (by simp) (by simp) (by simp) (by simp) (by simp)
-      (by simp) (fun h _ => Or.inl (by simp))
-  intro k; induction k with
-  | zero =>
-    intro V k_deg Drop hk hVk hDsub hDinc hDcard hDdisj hpre
-    have hV_univ : V = Finset.univ := by
-      have h1 : (Finset.univ \ V).card = 0 := by omega
-      rw [Finset.card_eq_zero, Finset.sdiff_eq_empty_iff_subset] at h1
-      exact Finset.Subset.antisymm (Finset.subset_univ _) h1
-    refine ⟨V, k_deg, Drop, hVk, fun u hu => ?_, hDinc, hDcard, hDdisj, fun h hh w => ?_⟩
-    · have := hDsub u hu; rwa [deleteVertsEdges_empty] at this
-    · rcases hpre h hh with hall | hdeg_ok
-      · have hflt : V.filter (fun u => h ≤ k_deg u) = Finset.univ := by
-          ext u; simp only [Finset.mem_filter, Finset.mem_univ, iff_true]
-          exact ⟨hV_univ ▸ Finset.mem_univ u, hall u (hV_univ ▸ Finset.mem_univ u)⟩
-        rw [hflt]
-        have h0 : (deleteVertsEdges H₂ Finset.univ).degree w = 0 := by
-          rw [← SimpleGraph.card_neighborFinset_eq_degree, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
-          intro z hz; rw [mem_neighborFinset] at hz; exact hz.2.1 (Finset.mem_univ _)
-        omega
-      · exact hdeg_ok w
-  | succ k ih =>
-    intro V k_deg Drop hk hVk hDsub hDinc hDcard hDdisj hpre
-    let H_cur := deleteVertsEdges H₂ V
-    by_cases hex : ∃ w : Fin N, 3 ≤ H_cur.degree w
-    · obtain ⟨u, _, hu_max⟩ := Finset.exists_max_image (Finset.univ : Finset (Fin N)) (fun w => H_cur.degree w)
-        ⟨Classical.choose hex, Finset.mem_univ _⟩
-      have hu_ge3 : 3 ≤ H_cur.degree u := le_trans (Classical.choose_spec hex) (hu_max _ (Finset.mem_univ _))
-      have hu_notV : u ∉ V := fun huV => by
-        have h0 : H_cur.degree u = 0 := by
-          rw [← SimpleGraph.card_neighborFinset_eq_degree, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
-          intro z hz; rw [mem_neighborFinset] at hz; exact hz.2.1 huV
-        omega
-      have hdu_le : H_cur.degree u ≤ D - 1 :=
-        le_trans (degree_le_of_le (deleteVertsEdges_le H₂ V)) (hH2_deg u)
-      let Drop_u : Finset (Sym2 (Fin N)) := H_cur.edgeFinset.filter (fun e => u ∈ e)
-      have hDropu_sub : Drop_u ⊆ (deleteVertsEdges H₂ ∅).edgeFinset := fun e he => by
-        rw [deleteVertsEdges_empty]
-        induction e using Sym2.ind with | _ a b =>
-          exact H₂.mem_edgeFinset.mpr ((deleteVertsEdges_le H₂ V) (H_cur.mem_edgeFinset.mp (Finset.mem_filter.mp he).1))
-      have hDropu_card : Drop_u.card = H_cur.degree u := by
-        have heq : Drop_u = (H_cur.neighborFinset u).image (fun w => s(u, w)) := by
-          ext e; simp only [Drop_u, Finset.mem_filter, Finset.mem_image, mem_neighborFinset]
-          constructor
-          · rintro ⟨he, hue⟩
-            induction e using Sym2.ind with | _ x y =>
-              have hadj := H_cur.mem_edgeFinset.mp he
-              simp only [Sym2.mem_iff] at hue
-              rcases hue with rfl | rfl
-              · exact ⟨y, hadj, rfl⟩
-              · exact ⟨x, hadj.symm, Sym2.eq_swap⟩
-          · rintro ⟨w, hadj, rfl⟩
-            exact ⟨H_cur.mem_edgeFinset.mpr hadj, Sym2.mem_mk_left ..⟩
-        have hinj : Set.InjOn (fun w : Fin N => s(u, w)) (H_cur.neighborFinset u) := fun w₁ hw₁ w₂ hw₂ h => by
-          rw [Finset.mem_coe, mem_neighborFinset] at hw₁ hw₂
-          rcases Sym2.eq_iff.mp h with ⟨_, h2⟩ | ⟨h1, _⟩
-          · exact h2
-          · exact absurd h1 (H_cur.ne_of_adj hw₂)
-        rw [heq, Finset.card_image_of_injOn hinj, H_cur.card_neighborFinset_eq_degree]
-      let V' := insert u V
-      let k_deg' := Function.update k_deg u (H_cur.degree u)
-      let Drop' := Function.update Drop u Drop_u
-      have hk' : (Finset.univ \ V').card ≤ k := by
-        have hs : Finset.univ \ V' = (Finset.univ \ V).erase u := by
-          ext x; simp only [V', Finset.mem_sdiff, Finset.mem_univ, true_and, Finset.mem_erase, Finset.mem_insert]
-          tauto
-        rw [hs, Finset.card_erase_of_mem (Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, hu_notV⟩)]
-        omega
-      refine ih V' k_deg' Drop' hk' ?_ ?_ ?_ ?_ ?_ ?_
-      · intro w hw; rcases Finset.mem_insert.mp hw with rfl | hwV
-        · simp only [k_deg', Function.update_self]; exact ⟨hu_ge3, hdu_le⟩
-        · have hne : w ≠ u := fun h => hu_notV (h ▸ hwV)
-          simp only [k_deg', Function.update_of_ne hne]; exact hVk w hwV
-      · intro w hw; rcases Finset.mem_insert.mp hw with rfl | hwV
-        · simp only [Drop', Function.update_self]; exact hDropu_sub
-        · have hne : w ≠ u := fun h => hu_notV (h ▸ hwV)
-          simp only [Drop', Function.update_of_ne hne]; exact hDsub w hwV
-      · intro w hw e he; rcases Finset.mem_insert.mp hw with rfl | hwV
-        · simp only [Drop', Function.update_self] at he; exact (Finset.mem_filter.mp he).2
-        · have hne : w ≠ u := fun h => hu_notV (h ▸ hwV)
-          simp only [Drop', Function.update_of_ne hne] at he; exact hDinc w hwV e he
-      · intro w hw; rcases Finset.mem_insert.mp hw with rfl | hwV
-        · simp only [Drop', k_deg', Function.update_self]; exact hDropu_card
-        · have hne : w ≠ u := fun h => hu_notV (h ▸ hwV)
-          simp only [Drop', k_deg', Function.update_of_ne hne]; exact hDcard w hwV
-      · intro x hx y hy hxy
-        dsimp only [Function.onFun]
-        have hdisj_u : ∀ w ∈ V, Disjoint Drop_u (Drop w) := fun w hwV => by
-          rw [Finset.disjoint_left]; intro e he1 he2
-          have heH : e ∈ H_cur.edgeFinset := (Finset.mem_filter.mp he1).1
-          have hw_e : w ∈ e := hDinc w hwV e he2
-          induction e using Sym2.ind with | _ a b =>
-            have hadj := H_cur.mem_edgeFinset.mp heH
-            simp only [Sym2.mem_iff] at hw_e
-            rcases hw_e with rfl | rfl
-            · exact hadj.2.1 hwV
-            · exact hadj.2.2 hwV
-        by_cases hxu : x = u
-        · subst hxu
-          have hyV : y ∈ V := by rcases Finset.mem_insert.mp hy with rfl | hyV; exact absurd rfl hxy; exact hyV
-          have hne : y ≠ x := hxy.symm
-          simp only [Drop', Function.update_self, Function.update_of_ne hne]
-          exact hdisj_u y hyV
-        · have hxV : x ∈ V := (Finset.mem_insert.mp hx).resolve_left hxu
-          by_cases hyu : y = u
-          · subst hyu
-            simp only [Drop', Function.update_self, Function.update_of_ne hxu]
-            exact (hdisj_u x hxV).symm
-          · have hyV : y ∈ V := (Finset.mem_insert.mp hy).resolve_left hyu
-            simp only [Drop', Function.update_of_ne hxu, Function.update_of_ne hyu]
-            exact hDdisj hxV hyV hxy
-      · intro h hh
-        rcases hpre h hh with hall | hdeg_ok
-        · by_cases hh_du : h ≤ H_cur.degree u
-          · left; intro w hw; rcases Finset.mem_insert.mp hw with rfl | hwV
-            · simp only [k_deg', Function.update_self]; exact hh_du
-            · have hne : w ≠ u := fun h => hu_notV (h ▸ hwV)
-              simp only [k_deg', Function.update_of_ne hne]; exact hall w hwV
-          · right
-            have hflt : V'.filter (fun w => h ≤ k_deg' w) = V := by
-              ext w; simp only [V', Finset.mem_filter, Finset.mem_insert]
-              constructor
-              · rintro ⟨rfl | hwV, hle⟩
-                · simp only [k_deg', Function.update_self] at hle; omega
-                · exact hwV
-              · intro hwV
-                have hne : w ≠ u := fun h => hu_notV (h ▸ hwV)
-                refine ⟨Or.inr hwV, ?_⟩
-                simp only [k_deg', Function.update_of_ne hne]; exact hall w hwV
-            rw [hflt]
-            intro w
-            have hle := hu_max w (Finset.mem_univ _)
-            change (deleteVertsEdges H₂ V).degree w ≤ H_cur.degree u at hle
-            omega
-        · right
-          have hsub : V.filter (fun w => h ≤ k_deg w) ⊆ V'.filter (fun w => h ≤ k_deg' w) := by
-            intro w hw; have hwf := Finset.mem_filter.mp hw
-            have hne : w ≠ u := fun h => hu_notV (h ▸ hwf.1)
-            refine Finset.mem_filter.mpr ⟨Finset.mem_insert_of_mem hwf.1, ?_⟩
-            simp only [k_deg', Function.update_of_ne hne]; exact hwf.2
-          have hle_G : deleteVertsEdges H₂ (V'.filter (fun w => h ≤ k_deg' w)) ≤
-              deleteVertsEdges H₂ (V.filter (fun w => h ≤ k_deg w)) := fun _ _ ⟨h1, h2, h3⟩ =>
-            ⟨h1, fun h => h2 (hsub h), fun h => h3 (hsub h)⟩
-          intro w
-          exact le_trans (degree_le_of_le hle_G) (hdeg_ok w)
-    · push Not at hex
-      refine ⟨V, k_deg, Drop, hVk, fun u hu => ?_, hDinc, hDcard, hDdisj, fun h hh w => ?_⟩
-      · have := hDsub u hu; rwa [deleteVertsEdges_empty] at this
-      · rcases hpre h hh with hall | hdeg_ok
-        · have hflt : V.filter (fun u => h ≤ k_deg u) = V :=
-            Finset.filter_eq_self.mpr (fun u hu => hall u hu)
-          rw [hflt]
-          have hh3 := (Finset.mem_Icc.mp hh).1
-          have := hex w; dsimp only [H_cur] at this; omega
-        · exact hdeg_ok w
+  induction H₂ using (measure (fun H : SimpleGraph (Fin N) => H.edgeSet.ncard)).wf.induction with
+  | h H ih =>
+    by_cases small : ∀ v, H.degree v ≤ 2
+    · refine ⟨∅, fun _ => 0, fun _ => ∅, by simp, by simp, by simp, by simp, by simp, ?_⟩
+      intro h hh v
+      exact (degree_le_of_le (deleteVertsEdges_le H _)).trans
+        ((small v).trans (Nat.le_sub_one_of_lt (Finset.mem_Icc.mp hh).1))
+    obtain ⟨x, hx⟩ := not_forall.mp small
+    obtain ⟨u, _, largest⟩ := Finset.exists_max_image Finset.univ (fun v => H.degree v) ⟨x, Finset.mem_univ _⟩
+    have three : 3 ≤ H.degree u := (Nat.lt_of_not_ge hx).trans_le (largest x (Finset.mem_univ _))
+    let H' := deleteVertexEdges H u
+    have smaller : H'.edgeSet.ncard < H.edgeSet.ncard := by
+      have := edgeSet_ncard_eq_degree_add_deleteVertexEdges H u
+      dsimp only [H']; omega
+    obtain ⟨V, k, E, bounds, sub, incident, card, disj, deg⟩ :=
+      ih H' smaller (fun v => (degree_le_of_le (deleteVertexEdges_le H u)).trans (hH2_deg v))
+    have edge_sub : H'.edgeFinset ⊆ H.edgeFinset := edgeFinset_mono (deleteVertexEdges_le H u)
+    have avoid : Disjoint (H.incidenceFinset u) H'.edgeFinset := by
+      refine Finset.disjoint_left.mpr fun e he hE => ?_
+      have hu := ((H.mem_incidenceFinset u e).mp he).2
+      induction e using Sym2.ind with | _ x y =>
+        have edge := H'.mem_edgeFinset.mp hE
+        rcases Sym2.mem_iff.mp hu with rfl | rfl
+        · exact edge.2.1 rfl
+        · exact edge.2.2 rfl
+    let k' := Function.update k u (H.degree u)
+    let E' := Function.update E u (H.incidenceFinset u)
+    have localBounds : ∀ v ∈ insert u V, (3 ≤ k' v ∧ k' v ≤ D - 1) ∧
+        E' v ⊆ H.edgeFinset ∧ (∀ e ∈ E' v, v ∈ e) ∧ (E' v).card = k' v := by
+      intro v hv
+      by_cases same : v = u
+      · subst v
+        simp only [k', E', Function.update_self]
+        exact ⟨⟨three, hH2_deg u⟩, H.incidenceFinset_subset u,
+          fun e he => ((H.mem_incidenceFinset u e).mp he).2, H.card_incidenceFinset_eq_degree u⟩
+      · have old := Finset.mem_of_mem_insert_of_ne hv same
+        simp only [k', E', Function.update_of_ne same]
+        exact ⟨bounds v old, (sub v old).trans edge_sub, incident v old, card v old⟩
+    refine ⟨insert u V, k', E', fun v hv => (localBounds v hv).1,
+      fun v hv => (localBounds v hv).2.1, fun v hv => (localBounds v hv).2.2.1,
+      fun v hv => (localBounds v hv).2.2.2, ?_, ?_⟩
+    · intro v hv w hw ne
+      change Disjoint (E' v) (E' w)
+      by_cases vu : v = u
+      · subst v
+        have wu := Ne.symm ne
+        simpa only [E', Function.update_self, Function.update_of_ne wu] using
+          avoid.mono_right (sub w (Finset.mem_of_mem_insert_of_ne hw wu))
+      by_cases wu : w = u
+      · subst w
+        simpa only [E', Function.update_self, Function.update_of_ne vu] using
+          (avoid.mono_right (sub v (Finset.mem_of_mem_insert_of_ne hv vu))).symm
+      simpa only [E', Function.update_of_ne vu, Function.update_of_ne wu] using
+        disj (Finset.mem_of_mem_insert_of_ne hv vu) (Finset.mem_of_mem_insert_of_ne hw wu) ne
+    · intro h hh v
+      by_cases low : h ≤ H.degree u
+      · have eq : (insert u V).filter (fun x => h ≤ k' x) = insert u (V.filter (fun x => h ≤ k x)) := by
+          ext x
+          by_cases same : x = u
+          · simp [same, k', low]
+          · simp [k', same]
+        rw [eq, deleteVertsEdges_insert_left]
+        exact deg h hh v
+      · exact (degree_le_of_le (deleteVertsEdges_le H _)).trans
+          (Nat.le_sub_one_of_lt ((largest v (Finset.mem_univ _)).trans_lt (Nat.lt_of_not_ge low)))
 
 private lemma red_Kpack_Irem_bound {N : ℕ}
     {R H₂ : SimpleGraph (Fin N)}

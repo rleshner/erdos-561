@@ -5,43 +5,25 @@ namespace Erdos561
 open Finset
 open scoped Classical
 
-private def bdryCap (D : ℕ) := (D-1)/3-(D-(D-1)/3)%2
-private def narrowCertificate (D k : ℕ) : Prop :=
-  let b := bdryCap D
-  let n := max 2 b
-  let e := (D-b)/2
-  let bonus := 2*e-n
-  let q := (2*k+1+b)/3
-  let cap := max k (2*b-2)
-  (D≤2*k →
-    cap+2*(2*q-1) ≤ bonus+1+4*k ∧ b+1+2*(cap-k)≤2*(bonus+1) ∧
-    ((2*q-1)+(cap-k)≤k+bonus+1 ∨ Nat.log 2 (D-1)+2+n+(2*k+1+b)/4≤k+e))
-
-private instance (D k : ℕ) : Decidable (narrowCertificate D k) := by unfold narrowCertificate;infer_instance
-
-set_option maxHeartbeats 1000000 in
-private theorem narrow_certificate {D k : ℕ} (lo : 7≤D) (hi : D≤52) : narrowCertificate D k := by
-  by_cases bounded : k<64
-  · have tab : ∀ d : Fin 53, ∀ z : Fin 64, 7≤d.val → narrowCertificate d.val z.val := by decide +kernel
-    exact tab ⟨D,by omega⟩ ⟨k,bounded⟩ lo
-  have log : Nat.log 2 (D-1)≤5 := by
-    exact (Nat.log_mono_right (show D-1≤51 by omega)).trans (by decide)
-  have b := Nat.sub_le ((D-1)/3) ((D-(D-1)/3)%2)
-  change bdryCap D≤(D-1)/3 at b
-  unfold narrowCertificate
+/-- Let `B` be the larger boundary and `e` its credit. Parity gives `D=2e+B`.
+An unpaid matching cut gives lower bounds for the last two rows. If the final
+width is too small for two degree-two caps, the degree-three cap pays the fee. -/
+private theorem pair_row_budget {B e k P T : ℕ} (lo : 7≤2*e+B) (hi : 2*e+B≤52)
+    (bdry : B<e) (size : 2*e+B≤2*k) :
+    let n := max 2 B
+    let bonus := 2*e-n
+    let excess := 2*B-2-k
+    let q := (2*k+1+B)/3
+    3*k+bonus+1 < 2*P+excess → k+bonus+1<T+excess →
+    3*k≤2*P ∧ 2*q≤P ∧ 2*k+B+1<2*T ∧
+      (T<2*q → 7+n+(2*k+1+B)/4 ≤ k+e) := by
   dsimp only
-  omega
-
-private theorem local_tau_red {c : CaseIICtx} {K : Finset (Fin c.N)} (mem : K∈c.Ks)
-    {A B : List ℕ} (src : (A,B)∈c.F) {U V : ℕ} (hu : 2≤U) (hv : 1≤V)
-    (red : gap2Q (K.card/2) (bdryDef c.G c.D K) U < countGe A U) (blue : 1≤countGe B V) :
-    countGe A U+countGe B V ≤ gap2Q (K.card/2) (bdryDef c.G c.D K) U+1+
-      tauAB (delIntEdges c.G K) (U-1) (V-1) := by
-  have member : K∈[K] := by simp
-  have defect := sum_degree_delIntEdgesList_le_bdryDef member (c.hcomp _ mem)
-  have est := lemma43_q_obstruction (c.hF_val _ src).1 (c.hF_val _ src).2 (c.hG _ src)
-    (Ks:=[K]) member (Ks₁:=∅) (by simp) (X:=∅) defect hu hv (by simpa using red) (by simpa using blue)
-  simpa [delIntEdgesList,deleteVertsEdges_empty] using est
+  intro pen last
+  refine ⟨?_,?_,?_,?_⟩
+  · clear last; omega
+  · clear last; omega
+  · clear pen; omega
+  · clear pen; omega
 
 private lemma narrow_local {c : CaseIICtx} {K : Finset (Fin c.N)} (mem : K∈c.Ks)
     {A B : List ℕ} (src : (A,B)∈c.F) {U V : ℕ} (hu : 2≤U) (hv : 2≤V)
@@ -54,18 +36,19 @@ private lemma narrow_local {c : CaseIICtx} {K : Finset (Fin c.N)} (mem : K∈c.K
       tauAB (delIntEdges c.G K) (U-1) (V-1) := by
   let k := K.card/2
   let b := bdryDef c.G c.D K
+  have member : K∈[K] := List.mem_singleton_self _
+  have defect := sum_degree_delIntEdgesList_le_bdryDef member (c.hcomp _ mem)
+  obtain ⟨va,vb⟩ := c.hF_val _ src
   have payR (g : 3≤U) (hit : gap2Q k b U<countGe A U) := by
-    have bound := local_tau_red mem src hu (by omega : 1≤V) hit bpos
-    exact bound.trans (Nat.add_le_add_right (Nat.add_le_add_right (gap2Q_anti k b g) 1) _)
+    have est := lemma43_q_obstruction va vb (c.hG _ src) member (Ks₁:=∅) (by simp)
+      (X:=∅) defect hu (by omega : 1≤V) (by simpa using hit) (by simpa using bpos)
+    simpa [delIntEdgesList,deleteVertsEdges_empty] using
+      est.trans (Nat.add_le_add_right (Nat.add_le_add_right (gap2Q_anti k b g) 1) _)
   have payB (g : 3≤V) (hit : gap2Q k b V<countGe B V) := by
-    have rev : (B,A)∈c.swap.F := by
-      rw [show c.swap.F=c.F.image Prod.swap from shiftFam_swap c.hS]
-      exact mem_image.mpr ⟨_,src,rfl⟩
-    have bound := local_tau_red (c:=c.swap) mem rev hv (by omega : 1≤U) hit rpos
-    have eq : tauAB (delIntEdges c.G K) (V-1) (U-1)=tauAB (delIntEdges c.G K) (U-1) (V-1) := tauAB_comm _ _ _
-    change countGe B V+countGe A U≤gap2Q k b V+1+tauAB (delIntEdges c.G K) (V-1) (U-1) at bound
-    rw [eq,Nat.add_comm (countGe B V)] at bound
-    exact bound.trans (Nat.add_le_add_right (Nat.add_le_add_right (gap2Q_anti k b g) 1) _)
+    have est := lemma43_q_obstruction_symm va vb (c.hG _ src) member (Ks₁:=∅) (by simp)
+      (X:=∅) defect (by omega : 1≤U) hv (by simpa using hit) (by simpa using rpos)
+    simpa [delIntEdgesList,deleteVertsEdges_empty,Nat.add_comm (countGe B V)] using
+      est.trans (Nat.add_le_add_right (Nat.add_le_add_right (gap2Q_anti k b g) 1) _)
   change 2*k+b+1<_ at large
   change countGe A U≤gap2Q k b 2 at smallA
   change countGe B V≤gap2Q k b 2 at smallB
@@ -89,6 +72,7 @@ private lemma narrow_local {c : CaseIICtx} {K : Finset (Fin c.N)} (mem : K∈c.K
   change gap2Q k b U≤(2*k+1+b)/4 at left
   change gap2Q k b V≤(2*k+1+b)/4 at right
   omega
+
 private theorem pair_inputs {c : CaseIICtx} {j l : ℕ} (top : CaseIITopData c)
     (w : TrappedWitness c j) (v : TrappedWitness c.swap l)
     (o : FitBdryOneFitOverflow w) (p : FitBdryOneFitOverflow v)
@@ -96,99 +80,73 @@ private theorem pair_inputs {c : CaseIICtx} {j l : ℕ} (top : CaseIITopData c)
     {K : Finset (Fin c.N)} (one : c.Ks.erase w.K_star=[K]) (fail : ¬c.Goal) :
     let k := K.card/2
     let b := bdryDef c.G c.D K
-    3*k≤2*layerW c.F (c.D-1) ∧ 2*gap2Q k b 2≤layerW c.F (c.D-1) ∧
+    2*k≤c.Δ ∧ 3*k≤2*layerW c.F (c.D-1) ∧ 2*gap2Q k b 2≤layerW c.F (c.D-1) ∧
     (2*k+b+1<2*layerW c.F c.D) ∧
     (layerW c.F c.D<2*gap2Q k b 2 →
       Nat.log 2 (c.D-1)+2+c.need+gap2Q k b 3≤k+(c.D-b)/2) := by
   intro k b
-  let B := bdryCap c.D
-  let n := max 2 B
+  have pair : c.Ks.Perm [w.K_star,K] := one ▸ List.perm_cons_erase w.hK
+  have mem : K ∈ c.Ks := pair.mem_iff.mpr (by simp)
+  let B := max w.b_star b
   let e := (c.D-B)/2
-  let bonus := 2*e-n
-  let q := (2*k+1+B)/3
-  let t := max k (2*B-2)-k
-  have cap (Q : Finset (Fin c.N)) (m : Q∈c.Ks) : bdryDef c.G c.D Q≤B := by
-    have up := top.hbdry3 Q m
-    have par := (c.hcomp Q m).hb_par
-    dsimp [B,bdryCap]
-    clear * - up par
+  have cap (Q) (h : Q ∈ c.Ks) : bdryDef c.G c.D Q ≤ B := by
+    have member := pair.mem_iff.mp h
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl|rfl
+    · exact le_max_left ..
+    · exact le_max_right ..
+  have bp : (c.D-B)%2=0 ∧ 3*B<c.D := by
+    have Dpos := c.hD5
+    have h₁ := (c.hcomp _ w.hK).hb_par
+    have h₂ := (c.hcomp _ mem).hb_par
+    have b₁ := top.hbdry3 _ w.hK
+    have b₂ := top.hbdry3 _ mem
+    dsimp [B, TrappedWitness.b_star, b]
     omega
-  have km : K∈c.Ks := List.mem_of_mem_erase (one ▸ List.mem_singleton_self _)
-  have dk : c.D≤2*k := (c.hK_bounds km).2.2.2
-  have ksmall : k≤w.w_star := Nat.div_le_div_right (o.hK_max K km)
-  have wb := cap _ w.hK
-  have vb := cap _ v.hK
-  have bk := cap K km
-  change b≤B at bk
-  change w.b_star≤B at wb
-  change v.b_star≤B at vb
+  have de : c.D=2*e+B := by dsimp [e]; omega
+  have need : c.need≤max 2 B := by
+    rcases top.hneed_count (max 1 B) (fun Q h => max_le_max_left _ (cap Q h)) with few|⟨few,_⟩
+    · omega
+    · simp only [two, Nat.reduceSub, one_mul] at few
+      omega
+  have weight : c.Δ=w.w_star+k+c.X.card := by
+    simpa [CaseIICtx.Δ, TrappedWitness.w_star, k] using
+      congrArg (fun z : ℕ => z+c.X.card) (pair.map (fun Q=>Q.card/2)).sum_eq
+  have credits : c.E_const=(c.D-w.b_star)/2+(c.D-b)/2 := by
+    simpa [CaseIICtx.E_const, TrappedWitness.b_star, b] using
+      (pair.map (fun Q=>(c.D-bdryDef c.G c.D Q)/2)).sum_eq
+  have wb : w.b_star≤B := le_max_left ..
+  have vb : v.b_star≤B := cap _ v.hK
+  have bk : b≤B := le_max_right ..
+  have funded : 2*e-max 2 B ≤ c.Bonus := by
+    rw [CaseIICtx.Bonus,credits]
+    dsimp [e]
+    clear * - wb bk need
+    omega
+  have ks : k≤w.w_star := Nat.div_le_div_right (o.hK_max K mem)
   have same : v.w_star=w.w_star :=
     congrArg (fun z : ℕ=>z/2) (le_antisymm (o.hK_max _ v.hK) (p.hK_max _ w.hK))
-  have cn : c.need≤n := by
-    obtain yes|⟨yes,_⟩ := top.hneed_count (max 1 B) (fun Q m => max_le_max_left _ (cap Q m))
-    · dsimp [n];omega
-    · rw [two] at yes
-      change c.need≤1*(max 1 B) at yes
-      dsimp [n];omega
-  have mass : c.Δ=w.w_star+k+c.X.card := by
-    have sum := ((List.perm_cons_erase w.hK).map (fun Q=>Q.card/2)).sum_eq
-    rw [one] at sum
-    change c.Δ= _
-    unfold CaseIICtx.Δ
-    change _=w.K_star.card/2+K.card/2+c.X.card
-    simpa only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero] using
-      congrArg (fun z=>z+c.X.card) sum
-  have real : c.E_const=(c.D-w.b_star)/2+(c.D-b)/2 := by
-    have sum := ((List.perm_cons_erase w.hK).map (fun Q=>(c.D-bdryDef c.G c.D Q)/2)).sum_eq
-    rw [one] at sum
-    unfold CaseIICtx.E_const TrappedWitness.b_star b
-    simpa only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero] using sum
-  have funded : bonus≤c.Bonus := by
-    unfold CaseIICtx.Bonus
-    rw [real]
-    dsimp [bonus,e]
-    clear * - cn bk wb
-    omega
   let I := Icc 2 c.D
   let g h := c.Δ-layerW c.F h
   have dm : c.D∈I := mem_Icc.mpr ⟨by omega,le_rfl⟩
   have pm : c.D-1∈I.erase c.D := mem_erase.mpr ⟨by omega,mem_Icc.mpr ⟨by omega,by omega⟩⟩
-  have lower := single_le_sum (f:=g) (fun _ _ => Nat.zero_le _) pm
+  have sums := single_le_sum (f:=g) (fun _ _ => Nat.zero_le _) pm
   have total := sum_erase_add I g dm
   have gap : c.Bonus+g (c.D-1)+g c.D+1<max w.w_star (2*B-2) := by
     by_contra! good
     apply fail (fitBdry_double_matching_budget top w v o p ?_)
     change _≤2*(c.Bonus+(∑h∈I,g h)+1)
-    clear * - wb vb same good total lower
     omega
-  have spread : max w.w_star (2*B-2) ≤ w.w_star+t := by dsimp [t];omega
-  have cert := narrow_certificate (k:=k) lo hi
-  change (c.D≤2*k → max k (2*B-2)+2*(2*q-1) ≤ bonus+1+4*k ∧
-    B+1+2*t≤2*(bonus+1) ∧
-    ((2*q-1)+t≤k+bonus+1 ∨ Nat.log 2 (c.D-1)+2+n+(2*k+1+B)/4≤k+e)) at cert
-  obtain ⟨midCert,lowerCert,feeCert⟩ := cert dk
-  have qbound : gap2Q k b 2≤q := Nat.div_le_div_right (Nat.add_le_add_left bk _)
-  have g3 : gap2Q k b 3≤(2*k+1+B)/4 := Nat.div_le_div_right (Nat.add_le_add_left bk _)
-  have mon := layerW_antitone_h c.F (show c.D-1≤c.D by omega)
-  have last2 := fitBdry_double_last_slacks top w v o p fail
   dsimp only [g] at gap
-  have tall : 3*k≤2*layerW c.F (c.D-1) := by clear * - mon last2 mass ksmall;omega
-  have mid : 2*gap2Q k b 2≤layerW c.F (c.D-1) := by
-    dsimp [t] at spread
-    clear * - midCert mon mass gap ksmall funded spread qbound
-    omega
-  have last : 2*k+b+1<2*layerW c.F c.D := by
-    clear * - gap spread lowerCert mass funded bk
-    omega
-  refine ⟨tall,mid,last,?_⟩
-  intro low
-  rcases feeCert with small|enough
-  · clear * - small gap spread funded qbound mass low
-    omega
-  · dsimp [e] at enough
-    clear * - enough cn bk g3
-    omega
-
+  have mon := layerW_antitone_h c.F (show c.D-1≤c.D by omega)
+  have dk : c.D ≤ 2*k := (c.hK_bounds mem).2.2.2
+  have rows := pair_row_budget (k:=k) (P:=layerW c.F (c.D-1)) (T:=layerW c.F c.D)
+    (de ▸ lo) (de ▸ hi) (by omega : B<e) (de ▸ dk)
+    (by clear * - gap ks funded weight mon; omega) (by clear * - gap ks funded weight; omega)
+  have log := (Nat.log_mono_right (b:=2) (show c.D-1≤51 by omega)).trans (show Nat.log 2 51≤5 by decide)
+  dsimp only [gap2Q, e] at rows ⊢
+  clear * - rows log need bk ks weight
+  omega
 
 /-- At intermediate degrees, a mixed terminal cell either retains its whole
 capped width or saves enough on the selected component to pay the peeling fee. -/
@@ -201,25 +159,16 @@ theorem fitBdry_double_pair_middle {c : CaseIICtx} {j l : ℕ} (top : CaseIITopD
   rcases fitBdry_width_endpoint_or_interior top (by omega : 2≤c.D) with pure |
       ⟨A,B,U,V,src,hu,hv,eq,rx,by_,_,width⟩
   · exact fail (fitBdry_double_pair_close top w v o p two (Or.inl pure))
-  have perm := List.perm_cons_erase w.hK
   have len : (c.Ks.erase w.K_star).length=1 := by rw [List.length_erase_of_mem w.hK,two]
   obtain ⟨K,one⟩ := List.length_eq_one_iff.mp len
   have mem : K∈c.Ks := List.mem_of_mem_erase (one ▸ List.mem_singleton_self _)
   let k := K.card/2
   let b := bdryDef c.G c.D K
   let q := gap2Q k b 2
-  have mass : 2*k≤c.Δ := by
-    have le : k≤w.w_star := Nat.div_le_div_right (o.hK_max _ mem)
-    have weight : prefixMass c.Ks=w.w_star+prefixMass (c.Ks.erase w.K_star) :=
-      (perm.map (fun L=>L.card/2)).sum_eq
-    rw [one] at weight
-    change prefixMass c.Ks=w.w_star+(k+0) at weight
-    have total : prefixMass c.Ks≤c.Δ := Nat.le_add_right ..
-    omega
   have price := top.hneed_omit _ w.hK (by omega)
   rw [one] at price
   simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero] at price
-  obtain ⟨tall,mid,large,narrow⟩ := pair_inputs top w v o p lo hi two one fail
+  obtain ⟨mass,tall,mid,large,narrow⟩ := pair_inputs top w v o p lo hi two one fail
   by_cases hit : q<max (countGe A U) (countGe B V)
   · exact fail (fitBdry_pair_terminal_hit_close top w v o p K mem mass price tall mid src hu hv eq rx by_ width hit)
   have a : countGe A U≤q := by omega

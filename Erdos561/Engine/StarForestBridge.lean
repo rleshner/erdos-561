@@ -12,25 +12,6 @@ open scoped Classical
 
 /-! ### Part 1: Master Strong Induction Skeleton -/
 
-/-- Edge count decomposition `e(G) = e(M) + e(G \ M)` for any subgraph `M ≤ G`. -/
-private lemma edgeSet_ncard_eq_add_sdiff {N : ℕ} {G M : SimpleGraph (Fin N)} (hMG : M ≤ G) :
-    G.edgeSet.ncard = M.edgeSet.ncard + (G \ M).edgeSet.ncard := by
-  have hdisj : Disjoint M.edgeSet (G \ M).edgeSet := by
-    rw [Set.disjoint_left]
-    intro e heM heD
-    induction e using Sym2.ind with
-    | _ u v =>
-      rw [mem_edgeSet] at heM heD
-      exact heD.2 heM
-  have hunion : M.edgeSet ∪ (G \ M).edgeSet = G.edgeSet := by
-    ext e
-    induction e using Sym2.ind with
-    | _ u v =>
-      simp only [Set.mem_union, mem_edgeSet, sdiff_adj]
-      exact ⟨fun h => h.elim (fun hM => hMG hM) (fun hD => hD.1),
-             fun hG => if hM : M.Adj u v then Or.inl hM else Or.inr ⟨hG, hM⟩⟩
-  rw [← hunion, Set.ncard_union_eq hdisj (Set.toFinite _) (Set.toFinite _)]
-
 /-- **Master Strong Induction Skeleton (`dkFam_edge_lower_bound_of_step3`)**:
 Reduces the universal edge lower bound `targetLFam (dkFam n m d k) ≤ G.edgeSet.ncard`
 to a single Step 3 hypothesis (`D ≥ 3`, `ellFam F 2 = D + 1`, `Δ(G) ≤ D`, `ν(G) ≤ lenFam F - 1`). -/
@@ -105,7 +86,7 @@ theorem dkFam_edge_lower_bound_of_step3
       have hT2 := targetLFam_step2Fam hF hne
       rw [step2Fam_dkFam d k] at hT2
       have hih2 := hIH hn hm hArr2 (by omega)
-      have he2 := edgeSet_ncard_eq_add_sdiff hMG
+      have he2 := (edgeSet_ncard_add_sdiff hMG).symm
       omega
     -- Step 3: `D ≥ 3`, `Δ(G) ≤ D`, and `matchingNum G ≤ lenFam F - 1`.
     exact hStep3 L_bound hIH hD hn hm hG hellD hL

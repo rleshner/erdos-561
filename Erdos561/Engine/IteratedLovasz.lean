@@ -50,49 +50,55 @@ open Classical
 def countGe (a : List ℕ) (u : ℕ) : ℕ :=
   (a.filter (fun x => decide (u ≤ x))).length
 
+lemma sort_filter_univ_map_eq_filter {a : List ℕ} (P : ℕ → Bool) :
+    ((Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).sort (· ≤ ·)).map (fun i => a[i]) =
+      a.filter P := by
+  have indices : (Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).sort (· ≤ ·) =
+      (List.finRange a.length).filter (fun i => P a[i]) := by
+    apply List.Perm.eq_of_pairwise' (Finset.pairwise_sort ..)
+      ((List.pairwise_le_finRange _).filter _)
+    apply (List.perm_ext_iff_of_nodup (Finset.sort_nodup ..) ((List.nodup_finRange _).filter _)).mpr
+    intro i
+    simp
+  have values : (List.finRange a.length).map (fun i => a[i]) = a := by
+    apply List.ext_getElem <;> simp
+  rw [indices]
+  simpa only [Function.comp_def, values] using
+    (List.filter_map (p := P) (f := fun i : Fin a.length => a[i]) (l := List.finRange a.length)).symm
+
 lemma countGe_eq_card_fin (a : List ℕ) (u : ℕ) :
     countGe a u = (Finset.univ.filter (fun i : Fin a.length => u ≤ a[i])).card := by
-  induction a with
-  | nil => simp [countGe]
-  | cons x xs ih =>
-    simp only [countGe, List.filter_cons, List.length_cons] at ih ⊢
-    have hsplit : (Finset.univ.filter (fun i : Fin (xs.length + 1) => u ≤ (x :: xs)[i])).card =
-        (if u ≤ x then 1 else 0) + (Finset.univ.filter (fun i : Fin xs.length => u ≤ xs[i])).card := by
-      let S := Finset.univ.filter (fun i : Fin (xs.length + 1) => u ≤ (x :: xs)[i])
-      let S0 := S.filter (fun i => i = 0)
-      let S1 := S.filter (fun i => i ≠ 0)
-      have hpart : S.card = S0.card + S1.card := (Finset.card_filter_add_card_filter_not (fun i => i = 0)).symm
-      have h0 : S0.card = if u ≤ x then 1 else 0 := by
-        split_ifs with hx
-        · have heq : S0 = {0} := by
-            ext i; simp only [S0, S, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-            exact ⟨fun h => h.2, fun h => ⟨by rw [h]; exact hx, h⟩⟩
-          rw [heq, Finset.card_singleton]
-        · have heq : S0 = ∅ := by
-            ext i; simp only [S0, S, Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-            rintro ⟨h1, rfl⟩; exact hx h1
-          rw [heq, Finset.card_empty]
-      have h1 : S1.card = (Finset.univ.filter (fun i : Fin xs.length => u ≤ xs[i])).card := by
-        refine Finset.card_bij (fun i hi => i.pred (Finset.mem_filter.mp hi).2) ?_ ?_ ?_
-        · intro i hi
-          rcases Finset.mem_filter.mp hi with ⟨hiS, hne⟩
-          have hge := (Finset.mem_filter.mp hiS).2
-          rw [Finset.mem_filter]; refine ⟨Finset.mem_univ _, ?_⟩
-          have heq : (x :: xs)[i.val] = xs[(i.pred hne).val] := by
-            cases i using Fin.cases with
-            | zero => exact absurd rfl hne
-            | succ j => simp
-          simpa [heq] using hge
-        · intro i₁ _ i₂ _ heq
-          exact Fin.pred_inj.mp heq
-        · intro j hj
-          refine ⟨j.succ, Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hj).2⟩, Fin.succ_ne_zero j⟩, Fin.pred_succ j⟩
-      change (Finset.univ.filter (fun i : Fin (xs.length + 1) => u ≤ (x :: xs)[i])).card = S0.card + S1.card at hpart
-      omega
-    rw [hsplit, ← ih]
-    by_cases hux : u ≤ x
-    · simp only [hux, decide_true, ↓reduceIte, List.length_cons]; omega
-    · simp only [hux, decide_false, Bool.false_eq_true, ↓reduceIte, zero_add]
+  simpa [countGe] using congrArg List.length
+    (sort_filter_univ_map_eq_filter (a := a) (fun x => decide (u ≤ x))).symm
+
+lemma countGe_one_eq_length {a : List ℕ} (ha : IsValidSeq a) : countGe a 1 = a.length := by
+  unfold countGe
+  rw [List.filter_eq_self.mpr fun x hx => decide_eq_true (ha.2.1 x hx)]
+
+/-- Threshold counts give the length of the initial segment with entries at least `u`. -/
+lemma getElem_ge_iff_lt_countGe {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) {i : ℕ} (hi : i < a.length) (u : ℕ) :
+    u ≤ a[i]'hi ↔ i < countGe a u := by
+  rw [countGe_eq_card_fin]
+  let k : Fin a.length := ⟨i, hi⟩
+  let indices := Finset.univ.filter (fun j : Fin a.length => u ≤ a[j])
+  change u ≤ a.get k ↔ i < indices.card
+  constructor
+  · intro hui
+    have sub : Iic k ⊆ indices := fun j hj => Finset.mem_filter.mpr
+      ⟨Finset.mem_univ _, hui.trans (ha.sortedGE.antitone_get (Finset.mem_Iic.mp hj))⟩
+    simpa [Fin.card_Iic, k, Nat.succ_le_iff] using Finset.card_le_card sub
+  · contrapose!
+    intro hui
+    have sub : indices ⊆ Iio k := fun j hj => Finset.mem_Iio.mpr <| lt_of_not_ge fun hkj =>
+      hui.not_ge (((Finset.mem_filter.mp hj).2).trans (ha.sortedGE.antitone_get hkj))
+    simpa [Fin.card_Iio, k] using Finset.card_le_card sub
+
+lemma getElem_le_of_countGe_le {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (hc : ∀ x, 1 ≤ x → countGe a x ≤ countGe b x) {i : ℕ} (hi : i < a.length) (hj : i < b.length) :
+    a[i] ≤ b[i] :=
+  (getElem_ge_iff_lt_countGe hb.2.2 hj a[i]).mpr
+    (((getElem_ge_iff_lt_countGe ha.2.2 hi a[i]).mp le_rfl).trans_le
+      (hc a[i] (isValidSeq_pos ha ⟨i, hi⟩)))
 
 /-- Minimum number of vertices `U` whose incident-edge deletion leaves an `(α, β)`-colorable graph. -/
 noncomputable def tauAB {N : ℕ} (G : SimpleGraph (Fin N)) (α β : ℕ) : ℕ :=
@@ -118,26 +124,6 @@ lemma exists_min_tauAB {N : ℕ} (G : SimpleGraph (Fin N)) (α β : ℕ) :
     ⟨N, Finset.univ, by simp, hasABColoring_deleteVertsEdges_univ G α β⟩
   obtain ⟨U, hUcard, hUcol⟩ := Nat.sInf_mem hne
   exact ⟨U, hUcol, hUcard⟩
-
-lemma hasABColoring_mono {N : ℕ} {G₁ G₂ : SimpleGraph (Fin N)} (hle : G₁ ≤ G₂) {α β : ℕ}
-    (hcol : HasABColoring G₂ α β) : HasABColoring G₁ α β := by
-  classical
-  obtain ⟨R, hRle, hRdeg, hBdeg⟩ := hcol
-  refine ⟨G₁ ⊓ R, inf_le_left, fun v => ?_, fun v => ?_⟩
-  · have hsub : (G₁ ⊓ R).neighborFinset v ⊆ R.neighborFinset v := fun w hw => by
-      rw [mem_neighborFinset] at hw ⊢; exact hw.2
-    calc (G₁ ⊓ R).degree v = ((G₁ ⊓ R).neighborFinset v).card := ((G₁ ⊓ R).card_neighborFinset_eq_degree v).symm
-      _ ≤ (R.neighborFinset v).card := Finset.card_le_card hsub
-      _ = R.degree v := R.card_neighborFinset_eq_degree v
-      _ ≤ α := hRdeg v
-  · have hsub : (G₁ \ (G₁ ⊓ R)).neighborFinset v ⊆ (G₂ \ R).neighborFinset v := fun w hw => by
-      rw [mem_neighborFinset, sdiff_adj] at hw ⊢
-      exact ⟨hle hw.1, fun hR => hw.2 ⟨hw.1, hR⟩⟩
-    calc (G₁ \ (G₁ ⊓ R)).degree v = ((G₁ \ (G₁ ⊓ R)).neighborFinset v).card :=
-            ((G₁ \ (G₁ ⊓ R)).card_neighborFinset_eq_degree v).symm
-      _ ≤ ((G₂ \ R).neighborFinset v).card := Finset.card_le_card hsub
-      _ = (G₂ \ R).degree v := (G₂ \ R).card_neighborFinset_eq_degree v
-      _ ≤ β := hBdeg v
 
 lemma tauAB_mono {N : ℕ} {G₁ G₂ : SimpleGraph (Fin N)} (hle : G₁ ≤ G₂) (α β : ℕ) :
     tauAB G₁ α β ≤ tauAB G₂ α β := by
@@ -274,11 +260,7 @@ lemma tauK_ge_of_arrows_left {N : ℕ} {G : SimpleGraph (Fin N)} {a b : List ℕ
     (hb : IsValidSeq b) (hArr : Arrows G (starForestL a) (starForestL b))
     {k : ℕ} (hAk : 1 ≤ countGe a (k + 1)) :
     countGe a (k + 1) + b.length - 1 ≤ tauK G k := by
-  have hB1 : countGe b 1 = b.length := by
-    rw [countGe_eq_card_fin]
-    have heq : Finset.univ.filter (fun i : Fin b.length => 1 ≤ b[i]) = Finset.univ := by
-      ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos hb i
-    rw [heq, Finset.card_univ, Fintype.card_fin]
+  have hB1 := countGe_one_eq_length hb
   have hb_pos : 1 ≤ b.length := isValidSeq_length_pos hb
   have h := tauAB_ge_of_arrows hArr (u := k + 1) (v := 1) (by omega) le_rfl hAk (by omega)
   simpa [tauK, hB1] using h
@@ -2288,78 +2270,17 @@ def seqOfCounts (M : ℕ) (f : ℕ → ℕ) : List ℕ :=
 def exactRemSeq (a : List ℕ) (v_bud c_bud t_cap h_cap : ℕ) : List ℕ :=
   seqOfCounts (a.headD 0) (remCountAt a v_bud c_bud t_cap h_cap)
 
-/-- **Master Internal-Edge Absorption Theorem**:
-Suppose `G → (a, b)` (`a, b` valid), `G_rem = delIntEdgesList G Ks` (with `Ks` pairwise disjoint),
-`E_del := G \ G_rem`, and `R_K ≤ E_del` is ANY Red coloring of `E_del` (`B_K := E_del \ R_K`) such that:
-- `R_K` has support `V_R ⊆ V(Fin N)` with `∑ v ∈ V_R, G_rem.degree v ≤ b_R`, star-count cap `c_R`
-  (meaning every vertex-disjoint family of stars using an `R_K`-edge has size `≤ c_R`), and hitting-set cap
-  `(t_R, h_R)` (meaning `∃ H_R, H_R.card ≤ h_R ∧ ∀ v ∈ V_R \ H_R, R_K.degree v + G_rem.degree v ≤ t_R`),
-- `B_K` symmetrically has `(V_B, b_B, c_B, t_B, h_B)`.
-Then setting `a' := exactRemSeq a (V_R.card + b_R) c_R t_R h_R` and `b' := exactRemSeq b (V_B.card + b_B) c_B t_B h_B`:
-if `a' ≠ []` and `b' ≠ []`, then `Arrows G_rem (starForestL a') (starForestL b')`!
-(And if `a' = []` or `b' = []`, wait: if `a'` is non-empty and `b'` is empty? No, if `a' = []`, Red could absorb ALL of `a`, so we only claim `Arrows G_rem` when BOTH `a' ≠ []` and `b' ≠ []`!) -/
+/-- Coordinatewise domination of threshold counts gives containment of the corresponding star forests. -/
 lemma starForestL_isContained_of_countGe_le {N : ℕ} {G : SimpleGraph (Fin N)}
     {r a' : List ℕ} (hr : IsValidSeq r) (ha' : IsValidSeq a')
     (hcnt : ∀ x : ℕ, 1 ≤ x → countGe r x ≤ countGe a' x)
     (hcont : (starForestL a').IsContained G) :
     (starForestL r).IsContained G := by
   obtain ⟨c⟩ := hcont
-  -- Since `r` and `a'` are antitone positive, `∀ x ≥ 1, countGe r x ≤ countGe a' x` implies
-  -- `r.length ≤ a'.length` and `∀ i < r.length, r[i] ≤ a'[i]`!
   have hlen : r.length ≤ a'.length := by
-    have h1 := hcnt 1 le_rfl
-    have hcr : countGe r 1 = r.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun i : Fin r.length => 1 ≤ r[i]) = Finset.univ := by
-        ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos hr i
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    have hca : countGe a' 1 = a'.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun i : Fin a'.length => 1 ≤ a'[i]) = Finset.univ := by
-        ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos ha' i
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    omega
-  have hpt : ∀ (i : ℕ) (hi : i < r.length), r[i] ≤ a'[i]'(lt_of_lt_of_le hi hlen) := by
-    intro i hi
-    by_contra hgt; push Not at hgt
-    set x := r[i]
-    have hx1 : 1 ≤ x := isValidSeq_pos hr ⟨i, hi⟩
-    have hcr : i + 1 ≤ countGe r x := by
-      rw [countGe_eq_card_fin]
-      have hsub : (Finset.univ.filter (fun j : Fin r.length => j.val ≤ i)) ⊆
-          Finset.univ.filter (fun j : Fin r.length => x ≤ r[j]) := fun j hj => by
-        rw [Finset.mem_filter] at hj ⊢
-        refine ⟨Finset.mem_univ _, ?_⟩
-        exact isValidSeq_antitone hr (show j ≤ ⟨i, hi⟩ from hj.2)
-      have hcard : (Finset.univ.filter (fun j : Fin r.length => j.val ≤ i)).card = i + 1 := by
-        have hbij : Finset.univ.filter (fun j : Fin r.length => j.val ≤ i) =
-            (Finset.range (i + 1)).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-          ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-          exact ⟨fun h => ⟨j.val, Finset.mem_range.mpr (by omega), Fin.ext rfl⟩,
-                 fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv : k = j.val := congrArg Fin.val hEq; omega⟩
-        rw [hbij, Finset.card_image_of_injective _ (fun a b h => Subtype.ext (congrArg Fin.val h)),
-            Finset.card_attach, Finset.card_range]
-      calc i + 1 = (Finset.univ.filter (fun j : Fin r.length => j.val ≤ i)).card := hcard.symm
-        _ ≤ _ := Finset.card_le_card hsub
-    have hca : countGe a' x ≤ i := by
-      rw [countGe_eq_card_fin]
-      have hsub : (Finset.univ.filter (fun j : Fin a'.length => x ≤ a'[j])) ⊆
-          Finset.univ.filter (fun j : Fin a'.length => j.val < i) := fun j hj => by
-        rw [Finset.mem_filter] at hj ⊢
-        refine ⟨Finset.mem_univ _, ?_⟩
-        by_contra hge; push Not at hge
-        have hanti : a'[j] ≤ a'[i] := isValidSeq_antitone ha' (show ⟨i, lt_of_lt_of_le hi hlen⟩ ≤ j from hge)
-        omega
-      have hcard : (Finset.univ.filter (fun j : Fin a'.length => j.val < i)).card = i := by
-        have hbij : Finset.univ.filter (fun j : Fin a'.length => j.val < i) =
-            (Finset.range i).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-          ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-          exact ⟨fun h => ⟨j.val, Finset.mem_range.mpr h, Fin.ext rfl⟩,
-                 fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv : k = j.val := congrArg Fin.val hEq; omega⟩
-        rw [hbij, Finset.card_image_of_injective _ (fun a b h => Subtype.ext (congrArg Fin.val h)),
-            Finset.card_attach, Finset.card_range]
-      exact le_trans (Finset.card_le_card hsub) (le_of_eq hcard)
-    have := hcnt x hx1; omega
+    simpa only [countGe_one_eq_length hr, countGe_one_eq_length ha'] using hcnt 1 le_rfl
+  have hpt (i : ℕ) (hi : i < r.length) : r[i] ≤ a'[i]'(hi.trans_le hlen) :=
+    getElem_le_of_countGe_le hr ha' hcnt hi (hi.trans_le hlen)
   -- Construct direct copy `starForestL r → starForestL a'` and compose with `c`!
   let emb : (starForestL r).Copy (starForestL a') :=
     { toHom :=
@@ -2506,11 +2427,7 @@ theorem exact_hitting_deg_D_general {N D α β : ℕ} (hD : 3 ≤ D) {G : Simple
             (fun hy => Or.inr (Or.inr (Finset.mem_union_left _ hy)))
         · exact hX.elim (fun hx => Or.inr (Or.inl (Finset.mem_union_right _ hx)))
             (fun hy => Or.inr (Or.inr (Finset.mem_union_right _ hy)))) hred
-    have hA1 : countGe a 1 = a.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun i : Fin a.length => 1 ≤ a[i]) = Finset.univ := by
-        ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos ha i
-      rw [this, Finset.card_univ, Fintype.card_fin]
+    have hA1 := countGe_one_eq_length ha
     have hUcard : (Q_R ∪ X_R).card ≤ Q_R.card + X_R.card := Finset.card_union_le _ _
     omega
   · set U_B := X_B ∪ Q_B
@@ -2617,39 +2534,8 @@ theorem tauK1_ge_tauAB_D3 {N : ℕ} (G : SimpleGraph (Fin N))
     { Adj := fun x y => ∃ K : {K // K ∈ Ks}, (fR K).Adj x y
       symm := ⟨fun _ _ ⟨K, h⟩ => ⟨K, h.symm⟩⟩
       loopless := ⟨fun x ⟨K, h⟩ => (fR K).loopless.irrefl x h⟩ }
-  -- Color every edge `e = (x, y)` of `G' := deleteVertsEdges G W`:
-  -- - If `e` is internal to some `K ∈ Ks`: put in Red iff `R_int.Adj x y`.
-  -- - If `e` is in `G_rem`: put in Red iff `R_int.degree x = 0 ∧ R_int.degree y = 0`!
-  -- CHECK: Every `v ∈ K` with `G_rem.degree v = 1` (the unique boundary vertex!) has `degIn G K v = 2`,
-  -- so `R_int.degree v + (inducedOn G K \ R_int).degree v = 2`!
-  -- * If `R_int.degree v = 0`: its boundary edge `e` (if in `G'`, and its other endpoint `w` has `R_int.degree w = 0`?
-  --   Wait: what if `e` connects TWO boundary vertices `v ∈ K₁, w ∈ K₂` with `R_int.degree v = 0, R_int.degree w = 1`?!
-  --   AHA!! If `v ∈ K₁` has `deg_{R_int}(v) = 0` (so `deg_{B_int}(v) = 2`) and `w ∈ K₂` has `deg_{R_int}(w) = 1` (so `deg_{B_int}(w) = 1`),
-  --   coloring `e` Blue would give `v` Blue-degree 3, and coloring `e` Red would give `w` Red-degree 2!
-  --   HOLD ON!! Look how easy it is to avoid that: for each `K ∈ Ks`, in `G_rem`, `v` has degree `≤ 1` and `e` is in `deleteVertsEdges G_rem W`!
-  --   WAIT: if `v ∈ K₁, w ∈ K₂` are BOTH boundary vertices with `deg_{R_int}(v) = 0` and `deg_{R_int}(w) = 1`, we CAN'T color `e` without flipping inside `K₁` or `K₂`!
-  --   WAIT A SECOND!! CAN `e` CONNECT `K₁` AND `K₂`?
-  --   If `e = (v, w)` connects `K₁` and `K₂`, then `K₁ ∪ K₂` is an isolated `3`-regular EVEN component of `G` (`|K₁| + |K₂|`),
-  --   OR `e` is a bridge of `G`! And if `K₁ ∪ K₂` is a `3`-regular graph with bridge `e`, DOES `K₁ ∪ K₂` have a `(1, 2)`-coloring?!
-  --   YES!! `e` can be colored BLUE if BOTH `v` and `w` have `R_int`-degree 1 — wait, CAN a `(1, 2)`-coloring of `K_i` ALWAYS be chosen with `R_int.degree v = 1`?
-  --   Check `K_4 - e_0` (`4` verts? No, `K_i` is ODD! Take `5` verts = `K_4` subdivided once: `v` has degree 2, its two neighbors are in a `K_4 - e`:
-  --   ANY 1-factor of `K_5 - v` leaves `v` with `R`-degree 0! Wait: `v` CAN have `R`-degree 1 if we match `v` with one neighbor and leave a vertex of `K_4` unmatched?
-  --   NO! `K_i` has 5 vertices, 4 of deg 3 and `v` of deg 2: in ANY `(1, 2)`-coloring of `K_i`, EVERY deg-3 vertex MUST have `R`-degree 1 (else Blue deg = 3!),
-  --   so `∑_{u ∈ K_i} deg_R(u) = 4 * 1 + deg_R(v)` MUST BE EVEN => **`deg_R(v)` MUST BE EVEN = 0**!!
-  --   WHOA!! STOP EVERYTHING!! READ THAT PARITY PROOF AGAIN!!
-  --   In ANY `LovaszComp G 3 1 2 K` (`|K| = 2w + 1` odd, `2w` vertices of deg 3, `1` vertex `v` of deg 2):
-  --   In ANY `(1, 2)`-coloring `(RK, BK)` of `inducedOn G K`:
-  --   - Every one of the `2w` deg-3 vertices `u ∈ K \ {v}` MUST have `RK.degree u = 1` (since `BK.degree u ≤ 2` and `RK.degree u + BK.degree u = 3`!).
-  --   - Since `∑_{u ∈ K} RK.degree u = 2 * e(RK)` is EVEN, and `2w` is EVEN, **`RK.degree v` MUST BE EVEN**!
-  --   - Since `RK.degree v ≤ 1`, **`RK.degree v = 0` IDENTICALLY FOR EVERY `K ∈ Ks`!!**
-  --   OH!! MY!! GOD!! EVERY SINGLE BOUNDARY VERTEX `v` OF EVERY SINGLE `K ∈ Ks` HAS `RK.degree v = 0`!!
-  --   SO WE JUST COLOR **ALL** EDGES OF `deleteVertsEdges G_rem W` **RED**!!
-  --   Check degrees at EVERY vertex `x ∉ W`:
-  --   1. If `x ∈ K` is an interior vertex (`degIn G K x = 3`): `x` has `0` edges in `G_rem`, so `R.degree x = RK.degree x = 1`, `B.degree x = BK.degree x = 2`!
-  --   2. If `x ∈ K` is the unique boundary vertex (`degIn G K x = 2`): `RK.degree x = 0` AND `(deleteVertsEdges G_rem W).degree x ≤ 1`,
-  --      so `R.degree x = 0 + (≤ 1) ≤ 1`, and `B.degree x = BK.degree x = 2`!!
-  --   3. If `x ∉ ⋃ Ks`: `R.degree x = (deleteVertsEdges G_rem W).degree x ≤ 1`, and `B.degree x = 0 ≤ 2`!!
-  --   THAT WORKS EVEN WHEN `e` CONNECTS `K₁` AND `K₂` DIRECTLY!! WHAT A MIRACLE OF PARITY!!
+  -- The interior of each component has even size and every interior vertex has red degree one.
+  -- The handshake lemma forces red degree zero at the unique deficient vertex.
   have hfR_zero_bdry : ∀ (K : {K // K ∈ Ks}) (v : Fin N), v ∈ K.1 → degIn G K.1 v < 3 → (fR K).degree v = 0 := by
     intro K v hv hvlt
     have hKcomp := hcomp K.1 K.2
@@ -2662,27 +2548,18 @@ theorem tauK1_ge_tauAB_D3 {N : ℕ} (G : SimpleGraph (Fin N))
         have hsub : ({v, u} : Finset (Fin N)) ⊆ K.1 := by intro x hx; simp at hx; rcases hx with rfl | rfl; exact hv; exact hu
         have := Finset.sum_le_sum_of_subset (f := fun x => 3 - degIn G K.1 x) hsub
         rwa [Finset.sum_pair hne.symm] at this
-      have hdegIn_le : degIn G K.1 u ≤ 3 := by
-        have : degIn G K.1 u ≤ G.degree u := by
-          rw [← G.card_neighborFinset_eq_degree]; unfold degIn
-          exact Finset.card_le_card (fun w hw => by rw [mem_neighborFinset]; exact (Finset.mem_filter.mp hw).2)
-        rw [hKcomp.hdeg_G u hu] at this; exact this
-      have hdu3 : degIn G K.1 u = 3 := by omega
+      have hdegIn_le := delIntEdges_degree_inside G K.1 u hu
+      rw [hKcomp.hdeg_G u hu] at hdegIn_le
+      have hind : (inducedOn G K.1).degree u = degIn G K.1 u := by
+        rw [← card_neighborFinset_eq_degree, degIn]
+        congr 1
+        ext w
+        simp [inducedOn_adj, hu]
       have hsplit : (fR K).degree u + (inducedOn G K.1 \ fR K).degree u = degIn G K.1 u := by
-        have h1 : (inducedOn G K.1).degree u = degIn G K.1 u := by
-          rw [← (inducedOn G K.1).card_neighborFinset_eq_degree]; unfold degIn
-          congr 1; ext w; simp only [mem_neighborFinset, inducedOn_adj, Finset.mem_filter, hu, true_and]
-        rw [← h1, ← (fR K).card_neighborFinset_eq_degree, ← (inducedOn G K.1 \ fR K).card_neighborFinset_eq_degree,
-            ← (inducedOn G K.1).card_neighborFinset_eq_degree]
-        have hunion : (fR K).neighborFinset u ∪ (inducedOn G K.1 \ fR K).neighborFinset u = (inducedOn G K.1).neighborFinset u := by
-          ext w; simp only [Finset.mem_union, mem_neighborFinset, sdiff_adj]
-          constructor
-          · rintro (h | ⟨h, _⟩); exact hfR_le K h; exact h
-          · intro h; by_cases hR : (fR K).Adj u w; exact Or.inl hR; exact Or.inr ⟨h, hR⟩
-        have hdisj_u : Disjoint ((fR K).neighborFinset u) ((inducedOn G K.1 \ fR K).neighborFinset u) := by
-          rw [Finset.disjoint_left]; intro w h1 h2
-          rw [mem_neighborFinset] at h1; rw [mem_neighborFinset, sdiff_adj] at h2; exact h2.2 h1
-        rw [← Finset.card_union_of_disjoint hdisj_u, hunion]
+        rw [← hind, ← card_neighborFinset_eq_degree, ← card_neighborFinset_eq_degree,
+          ← card_neighborFinset_eq_degree, neighborFinset_sdiff, add_comm]
+        apply Finset.card_sdiff_add_card_eq_card
+        exact fun _ hw => (mem_neighborFinset ..).mpr (hfR_le K ((mem_neighborFinset ..).mp hw))
       have hR1 := hfR_deg K u
       have hB2 := hfB_deg K u
       omega
@@ -2710,22 +2587,9 @@ theorem tauK1_ge_tauAB_D3 {N : ℕ} (G : SimpleGraph (Fin N))
   -- Helper: unique `K ∈ Ks` containing `v`!
   have huniq : ∀ (K₁ K₂ : {K // K ∈ Ks}) (v : Fin N), v ∈ K₁.1 → v ∈ K₂.1 → K₁ = K₂ := by
     intro K₁ K₂ v hv1 hv2
-    by_contra hne
-    have hne' : K₁.1 ≠ K₂.1 := fun h => hne (Subtype.ext h)
-    have hdisj12 : Disjoint K₁.1 K₂.1 := by
-      have haux_d : ∀ L : List (Finset (Fin N)), L.Pairwise Disjoint → K₁.1 ∈ L → K₂.1 ∈ L → Disjoint K₁.1 K₂.1 := by
-        intro L; induction L with
-        | nil => intro _ h1 _; simp at h1
-        | cons A L' ihL =>
-          intro hpd h1 h2
-          rcases List.pairwise_cons.mp hpd with ⟨hA, hL'⟩
-          rcases List.mem_cons.mp h1 with h1eq | h1' <;> rcases List.mem_cons.mp h2 with h2eq | h2'
-          · exact absurd (h1eq.trans h2eq.symm) hne'
-          · rw [h1eq]; exact hA K₂.1 h2'
-          · rw [h2eq]; exact (hA K₁.1 h1').symm
-          · exact ihL hL' h1' h2'
-      exact haux_d Ks hdisj K₁.2 K₂.2
-    exact Finset.disjoint_left.mp hdisj12 hv1 hv2
+    apply Subtype.ext
+    by_contra ne
+    exact Finset.disjoint_left.mp (hdisj.forall K₁.2 K₂.2 ne) hv1 hv2
   have hcol : HasABColoring G' 1 2 := by
     refine ⟨R, fun _ _ h => h.1, fun v => ?_, fun v => ?_⟩
     · -- Red degree `≤ 1`!
@@ -2755,22 +2619,9 @@ theorem tauK1_ge_tauAB_D3 {N : ℕ} (G : SimpleGraph (Fin N))
             · have hEq : K' = K := huniq K' K v (hfR_le K' hK').1 hvK
               rwa [← hEq]
             · exfalso
-              have hsp := delIntEdges_degree_inside G K.1 v hvK
+              have hsp := delIntEdgesList_degree_inside G hdisj K.2 hvK
               rw [(hcomp K.1 K.2).hdeg_G v hvK] at hsp
-              have hdel0 : (delIntEdges G K.1).degree v = 0 := by omega
-              have hrem_del : (delIntEdges G K.1).Adj v w := by
-                rw [delIntEdges_adj]; refine ⟨hrem.1 |> delIntEdgesList_le G Ks, fun ⟨_, hwK⟩ => ?_⟩
-                have haux : ∀ L : List (Finset (Fin N)), K.1 ∈ L → ∀ (H : SimpleGraph (Fin N)), ¬ (delIntEdgesList H L).Adj v w := by
-                  intro L hKL; induction L with
-                  | nil => simp at hKL
-                  | cons K' L' ihL =>
-                    intro H; rcases List.mem_cons.mp hKL with rfl | hmem
-                    · intro h1; exact ((delIntEdges_adj H K.1 v w).mp (delIntEdgesList_le (delIntEdges H K.1) L' h1)).2 ⟨hvK, hwK⟩
-                    · exact ihL hmem (delIntEdges H K')
-                exact haux Ks K.2 G hrem.1
-              have hpos : 0 < (delIntEdges G K.1).degree v := by
-                rw [← (delIntEdges G K.1).card_neighborFinset_eq_degree]
-                exact Finset.card_pos.mpr ⟨w, (mem_neighborFinset _ _ _).mpr hrem_del⟩
+              have hpos : 0 < (delIntEdgesList G Ks).degree v := ((delIntEdgesList G Ks).degree_pos_iff_exists_adj v).mpr ⟨w, hrem.1⟩
               omega
           calc R.degree v = (R.neighborFinset v).card := (R.card_neighborFinset_eq_degree v).symm
             _ ≤ ((fR K).neighborFinset v).card := Finset.card_le_card hsub
@@ -2798,15 +2649,7 @@ theorem tauK1_ge_tauAB_D3 {N : ℕ} (G : SimpleGraph (Fin N))
           have hwK : w ∈ K.1 := by
             by_contra hw_notK
             apply hnot_rem
-            have haux : ∀ L : List (Finset (Fin N)), (∀ K' ∈ L, ¬ (v ∈ K' ∧ w ∈ K')) →
-                ∀ (H : SimpleGraph (Fin N)), H.Adj v w → (delIntEdgesList H L).Adj v w := by
-              intro L; induction L with
-              | nil => intro _ H hH; exact hH
-              | cons K' L' ihL =>
-                intro hnot H hH
-                refine ihL (fun K'' hK'' => hnot K'' (List.mem_cons_of_mem _ hK'')) (delIntEdges H K') ?_
-                rw [delIntEdges_adj]; exact ⟨hH, hnot K' (List.mem_cons_self ..)⟩
-            refine haux Ks (fun K' hK' ⟨hvK', hwK'⟩ => ?_) G hw.1.1
+            refine (delIntEdgesList_adj_iff ..).mpr ⟨hw.1.1, fun K' hK' ⟨hvK', hwK'⟩ => ?_⟩
             have hEq : (⟨K', hK'⟩ : {K // K ∈ Ks}) = K := huniq ⟨K', hK'⟩ K v hvK' hvK
             exact hw_notK (congrArg Subtype.val hEq ▸ hwK')
           exact ⟨⟨hvK, hwK, hw.1.1⟩, fun hR => hw.2 ⟨hw.1, Or.inl ⟨K, hR⟩⟩⟩
@@ -2820,15 +2663,7 @@ theorem tauK1_ge_tauAB_D3 {N : ℕ} (G : SimpleGraph (Fin N))
           rw [← (G' \ R).card_neighborFinset_eq_degree, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
           intro w hw; rw [mem_neighborFinset, sdiff_adj] at hw
           have hrem : G_rem.Adj v w := by
-            have haux : ∀ L : List (Finset (Fin N)), (∀ K' ∈ L, v ∉ K') →
-                ∀ (H : SimpleGraph (Fin N)), H.Adj v w → (delIntEdgesList H L).Adj v w := by
-              intro L; induction L with
-              | nil => intro _ H hH; exact hH
-              | cons K' L' ihL =>
-                intro hnot H hH
-                refine ihL (fun K'' hK'' => hnot K'' (List.mem_cons_of_mem _ hK'')) (delIntEdges H K') ?_
-                rw [delIntEdges_adj]; exact ⟨hH, fun h => hnot K' (List.mem_cons_self ..) h.1⟩
-            exact haux Ks (fun K' hK' => hvK ⟨K', hK'⟩) G hw.1.1
+            exact (delIntEdgesList_adj_iff ..).mpr ⟨hw.1.1, fun K hK h => hvK ⟨K,hK⟩ h.1⟩
           exact hw.2 ⟨hw.1, Or.inr ⟨hrem, hw.1.2.1, hw.1.2.2⟩⟩
         omega
   calc tauAB G 1 2 ≤ W.card := tauAB_le_of_coloring hcol
@@ -3271,25 +3106,8 @@ lemma countGe_exactRemSeq (a : List ℕ) (v c t h : ℕ) {x : ℕ} (hx : 1 ≤ x
     (fun _ hx' => remCountAt_gt_head a v c t h hx') x hx
 
 lemma list_eq_of_perm_sorted {l₁ l₂ : List ℕ} (hp : l₁.Perm l₂)
-    (h1 : l₁.Pairwise (· ≤ ·)) (h2 : l₂.Pairwise (· ≤ ·)) : l₁ = l₂ := by
-  induction l₁ generalizing l₂ with
-  | nil => exact hp.nil_eq
-  | cons a t₁ ih =>
-    cases l₂ with
-    | nil => exact absurd hp.symm.nil_eq (by simp)
-    | cons b t₂ =>
-      rcases List.pairwise_cons.mp h1 with ⟨ha, ht₁⟩
-      rcases List.pairwise_cons.mp h2 with ⟨hb, ht₂⟩
-      have hab : a = b := by
-        have ha_mem : a ∈ b :: t₂ := hp.subset (List.mem_cons_self ..)
-        have hb_mem : b ∈ a :: t₁ := hp.symm.subset (List.mem_cons_self ..)
-        rcases List.mem_cons.mp ha_mem with rfl | ha'
-        · rfl
-        · rcases List.mem_cons.mp hb_mem with rfl | hb'
-          · rfl
-          · exact le_antisymm (ha b hb') (hb a ha')
-      subst hab
-      exact congrArg (a :: ·) (ih hp.cons_inv ht₁ ht₂)
+    (h1 : l₁.Pairwise (· ≤ ·)) (h2 : l₂.Pairwise (· ≤ ·)) : l₁ = l₂ :=
+  hp.eq_of_pairwise' h1 h2
 
 lemma sublist_take_sum_le {L s : List ℕ} (hL : L.Pairwise (· ≤ ·)) (hsub : s.Sublist L) :
     ((L.take s.length).map (· + 1)).sum ≤ (s.map (· + 1)).sum := by
@@ -3315,84 +3133,10 @@ lemma sublist_take_sum_le {L s : List ℕ} (hL : L.Pairwise (· ≤ ·)) (hsub :
 
 lemma sort_sublist_of_subset {n : ℕ} {A B : Finset (Fin n)} (hAB : A ⊆ B) :
     (A.sort (· ≤ ·)).Sublist (B.sort (· ≤ ·)) := by
-  have haux : ∀ (l₁ l₂ : List (Fin n)), l₁.Pairwise (· < ·) → l₂.Pairwise (· < ·) →
-      (∀ x ∈ l₁, x ∈ l₂) → l₁.Sublist l₂ := by
-    intro l₁; induction l₁ with
-    | nil => intro _ _ _ _; exact List.nil_sublist _
-    | cons a t₁ ih₁ =>
-      intro l₂ h1 h2 hsub
-      induction l₂ with
-      | nil => exact absurd (hsub a (List.mem_cons_self ..)) (by simp)
-      | cons b t₂ ih₂ =>
-        rcases List.pairwise_cons.mp h1 with ⟨ha, ht₁⟩
-        rcases List.pairwise_cons.mp h2 with ⟨hb, ht₂⟩
-        rcases lt_trichotomy a b with hlt | rfl | hgt
-        · exfalso
-          rcases List.mem_cons.mp (hsub a (List.mem_cons_self ..)) with hEq | ha2
-          · exact ne_of_lt hlt hEq
-          · exact not_lt.mpr (le_of_lt (hb a ha2)) hlt
-        · refine List.Sublist.cons_cons a (ih₁ t₂ ht₁ ht₂ (fun x hx => ?_))
-          rcases List.mem_cons.mp (hsub x (List.mem_cons_of_mem _ hx)) with rfl | hx2
-          · exact absurd (ha x hx) (lt_irrefl _)
-          · exact hx2
-        · refine List.Sublist.cons b (ih₂ ht₂ (fun x hx => ?_))
-          rcases List.mem_cons.mp (hsub x hx) with rfl | hx2
-          · rcases List.mem_cons.mp hx with rfl | hx'
-            · exact absurd hgt (lt_irrefl _)
-            · exact absurd (lt_trans hgt (ha x hx')) (lt_irrefl _)
-          · exact hx2
-  refine haux _ _
-    (List.Pairwise.imp₂ (fun {_ _} hle hne => lt_of_le_of_ne hle hne) (A.pairwise_sort (· ≤ ·)) (A.sort_nodup (· ≤ ·)))
-    (List.Pairwise.imp₂ (fun {_ _} hle hne => lt_of_le_of_ne hle hne) (B.pairwise_sort (· ≤ ·)) (B.sort_nodup (· ≤ ·))) ?_
-  intro x hx; exact (Finset.mem_sort (· ≤ ·)).mpr (hAB ((Finset.mem_sort (· ≤ ·)).mp hx))
-
-lemma sort_filter_univ_map_eq_filter {a : List ℕ} (P : ℕ → Bool) :
-    ((Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).sort (· ≤ ·)).map (fun i => a[i]) =
-      a.filter P := by
-  have hfilt : (Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).sort (· ≤ ·) =
-      (List.finRange a.length).filter (fun i => P a[i]) := by
-    have h1 := List.Pairwise.imp₂ (fun {_ _} hle hne => lt_of_le_of_ne hle hne)
-      ((Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).pairwise_sort (· ≤ ·))
-      ((Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).sort_nodup (· ≤ ·))
-    have h2 : ((List.finRange a.length).filter (fun i => P a[i])).Pairwise (· < ·) := by
-      refine List.Pairwise.filter _ ?_
-      rw [List.pairwise_iff_getElem]
-      intro i j hi hj hij
-      simp only [List.getElem_finRange]; exact Fin.mk_lt_mk.mpr hij
-    have hp : ((Finset.univ.filter (fun i : Fin a.length => P a[i] = true)).sort (· ≤ ·)).Perm
-        ((List.finRange a.length).filter (fun i => P a[i])) := by
-      refine (List.perm_ext_iff_of_nodup (Finset.sort_nodup _ _) ((List.nodup_finRange _).filter _)).mpr ?_
-      intro x; simp [Finset.mem_sort]
-    have hval : ∀ (l₁ l₂ : List (Fin a.length)), l₁.Perm l₂ → l₁.Pairwise (· < ·) → l₂.Pairwise (· < ·) → l₁ = l₂ := by
-      intro l₁; induction l₁ with
-      | nil => intro l₂ hp _ _; exact hp.nil_eq
-      | cons x t₁ ih =>
-        intro l₂ hp h1 h2
-        cases l₂ with
-        | nil => exact absurd hp.symm.nil_eq (by simp)
-        | cons y t₂ =>
-          rcases List.pairwise_cons.mp h1 with ⟨hx, ht₁⟩
-          rcases List.pairwise_cons.mp h2 with ⟨hy, ht₂⟩
-          have hxy : x = y := by
-            rcases List.mem_cons.mp (hp.subset (List.mem_cons_self ..)) with rfl | hx2
-            · rfl
-            · rcases List.mem_cons.mp (hp.symm.subset (List.mem_cons_self ..)) with rfl | hy1
-              · rfl
-              · exact absurd (lt_trans (hy x hx2) (hx y hy1)) (lt_irrefl _)
-          subst hxy; exact congrArg (x :: ·) (ih t₂ hp.cons_inv ht₁ ht₂)
-    exact hval _ _ hp h1 h2
-  rw [hfilt]
-  have hfm : ∀ l : List (Fin a.length), (l.filter (fun i => P a[i])).map (fun i => a[i]) = (l.map (fun i => a[i])).filter P := by
-    intro l; induction l with
-    | nil => rfl
-    | cons x t ih =>
-      simp only [List.filter_cons, List.map_cons]
-      cases h : P a[x]
-      · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih
-      · simp only [↓reduceIte, List.map_cons]; exact congrArg (a[x] :: ·) ih
-  have hmap : (List.finRange a.length).map (fun i => a[i]) = a := by
-    apply List.ext_getElem <;> simp
-  rw [hfm, hmap]
+  apply List.sublist_of_subperm_of_pairwise _ (A.pairwise_sort (· ≤ ·)) (B.pairwise_sort (· ≤ ·))
+  apply List.subperm_of_subset (A.sort_nodup (· ≤ ·))
+  intro j hj
+  exact (Finset.mem_sort _).mpr (hAB ((Finset.mem_sort _).mp hj))
 
 set_option maxHeartbeats 800000 in
 /-- **Core Single-Color Internal-Edge Absorption Lemma**:
@@ -3448,22 +3192,9 @@ theorem surviving_starForestL_of_internal {N : ℕ} {G G_rem R_H R_K : SimpleGra
       have h2 : countGe a_surv z = (L_surv.filter (fun i => decide (z ≤ a[i]))).length := by
         simp only [countGe, a_surv, List.filter_map, Function.comp_def, List.length_map]
       have h3 : countGe a_surv z ≤ countGe a_surv x := by
-        have hmono : ∀ l : List ℕ, countGe l z ≤ countGe l x := fun l => by
-          simp only [countGe]
-          exact List.Sublist.length_le (by
-            induction l with
-            | nil => simp
-            | cons u t ih =>
-              simp only [List.filter_cons]
-              by_cases huz : z ≤ u
-              · have hux : x ≤ u := le_trans hxz huz
-                simp only [decide_eq_true_eq.mpr huz, decide_eq_true_eq.mpr hux]
-                exact List.Sublist.cons_cons u ih
-              · simp only [decide_eq_false huz]
-                by_cases hux : x ≤ u
-                · simp only [decide_eq_true_eq.mpr hux]; exact List.Sublist.cons u ih
-                · simp only [decide_eq_false hux]; exact ih)
-        exact hmono a_surv
+        simp only [countGe_eq_card_fin]
+        exact Finset.card_le_card fun _ hj =>
+          Finset.mem_filter.mpr ⟨Finset.mem_univ _, hxz.trans (Finset.mem_filter.mp hj).2⟩
       omega
     -- Step 2: Bound `J.card ≤ greedyAbsorbCount (eligList a z t_R h_R) (V_R.card + b_R) c_R`!
     have hVbud : ∑ i ∈ J, (a[i] + 1) ≤ V_R.card + b_R := by
@@ -3903,15 +3634,7 @@ lemma adj_sdiff_delIntEdgesList {N : ℕ} {G : SimpleGraph (Fin N)}
   refine ⟨h.1, ?_⟩
   by_contra hnot; push Not at hnot
   apply h.2
-  have haux : ∀ L : List (Finset (Fin N)), (∀ K ∈ L, ¬ (x ∈ K ∧ y ∈ K)) →
-      ∀ (H : SimpleGraph (Fin N)), H.Adj x y → (delIntEdgesList H L).Adj x y := by
-    intro L; induction L with
-    | nil => intro _ H hH; exact hH
-    | cons K L' ihL =>
-      intro hn H hH
-      refine ihL (fun K' hK' => hn K' (List.mem_cons_of_mem _ hK')) (delIntEdges H K) ?_
-      rw [delIntEdges_adj]; exact ⟨hH, hn K (List.mem_cons_self ..)⟩
-  exact haux Ks (fun K hK ⟨hx, hy⟩ => hnot K hK hx hy) G h.1
+  exact (delIntEdgesList_adj_iff ..).mpr ⟨h.1, fun K hK ⟨hx, hy⟩ => hnot K hK hx hy⟩
 
 /-- **1. Component-Split Exact Arrowing (Subsumes All-Red at `Ks_R = Ks.toFinset` and All-Blue at `Ks_R = ∅`!)**:
 For ANY subset `Ks_R ⊆ Ks.toFinset` (`Ks_B := Ks.toFinset \ Ks_R`), letting

@@ -13,59 +13,6 @@ open scoped Classical
 
 /-! ### Part 1: Orientation, Parity, and `¬ HasABColoring` Helpers -/
 
-/-- If `G → (starForestL a, starForestL b)` with `a[0] = α + 1` and `b[0] = β + 1`,
-then `G` admits NO `(α, β)`-coloring. -/
-lemma not_hasABColoring_of_arrows_heads {N α β : ℕ} {G : SimpleGraph (Fin N)}
-    {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
-    (hArr : Arrows G (starForestL a) (starForestL b))
-    (ha0 : α + 1 ≤ a[0]'(isValidSeq_length_pos ha))
-    (hb0 : β + 1 ≤ b[0]'(isValidSeq_length_pos hb)) :
-    ¬ HasABColoring G α β := by
-  intro ⟨R, hRle, hRdeg, hBdeg⟩
-  have h1 := isValidSeq_length_pos ha
-  have h2 := isValidSeq_length_pos hb
-  rcases hArr R hRle with hred | hblue
-  · obtain ⟨c⟩ := hred
-    have hdegR := hRdeg (c ⟨⟨0, h1⟩, 0⟩)
-    have hge : a[0]'h1 ≤ R.degree (c ⟨⟨0, h1⟩, 0⟩) := by
-      rw [← R.card_neighborFinset_eq_degree]
-      let f : Fin (a[0]'h1) → Fin N := fun k =>
-        c ⟨⟨0, h1⟩, ⟨k.val + 1, by simp only [Fin.getElem_fin]; omega⟩⟩
-      have hinj : Function.Injective f := fun k₁ k₂ hk => by
-        have h1' := c.injective hk
-        have h2' := eq_of_heq (Sigma.mk.inj h1').2
-        exact Fin.ext (by have := congrArg Fin.val h2'; dsimp only at this; omega)
-      have hsub : Finset.univ.image f ⊆ R.neighborFinset (c ⟨⟨0, h1⟩, 0⟩) := by
-        intro v hv; rcases Finset.mem_image.mp hv with ⟨k, _, rfl⟩
-        rw [SimpleGraph.mem_neighborFinset]
-        exact c.toHom.map_rel (by
-          unfold starForestL; rw [starForest_adj]
-          exact ⟨by simp [Fin.ext_iff], rfl, Or.inl rfl⟩)
-      have hc := Finset.card_le_card hsub
-      rw [Finset.card_image_of_injective _ hinj, Finset.card_fin] at hc
-      exact hc
-    omega
-  · obtain ⟨c⟩ := hblue
-    have hdegB := hBdeg (c ⟨⟨0, h2⟩, 0⟩)
-    have hge : b[0]'h2 ≤ (G \ R).degree (c ⟨⟨0, h2⟩, 0⟩) := by
-      rw [← (G \ R).card_neighborFinset_eq_degree]
-      let f : Fin (b[0]'h2) → Fin N := fun k =>
-        c ⟨⟨0, h2⟩, ⟨k.val + 1, by simp only [Fin.getElem_fin]; omega⟩⟩
-      have hinj : Function.Injective f := fun k₁ k₂ hk => by
-        have h1' := c.injective hk
-        have h2' := eq_of_heq (Sigma.mk.inj h1').2
-        exact Fin.ext (by have := congrArg Fin.val h2'; dsimp only at this; omega)
-      have hsub : Finset.univ.image f ⊆ (G \ R).neighborFinset (c ⟨⟨0, h2⟩, 0⟩) := by
-        intro v hv; rcases Finset.mem_image.mp hv with ⟨k, _, rfl⟩
-        rw [SimpleGraph.mem_neighborFinset]
-        exact c.toHom.map_rel (by
-          unfold starForestL; rw [starForest_adj]
-          exact ⟨by simp [Fin.ext_iff], rfl, Or.inl rfl⟩)
-      have hc := Finset.card_le_card hsub
-      rw [Finset.card_image_of_injective _ hinj, Finset.card_fin] at hc
-      exact hc
-    omega
-
 /-- In Branch I (`α + β = D`, `Δ(G) ≤ D`, `¬ HasABColoring G α β`), `α` and `β` cannot both be even. -/
 lemma not_even_even_of_not_hasABColoring {N D α β : ℕ} {G : SimpleGraph (Fin N)}
     (hsum : α + β = D) (hdeg : ∀ v : Fin N, G.degree v ≤ D)
@@ -1559,10 +1506,7 @@ theorem dkFam_step3_branch1_len_le_delta {N D α β : ℕ} (hD : 5 ≤ D) (hα :
 
 lemma layerW_dkFam_swap (n m : List ℕ) (d k h : ℕ) :
     layerW (dkFam m n d k) h = layerW (dkFam n m d k) h := by
-  unfold layerW
-  rw [lenFam_dkFam_swap]
-  congr 1; ext r
-  simp only [Finset.mem_filter, ellFam_dkFam_swap]
+  rw [dkFam_swap, layerW_image_swap]
 
 /-! ### Part 11: Final Lemma B, `t_deg` Exact Hitting, and Pure Branch I Master Dispatcher -/
 

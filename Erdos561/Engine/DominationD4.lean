@@ -59,49 +59,34 @@ lemma probDisjoint_nonneg {N : ℕ} {C : Finset (Fin N)} (d : SubsetDist N C) (T
   · exact d.nonneg p hp
   · exact le_rfl
 
-lemma probDisjoint_le_one {N : ℕ} {C : Finset (Fin N)} (d : SubsetDist N C) (T : Finset (Fin N)) :
-    d.probDisjoint T ≤ 1 := by
-  rw [← d.sum_one]
-  unfold probDisjoint
-  have hle : ∀ l : List (Finset (Fin N) × ℚ), (∀ p ∈ l, 0 ≤ p.2) →
-      (l.map (fun p => if Disjoint p.1 T then p.2 else 0)).sum ≤ (l.map Prod.snd).sum := by
-    intro l hl
-    induction l with
-    | nil => simp
-    | cons p ps ih =>
-      simp only [List.map_cons, List.sum_cons]
-      have hp0 := hl p (List.mem_cons_self ..)
-      have hps := ih (fun q hq => hl q (List.mem_cons_of_mem p hq))
-      split_ifs <;> linarith
-  exact hle d.outcomes d.nonneg
-
 lemma probDisjoint_empty {N : ℕ} {C : Finset (Fin N)} (d : SubsetDist N C) :
     d.probDisjoint ∅ = 1 := by
-  unfold probDisjoint
-  have h : d.outcomes.map (fun p => if Disjoint p.1 ∅ then p.2 else 0) = d.outcomes.map Prod.snd := by
-    refine List.map_congr_left (fun p _ => by simp)
-  rw [h, d.sum_one]
+  simpa [probDisjoint] using d.sum_one
 
 lemma probDisjoint_anti {N : ℕ} {C : Finset (Fin N)} (d : SubsetDist N C)
     {T₁ T₂ : Finset (Fin N)} (hsub : T₁ ⊆ T₂) :
     d.probDisjoint T₂ ≤ d.probDisjoint T₁ := by
   unfold probDisjoint
-  have hle : ∀ l : List (Finset (Fin N) × ℚ), (∀ p ∈ l, 0 ≤ p.2) →
-      (l.map (fun p => if Disjoint p.1 T₂ then p.2 else 0)).sum ≤
-      (l.map (fun p => if Disjoint p.1 T₁ then p.2 else 0)).sum := by
-    intro l hl
-    induction l with
-    | nil => simp
-    | cons p ps ih =>
-      simp only [List.map_cons, List.sum_cons]
-      have hp0 := hl p (List.mem_cons_self ..)
-      have hps := ih (fun q hq => hl q (List.mem_cons_of_mem p hq))
-      by_cases h2 : Disjoint p.1 T₂
-      · have h1 : Disjoint p.1 T₁ := Disjoint.mono_right hsub h2
-        simp only [h2, h1, ↓reduceIte]; linarith
-      · simp only [h2, ↓reduceIte]
-        split_ifs <;> linarith
-  exact hle d.outcomes d.nonneg
+  apply List.sum_le_sum
+  intro p hp
+  by_cases h₂ : Disjoint p.1 T₂
+  · simp [h₂, Disjoint.mono_right hsub h₂]
+  · rw [if_neg h₂]
+    split
+    · exact d.nonneg p hp
+    · exact le_rfl
+
+lemma probDisjoint_le_one {N : ℕ} {C : Finset (Fin N)} (d : SubsetDist N C) (T : Finset (Fin N)) :
+    d.probDisjoint T ≤ 1 := by
+  simpa [probDisjoint_empty] using d.probDisjoint_anti (Finset.empty_subset T)
+
+private lemma sum_product_outcomes {α β γ : Type*} (xs : List α) (ys : List β)
+    (combine : α → β → γ) (value : γ → ℚ) :
+    ((xs.flatMap fun x => ys.map (combine x)).map value).sum =
+      (xs.map fun x => (ys.map fun y => value (combine x y)).sum).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [ih, List.map_map, Function.comp_def]
 
 /-- Product of two independent distributions on disjoint Finsets `C₁, C₂`. -/
 def prod {N : ℕ} {C₁ C₂ : Finset (Fin N)} (d₁ : SubsetDist N C₁) (d₂ : SubsetDist N C₂) :
@@ -118,112 +103,52 @@ def prod {N : ℕ} {C₁ C₂ : Finset (Fin N)} (d₁ : SubsetDist N C₁) (d₂
     rcases List.mem_map.mp hq' with ⟨q, hq, rfl⟩
     exact mul_nonneg (d₁.nonneg p hp) (d₂.nonneg q hq)
   sum_one := by
-    have hsum : ∀ (l₁ l₂ : List (Finset (Fin N) × ℚ)),
-        ((l₁.flatMap (fun p => l₂.map (fun q => (p.1 ∪ q.1, p.2 * q.2)))).map Prod.snd).sum =
-        (l₁.map Prod.snd).sum * (l₂.map Prod.snd).sum := by
-      intro l₁ l₂
-      induction l₁ with
-      | nil => simp
-      | cons p ps ih =>
-        simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons,
-          List.map_map, Function.comp_def, ih]
-        have hmul : (l₂.map (fun q => p.2 * q.2)).sum = p.2 * (l₂.map Prod.snd).sum := by
-          clear ih; induction l₂ with
-          | nil => simp
-          | cons q qs ih2 => simp [ih2, mul_add]
-        rw [hmul]; ring
-    rw [hsum, d₁.sum_one, d₂.sum_one, mul_one]
+    rw [sum_product_outcomes]
+    simp only [List.sum_map_mul_left, d₂.sum_one, mul_one]
+    exact d₁.sum_one
 
 lemma expCard_prod {N : ℕ} {C₁ C₂ : Finset (Fin N)} (hdisj : Disjoint C₁ C₂)
     (d₁ : SubsetDist N C₁) (d₂ : SubsetDist N C₂) :
     (d₁.prod d₂).expCard = d₁.expCard + d₂.expCard := by
   unfold expCard prod
-  have hsum : ∀ (l₁ : List (Finset (Fin N) × ℚ)), (∀ p ∈ l₁, p.1 ⊆ C₁) →
-      ((l₁.flatMap (fun p => d₂.outcomes.map (fun q => (p.1 ∪ q.1, p.2 * q.2)))).map
-        (fun r => (r.1.card : ℚ) * r.2)).sum =
-      (l₁.map (fun p => (p.1.card : ℚ) * p.2)).sum * (d₂.outcomes.map Prod.snd).sum +
-      (l₁.map Prod.snd).sum * (d₂.outcomes.map (fun q => (q.1.card : ℚ) * q.2)).sum := by
-    intro l₁ hl₁
-    induction l₁ with
-    | nil => simp
-    | cons p ps ih =>
-      have hpC : p.1 ⊆ C₁ := hl₁ p (List.mem_cons_self ..)
-      have hps := ih (fun r hr => hl₁ r (List.mem_cons_of_mem p hr))
-      simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons,
-        List.map_map, Function.comp_def, hps]
-      have hinner : (d₂.outcomes.map (fun q => ((p.1 ∪ q.1).card : ℚ) * (p.2 * q.2))).sum =
-          (p.1.card : ℚ) * p.2 * (d₂.outcomes.map Prod.snd).sum +
-          p.2 * (d₂.outcomes.map (fun q => (q.1.card : ℚ) * q.2)).sum := by
-        have hgo : ∀ l₂ : List (Finset (Fin N) × ℚ), (∀ q ∈ l₂, q.1 ⊆ C₂) →
-            (l₂.map (fun q => ((p.1 ∪ q.1).card : ℚ) * (p.2 * q.2))).sum =
-            (p.1.card : ℚ) * p.2 * (l₂.map Prod.snd).sum +
-            p.2 * (l₂.map (fun q => (q.1.card : ℚ) * q.2)).sum := by
-          intro l₂ hl₂
-          induction l₂ with
-          | nil => simp
-          | cons q qs ih2 =>
-            have hqC : q.1 ⊆ C₂ := hl₂ q (List.mem_cons_self ..)
-            have hdj : Disjoint p.1 q.1 := Disjoint.mono hpC hqC hdisj
-            simp only [List.map_cons, List.sum_cons, Finset.card_union_of_disjoint hdj, Nat.cast_add,
-              ih2 (fun r hr => hl₂ r (List.mem_cons_of_mem q hr))]
-            ring
-        exact hgo d₂.outcomes d₂.sub_C
-      rw [hinner]; ring
-  rw [hsum d₁.outcomes d₁.sub_C, d₁.sum_one, d₂.sum_one]; ring
+  rw [sum_product_outcomes]
+  let cost (p : Finset (Fin N) × ℚ) := (p.1.card : ℚ) * p.2
+  change _ = (d₁.outcomes.map cost).sum + (d₂.outcomes.map cost).sum
+  calc
+    _ = (d₁.outcomes.map fun p => cost p + p.2 * (d₂.outcomes.map cost).sum).sum := by
+      apply congrArg List.sum
+      apply List.map_congr_left
+      intro p hp
+      calc
+        _ = (d₂.outcomes.map fun q => cost p * q.2 + p.2 * cost q).sum := by
+          apply congrArg List.sum
+          apply List.map_congr_left
+          intro q hq
+          change ((p.1 ∪ q.1).card : ℚ) * (p.2 * q.2) = _
+          rw [Finset.card_union_of_disjoint (Disjoint.mono (d₁.sub_C p hp) (d₂.sub_C q hq) hdisj),
+            Nat.cast_add]
+          dsimp [cost]
+          ring
+        _ = _ := by rw [List.sum_map_add, List.sum_map_mul_left, List.sum_map_mul_left, d₂.sum_one, mul_one]
+    _ = _ := by rw [List.sum_map_add, List.sum_map_mul_right, d₁.sum_one, one_mul]
 
 lemma probDisjoint_prod {N : ℕ} {C₁ C₂ : Finset (Fin N)}
     (d₁ : SubsetDist N C₁) (d₂ : SubsetDist N C₂) (T : Finset (Fin N)) :
     (d₁.prod d₂).probDisjoint T = d₁.probDisjoint (T ∩ C₁) * d₂.probDisjoint (T ∩ C₂) := by
   unfold probDisjoint prod
-  have h1 : ∀ l₁ : List (Finset (Fin N) × ℚ), (∀ p ∈ l₁, p.1 ⊆ C₁) →
-      ((l₁.flatMap (fun p => d₂.outcomes.map (fun q => (p.1 ∪ q.1, p.2 * q.2)))).map
-        (fun r => if Disjoint r.1 T then r.2 else 0)).sum =
-      (l₁.map (fun p => if Disjoint p.1 (T ∩ C₁) then p.2 else 0)).sum *
-      (d₂.outcomes.map (fun q => if Disjoint q.1 (T ∩ C₂) then q.2 else 0)).sum := by
-    intro l₁ hl₁
-    induction l₁ with
-    | nil => simp
-    | cons p ps ih =>
-      have hpC : p.1 ⊆ C₁ := hl₁ p (List.mem_cons_self ..)
-      have hps := ih (fun r hr => hl₁ r (List.mem_cons_of_mem p hr))
-      simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons,
-        List.map_map, Function.comp_def, hps]
-      have hinner : (d₂.outcomes.map (fun q => if Disjoint (p.1 ∪ q.1) T then p.2 * q.2 else 0)).sum =
-          (if Disjoint p.1 (T ∩ C₁) then p.2 else 0) *
-          (d₂.outcomes.map (fun q => if Disjoint q.1 (T ∩ C₂) then q.2 else 0)).sum := by
-        have hgo : ∀ l₂ : List (Finset (Fin N) × ℚ), (∀ q ∈ l₂, q.1 ⊆ C₂) →
-            (l₂.map (fun q => if Disjoint (p.1 ∪ q.1) T then p.2 * q.2 else 0)).sum =
-            (if Disjoint p.1 (T ∩ C₁) then p.2 else 0) *
-            (l₂.map (fun q => if Disjoint q.1 (T ∩ C₂) then q.2 else 0)).sum := by
-          intro l₂ hl₂
-          induction l₂ with
-          | nil => simp
-          | cons q qs ih2 =>
-            have hqC : q.1 ⊆ C₂ := hl₂ q (List.mem_cons_self ..)
-            have hiff : Disjoint (p.1 ∪ q.1) T ↔ Disjoint p.1 (T ∩ C₁) ∧ Disjoint q.1 (T ∩ C₂) := by
-              rw [Finset.disjoint_union_left]
-              constructor
-              · rintro ⟨h1, h2⟩
-                exact ⟨Disjoint.mono_right Finset.inter_subset_left h1, Disjoint.mono_right Finset.inter_subset_left h2⟩
-              · rintro ⟨h1, h2⟩
-                refine ⟨?_, ?_⟩
-                · rw [Finset.disjoint_left]; intro x hxp hxT
-                  exact Finset.disjoint_left.mp h1 hxp (Finset.mem_inter.mpr ⟨hxT, hpC hxp⟩)
-                · rw [Finset.disjoint_left]; intro x hxq hxT
-                  exact Finset.disjoint_left.mp h2 hxq (Finset.mem_inter.mpr ⟨hxT, hqC hxq⟩)
-            simp only [List.map_cons, List.sum_cons, ih2 (fun r hr => hl₂ r (List.mem_cons_of_mem q hr))]
-            by_cases h1 : Disjoint p.1 (T ∩ C₁) <;> by_cases h2 : Disjoint q.1 (T ∩ C₂)
-            · have h12 : Disjoint (p.1 ∪ q.1) T := hiff.mpr ⟨h1, h2⟩
-              simp [h1, h2, h12]; ring
-            · have h12 : ¬ Disjoint (p.1 ∪ q.1) T := fun h => h2 (hiff.mp h).2
-              simp [h1, h2, h12]
-            · have h12 : ¬ Disjoint (p.1 ∪ q.1) T := fun h => h1 (hiff.mp h).1
-              simp [h1, h2, h12]
-            · have h12 : ¬ Disjoint (p.1 ∪ q.1) T := fun h => h1 (hiff.mp h).1
-              simp [h1, h2, h12]
-        exact hgo d₂.outcomes d₂.sub_C
-      rw [hinner]; ring
-  exact h1 d₁.outcomes d₁.sub_C
+  have restrict {A C : Finset (Fin N)} (h : A ⊆ C) : Disjoint A (T ∩ C) ↔ Disjoint A T := by
+    refine ⟨fun dj => Finset.disjoint_left.mpr fun _ hx ht =>
+      Finset.disjoint_left.mp dj hx (Finset.mem_inter.mpr ⟨ht, h hx⟩), Disjoint.mono_right Finset.inter_subset_left⟩
+  rw [sum_product_outcomes, ← List.sum_map_mul_right]
+  apply congrArg List.sum
+  apply List.map_congr_left
+  intro p hp
+  rw [← List.sum_map_mul_left]
+  apply congrArg List.sum
+  apply List.map_congr_left
+  intro q hq
+  simp only [Finset.disjoint_union_left, restrict (d₁.sub_C p hp), restrict (d₂.sub_C q hq)]
+  by_cases h₁ : Disjoint p.1 T <;> by_cases h₂ : Disjoint q.1 T <;> simp [h₁, h₂]
 
 /-- **Fundamental First-Moment Domination Lemma**:
 For ANY `SubsetDist N K` `d`,

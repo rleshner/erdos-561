@@ -205,107 +205,43 @@ theorem gap2_prefix_sum_le {D a1 b1 δ : ℕ} (I : Finset ℕ) (hI : I ⊆ Finse
       _ = k + ℓ - 1 - δ := by rw [Nat.card_Icc]; omega
   omega
 
-/-! ### 3. Theorem 3.3 (Exact 10-Line Integer LP Dual) & `(EB1)` -/
+/-! ### 3. Theorem 3.3 and the edge bound -/
+
+/-- The two largest possible charges put `D - 2` on the longer list and one on the shorter. -/
+lemma gap2_thm33_of_four_le {D w s t Sa Sb e Ma Mb : ℕ}
+    (hD : 4 ≤ D) (hs : s ≤ w) (ht : t ≤ w)
+    (hSa : Sa + s ≤ 2 * w + 1) (hSb : Sb + t ≤ 2 * w + 1)
+    (hSa_e : Sa + s + t ≤ 2 * w + 2 + e) (hSb_e : Sb + s + t ≤ 2 * w + 2 + e)
+    (hMa : Ma ≤ D - 2) (hMb : Mb ≤ D - 2) (hMsum : Ma + Mb ≤ D - 1) :
+    Ma * s + Mb * t + Sa + Sb ≤ D * w + e + 3 := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hD
+  have ordered {s t Sa Sb Ma Mb : ℕ} (order : t ≤ s) (hs : s ≤ w)
+      (fit : Sa + s ≤ 2 * w + 1) (edge : Sb + s + t ≤ 2 * w + 2 + e)
+      (cap : Ma ≤ d + 2) (total : Ma + Mb ≤ d + 3) :
+      Ma * s + Mb * t + Sa + Sb ≤ (4 + d) * w + e + 3 := by
+    obtain ⟨x, rfl⟩ := Nat.exists_eq_add_of_le order
+    have left := Nat.mul_le_mul_right x cap
+    have both := Nat.mul_le_mul_right t total
+    have rest := Nat.mul_le_mul_left d hs
+    nlinarith only [left, both, rest, fit, edge]
+  rcases le_total t s with h | h
+  · exact ordered h hs hSa hSb_e (by omega) (by omega)
+  · have := ordered h ht hSb (by omega : Sa + t + s ≤ 2 * w + 2 + e)
+      (by omega : Mb ≤ d + 2) (by omega : Mb + Ma ≤ d + 3)
+    omega
 
 /-- **Theorem 3.3 (Exact Integer LP Dual)**:
 Closes Step A1 (`ν(H) < min(s', t')`), Case A2-I (both fit in `K*`), and `GOLDEN-PEEL`! -/
 theorem gap2_thm33_close {D w s t Sa Sb e Ma Mb : ℕ}
-    (hD : 5 ≤ D) (hs : s ≤ w) (ht : t ≤ w) (hst : w + 2 ≤ s + t)
-    (hSa : Sa + s ≤ 2 * w + 1) (hSb : Sb + t ≤ 2 * w + 1)
-    (hSa_e : Sa + s + t ≤ 2 * w + 2 + e) (hSb_e : Sb + s + t ≤ 2 * w + 2 + e)
-    (hMa : Ma ≤ D - 2) (hMb : Mb ≤ D - 2) (hMsum : Ma + Mb ≤ D - 1) :
+    (hD : 5 ≤ D) (hs : s ≤ w) (ht : t ≤ w) :
+    (hst : w + 2 ≤ s + t) →
+    (hSa : Sa + s ≤ 2 * w + 1) → (hSb : Sb + t ≤ 2 * w + 1) →
+    (hSa_e : Sa + s + t ≤ 2 * w + 2 + e) → (hSb_e : Sb + s + t ≤ 2 * w + 2 + e) →
+    (hMa : Ma ≤ D - 2) → (hMb : Mb ≤ D - 2) → (hMsum : Ma + Mb ≤ D - 1) →
     Ma * s + Mb * t + Sa + Sb ≤ D * w + e + D := by
-  by_cases hew : w ≤ e
-  · by_cases hMa0 : Ma = 0
-    · subst hMa0
-      have h1 : Mb * t ≤ (D - 2) * w := Nat.mul_le_mul hMb ht
-      have h2 : (D - 2) * w + 2 * w = D * w := by
-        have := Nat.sub_add_cancel (show 2 ≤ D by omega)
-        calc (D - 2) * w + 2 * w = (D - 2 + 2) * w := (Nat.add_mul _ _ _).symm
-          _ = D * w := by rw [this]
-      nlinarith
-    · by_cases hMb0 : Mb = 0
-      · subst hMb0
-        have h1 : Ma * s ≤ (D - 2) * w := Nat.mul_le_mul hMa hs
-        have h2 : (D - 2) * w + 2 * w = D * w := by
-          have := Nat.sub_add_cancel (show 2 ≤ D by omega)
-          calc (D - 2) * w + 2 * w = (D - 2 + 2) * w := (Nat.add_mul _ _ _).symm
-            _ = D * w := by rw [this]
-        nlinarith
-      · have h1 : (Ma - 1) * s + (Mb - 1) * t ≤ (D - 3) * w := by
-          have ha1 : (Ma - 1) * s ≤ (Ma - 1) * w := Nat.mul_le_mul_left _ hs
-          have hb1 : (Mb - 1) * t ≤ (Mb - 1) * w := Nat.mul_le_mul_left _ ht
-          have hsum : (Ma - 1) + (Mb - 1) ≤ D - 3 := by omega
-          calc (Ma - 1) * s + (Mb - 1) * t ≤ (Ma - 1) * w + (Mb - 1) * w := Nat.add_le_add ha1 hb1
-            _ = ((Ma - 1) + (Mb - 1)) * w := (Nat.add_mul _ _ _).symm
-            _ ≤ (D - 3) * w := Nat.mul_le_mul_right _ hsum
-        have hMs : Ma * s = (Ma - 1) * s + s := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Ma by omega), Nat.add_mul, one_mul]
-        have hMt : Mb * t = (Mb - 1) * t + t := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Mb by omega), Nat.add_mul, one_mul]
-        have hDw : (D - 3) * w + 3 * w = D * w := by
-          calc (D - 3) * w + 3 * w = (D - 3 + 3) * w := (Nat.add_mul _ _ _).symm
-            _ = D * w := by rw [Nat.sub_add_cancel (by omega)]
-        omega
-  · push Not at hew
-    by_cases hMa0 : Ma = 0
-    · subst hMa0
-      by_cases hMb0 : Mb = 0
-      · subst hMb0
-        have : 3 * w ≤ D * w := Nat.mul_le_mul_right w (by omega)
-        omega
-      · have hMt : Mb * t = (Mb - 1) * t + t := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Mb by omega), Nat.add_mul, one_mul]
-        have h1 : (Mb - 1) * t ≤ (D - 3) * w := Nat.mul_le_mul (by omega) ht
-        have hDw : (D - 3) * w + 3 * w = D * w := by
-          calc (D - 3) * w + 3 * w = (D - 3 + 3) * w := (Nat.add_mul _ _ _).symm
-            _ = D * w := by rw [Nat.sub_add_cancel (by omega)]
-        omega
-    · by_cases hMb0 : Mb = 0
-      · subst hMb0
-        have hMs : Ma * s = (Ma - 1) * s + s := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Ma by omega), Nat.add_mul, one_mul]
-        have h1 : (Ma - 1) * s ≤ (D - 3) * w := Nat.mul_le_mul (by omega) hs
-        have hDw : (D - 3) * w + 3 * w = D * w := by
-          calc (D - 3) * w + 3 * w = (D - 3 + 3) * w := (Nat.add_mul _ _ _).symm
-            _ = D * w := by rw [Nat.sub_add_cancel (by omega)]
-        omega
-      · by_cases hMa1 : Ma = 1
-        · subst hMa1
-          by_cases hMb1 : Mb = 1
-          · subst hMb1
-            have : 4 * w ≤ D * w := Nat.mul_le_mul_right w (by omega)
-            omega
-          · have hMt : Mb * t = (Mb - 2) * t + 2 * t := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Mb by omega), Nat.add_mul]
-            have h1 : (Mb - 2) * t ≤ (D - 4) * w := Nat.mul_le_mul (by omega) ht
-            have hDw : (D - 4) * w + 4 * w = D * w := by
-              calc (D - 4) * w + 4 * w = (D - 4 + 4) * w := (Nat.add_mul _ _ _).symm
-                _ = D * w := by rw [Nat.sub_add_cancel (by omega)]
-            omega
-        · by_cases hMb1 : Mb = 1
-          · subst hMb1
-            have hMs : Ma * s = (Ma - 2) * s + 2 * s := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Ma by omega), Nat.add_mul]
-            have h1 : (Ma - 2) * s ≤ (D - 4) * w := Nat.mul_le_mul (by omega) hs
-            have hDw : (D - 4) * w + 4 * w = D * w := by
-              calc (D - 4) * w + 4 * w = (D - 4 + 4) * w := (Nat.add_mul _ _ _).symm
-                _ = D * w := by rw [Nat.sub_add_cancel (by omega)]
-            omega
-          · have hMs : Ma * s = (Ma - 2) * s + 2 * s := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Ma by omega), Nat.add_mul]
-            have hMt : Mb * t = (Mb - 2) * t + 2 * t := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Mb by omega), Nat.add_mul]
-            have h1 : (Ma - 2) * s + (Mb - 2) * t ≤ (D - 5) * w := by
-              have ha1 : (Ma - 2) * s ≤ (Ma - 2) * w := Nat.mul_le_mul_left _ hs
-              have hb1 : (Mb - 2) * t ≤ (Mb - 2) * w := Nat.mul_le_mul_left _ ht
-              calc (Ma - 2) * s + (Mb - 2) * t ≤ (Ma - 2) * w + (Mb - 2) * w := Nat.add_le_add ha1 hb1
-                _ = ((Ma - 2) + (Mb - 2)) * w := (Nat.add_mul _ _ _).symm
-                _ ≤ (D - 5) * w := Nat.mul_le_mul_right _ (by omega)
-            have hDw : (D - 5) * w + 5 * w = D * w := by
-              calc (D - 5) * w + 5 * w = (D - 5 + 5) * w := (Nat.add_mul _ _ _).symm
-                _ = D * w := by rw [Nat.sub_add_cancel (by omega)]
-            omega
+  intro _ hSa hSb hSa_e hSb_e hMa hMb hMsum
+  have := gap2_thm33_of_four_le (by omega) hs ht hSa hSb hSa_e hSb_e hMa hMb hMsum
+  omega
 
 /-- **`(EB1)` Instant Closure** when `Ma + Mb ≤ D - 2` OR `w ≤ D` (with `1 ≤ bonus`). -/
 theorem gap2_eb1_close {D w s t Sa Sb e bonus Ma Mb : ℕ}

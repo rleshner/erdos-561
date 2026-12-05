@@ -58,18 +58,23 @@ lemma crossEdges_self_even {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.A
     · intro y hy; rw [Finset.mem_filter] at hy; exact ⟨⟨y, hy.1⟩, (mem_neighborFinset GC a ⟨y, hy.1⟩).mpr hy.2, rfl⟩
   exact ⟨GC.edgeFinset.card, by omega⟩
 
-/-- Helper: `HasABColoring G α β ↔ HasABColoring G β α`. -/
+/-- Restrict both color classes to a subgraph. -/
+lemma hasABColoring_mono {N : ℕ} {G₁ G₂ : SimpleGraph (Fin N)} (hle : G₁ ≤ G₂) {α β : ℕ}
+    (hcol : HasABColoring G₂ α β) : HasABColoring G₁ α β := by
+  obtain ⟨R, _, red, blue⟩ := hcol
+  refine ⟨G₁ ⊓ R, inf_le_left, fun v => ?_, fun v => ?_⟩
+  · exact (degree_le_of_le (show G₁ ⊓ R ≤ R from inf_le_right)).trans (red v)
+  · refine le_trans (degree_le_of_le ?_) (blue v)
+    exact fun x y h => ⟨hle h.1, fun hR => h.2 ⟨h.1, hR⟩⟩
+
+/-- Exchanging the two colors exchanges the two degree bounds. -/
 lemma hasABColoring_comm {N : ℕ} (G : SimpleGraph (Fin N)) (α β : ℕ) :
     HasABColoring G α β ↔ HasABColoring G β α := by
   have hdir : ∀ a b, HasABColoring G a b → HasABColoring G b a := by
     intro a b ⟨R, hRle, hRa, hBb⟩
     refine ⟨G \ R, sdiff_le, hBb, ?_⟩
-    intro _ v
-    have hnb : (G \ (G \ R)).neighborFinset v = R.neighborFinset v := by
-      ext w; simp only [mem_neighborFinset, sdiff_adj]
-      exact ⟨fun ⟨hG, hnot⟩ => by by_contra hR; exact hnot ⟨hG, hR⟩, fun hR => ⟨hRle hR, fun h => h.2 hR⟩⟩
-    rw [← (G \ (G \ R)).card_neighborFinset_eq_degree, hnb, R.card_neighborFinset_eq_degree]
-    exact hRa v
+    rw [sdiff_sdiff_eq_self hRle]
+    exact @hRa
   exact ⟨hdir α β, hdir β α⟩
 
 /-! ### Part 1: Universal Odd-$D$ Lovász Parity Theorem (All Odd `α ≥ 1`, Even `β ≥ 2`) -/

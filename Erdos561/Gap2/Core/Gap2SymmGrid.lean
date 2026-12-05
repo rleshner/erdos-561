@@ -230,13 +230,6 @@ theorem super_isolation_sib_symm {N : ℕ} {G : SimpleGraph (Fin N)}
 
 /-! ### 3. `countGe` Helpers & Grid Abel Decomposition -/
 
-lemma countGe_one_eq_length {a : List ℕ} (ha : IsValidSeq a) :
-    countGe a 1 = a.length := by
-  rw [countGe_eq_card_fin]
-  have hall : (Finset.univ : Finset (Fin a.length)).filter (fun i => 1 ≤ a[i]) = Finset.univ := by
-    ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos ha i
-  rw [hall, Finset.card_univ, Fintype.card_fin]
-
 lemma countGe_antitone_nat (a : List ℕ) {i j : ℕ} (hij : i ≤ j) :
     countGe a j ≤ countGe a i := by
   rw [countGe_eq_card_fin, countGe_eq_card_fin]

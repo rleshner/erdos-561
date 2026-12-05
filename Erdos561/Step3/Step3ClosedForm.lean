@@ -456,14 +456,7 @@ theorem dkFam_even_D_k_zero {N : ℕ} {G : SimpleGraph (Fin N)}
   have hp_valid := isValidFam_dkFam hn hm d k p hpF
   have ha1 := isValidSeq_length_pos hp_valid.1
   have hb1 := isValidSeq_length_pos hp_valid.2
-  have hp_ell : ellPair p.1 p.2 2 = p.1[0] + p.2[0] - 1 := by
-    unfold ellPair ell
-    have hfilt : Finset.univ.filter (fun ij : Fin p.1.length × Fin p.2.length => ij.1.val + 1 + (ij.2.val + 1) = 2) =
-        {(⟨0, ha1⟩, ⟨0, hb1⟩)} := by
-      ext ⟨i, j⟩
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton, Prod.mk.injEq, Fin.ext_iff]
-      omega
-    rw [hfilt, Finset.sup_singleton]; rfl
+  have hp_ell := ellPair_two (a := p.1) (b := p.2) ha1 hb1
   have hsum_ab : p.1[0] + p.2[0] = D + 2 := by
     have hp1_pos := isValidSeq_pos hp_valid.1 ⟨0, ha1⟩
     have hp2_pos := isValidSeq_pos hp_valid.2 ⟨0, hb1⟩
@@ -476,40 +469,9 @@ theorem dkFam_even_D_k_zero {N : ℕ} {G : SimpleGraph (Fin N)}
     intro q hqF hq1 hq2 hqsum ⟨ho1, ho2⟩
     rcases ho1 with ⟨p0, hp0⟩; rcases ho2 with ⟨q0, hq0⟩
     have hcol := hasABColoring_even_even G p0 q0 (fun v => by have := hdeg v; omega)
-    rcases hcol with ⟨R, hRle, hRdeg, hBdeg⟩
-    rcases hG q hqF R hRle with hred | hblue
-    · obtain ⟨c⟩ := hred
-      have hdegR := hRdeg (c ⟨⟨0, hq1⟩, 0⟩)
-      have hge : q.1[0] ≤ R.degree (c ⟨⟨0, hq1⟩, 0⟩) := by
-        rw [← R.card_neighborFinset_eq_degree]
-        let f : Fin q.1[0] → Fin N := fun k => c ⟨⟨0, hq1⟩, ⟨k.val + 1, by simp only [Fin.getElem_fin]; omega⟩⟩
-        have hinj : Function.Injective f := fun k₁ k₂ hk => by
-          have h1 := c.injective hk
-          have h2 := eq_of_heq (Sigma.mk.inj h1).2
-          exact Fin.ext (by have := congrArg Fin.val h2; dsimp only at this; omega)
-        have hsub : Finset.univ.image f ⊆ R.neighborFinset (c ⟨⟨0, hq1⟩, 0⟩) := by
-          intro v hv; rcases Finset.mem_image.mp hv with ⟨k, _, rfl⟩
-          rw [SimpleGraph.mem_neighborFinset]
-          exact c.toHom.map_rel (by unfold starForestL; rw [starForest_adj]; exact ⟨by simp [Fin.ext_iff], rfl, Or.inl rfl⟩)
-        have hc := Finset.card_le_card hsub
-        rw [Finset.card_image_of_injective _ hinj, Finset.card_fin] at hc; exact hc
-      omega
-    · obtain ⟨c⟩ := hblue
-      have hdegB := hBdeg (c ⟨⟨0, hq2⟩, 0⟩)
-      have hge : q.2[0] ≤ (G \ R).degree (c ⟨⟨0, hq2⟩, 0⟩) := by
-        rw [← (G \ R).card_neighborFinset_eq_degree]
-        let f : Fin q.2[0] → Fin N := fun k => c ⟨⟨0, hq2⟩, ⟨k.val + 1, by simp only [Fin.getElem_fin]; omega⟩⟩
-        have hinj : Function.Injective f := fun k₁ k₂ hk => by
-          have h1 := c.injective hk
-          have h2 := eq_of_heq (Sigma.mk.inj h1).2
-          exact Fin.ext (by have := congrArg Fin.val h2; dsimp only at this; omega)
-        have hsub : Finset.univ.image f ⊆ (G \ R).neighborFinset (c ⟨⟨0, hq2⟩, 0⟩) := by
-          intro v hv; rcases Finset.mem_image.mp hv with ⟨k, _, rfl⟩
-          rw [SimpleGraph.mem_neighborFinset]
-          exact c.toHom.map_rel (by unfold starForestL; rw [starForest_adj]; exact ⟨by simp [Fin.ext_iff], rfl, Or.inl rfl⟩)
-        have hc := Finset.card_le_card hsub
-        rw [Finset.card_image_of_injective _ hinj, Finset.card_fin] at hc; exact hc
-      omega
+    obtain ⟨hqa, hqb⟩ := isValidFam_dkFam hn hm d k q hqF
+    exact not_hasABColoring_of_arrows_heads hqa hqb (hG q hqF)
+      (by omega) (by omega) hcol
   have hp1_ev : Even p.1[0] := by
     by_contra hodd; rw [Nat.not_even_iff_odd] at hodd
     have hp2_odd : Odd p.2[0] := by rcases hDeven with ⟨r, hr⟩; rcases hodd with ⟨s, hs⟩; exact ⟨r - s, by omega⟩
@@ -655,69 +617,19 @@ lemma remCountAt_ge_sub_div (a : List ℕ) (v c D z : ℕ) (hza : z ≤ a.headD 
 lemma layerW_singleton_ge_of_countGe {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
     {u v : ℕ} (hu : 1 ≤ countGe a u) (hv : 1 ≤ countGe b v) :
     countGe a u + countGe b v - 1 ≤ layerW ({(a, b)} : Finset (List ℕ × List ℕ)) (u + v - 1) := by
-  set Au := countGe a u
-  set Bv := countGe b v
-  have hAu_le : Au ≤ a.length := List.length_filter_le _ _
-  have hBv_le : Bv ≤ b.length := List.length_filter_le _ _
-  have ha_ge : ∀ (i : Fin a.length), i.val < Au → u ≤ a[i] := fun i hi => by
-    by_contra hlt; push Not at hlt
-    have hsub : Finset.univ.filter (fun j : Fin a.length => u ≤ a[j]) ⊆ Finset.univ.filter (fun j : Fin a.length => j.val < i.val) :=
-      fun j hj => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
-        by_contra hge; push Not at hge
-        have hanti := isValidSeq_antitone ha (show i ≤ j from hge)
-        dsimp only at hanti
-        have := (Finset.mem_filter.mp hj).2; omega⟩
-    have hcard : (Finset.univ.filter (fun j : Fin a.length => j.val < i.val)).card = i.val := by
-      have hbij : Finset.univ.filter (fun j : Fin a.length => j.val < i.val) =
-          (Finset.range i.val).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-        exact ⟨fun h => ⟨j.val, Finset.mem_range.mpr h, Fin.ext rfl⟩,
-               fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv' : k = j.val := congrArg Fin.val hEq; omega⟩
-      rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-          Finset.card_attach, Finset.card_range]
-    have hle := Finset.card_le_card hsub
-    rw [← countGe_eq_card_fin, hcard] at hle; omega
-  have hb_ge : ∀ (j : Fin b.length), j.val < Bv → v ≤ b[j] := fun j hj => by
-    by_contra hlt; push Not at hlt
-    have hsub : Finset.univ.filter (fun r : Fin b.length => v ≤ b[r]) ⊆ Finset.univ.filter (fun r : Fin b.length => r.val < j.val) :=
-      fun r hr => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
-        by_contra hge; push Not at hge
-        have hanti := isValidSeq_antitone hb (show j ≤ r from hge)
-        dsimp only at hanti
-        have := (Finset.mem_filter.mp hr).2; omega⟩
-    have hcard : (Finset.univ.filter (fun r : Fin b.length => r.val < j.val)).card = j.val := by
-      have hbij : Finset.univ.filter (fun r : Fin b.length => r.val < j.val) =
-          (Finset.range j.val).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-        ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-        exact ⟨fun h => ⟨r.val, Finset.mem_range.mpr h, Fin.ext rfl⟩,
-               fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv' : k = r.val := congrArg Fin.val hEq; omega⟩
-      rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-          Finset.card_attach, Finset.card_range]
-    have hle := Finset.card_le_card hsub
-    rw [← countGe_eq_card_fin, hcard] at hle; omega
-  have hsub : Finset.Icc 2 (Au + Bv) ⊆
-      (Finset.Icc 2 (lenFam ({(a, b)} : Finset (List ℕ × List ℕ)) + 1)).filter
-        (fun k => u + v - 1 ≤ ellFam ({(a, b)} : Finset (List ℕ × List ℕ)) k) := by
-    intro k hk
-    rcases Finset.mem_Icc.mp hk with ⟨hk2, hk_le⟩
-    have hlen_eq : lenFam ({(a, b)} : Finset (List ℕ × List ℕ)) = a.length + b.length - 1 := by
-      simp [lenFam]
-    refine Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨hk2, by omega⟩, ?_⟩
+  have hlenA : countGe a u ≤ a.length := List.length_filter_le _ _
+  have hlenB : countGe b v ≤ b.length := List.length_filter_le _ _
+  by_cases positive : 1 ≤ u + v - 1
+  · let i : Fin a.length := ⟨countGe a u - 1, by omega⟩
+    let j : Fin b.length := ⟨countGe b v - 1, by omega⟩
+    have hi : u ≤ a[i] := (getElem_ge_iff_lt_countGe ha.2.2 i.isLt u).2 (by dsimp [i]; omega)
+    have hj : v ≤ b[j] := (getElem_ge_iff_lt_countGe hb.2.2 j.isLt v).2 (by dsimp [j]; omega)
+    apply (le_layerW_iff (isValidFam_singleton ⟨ha, hb⟩) positive (by omega)).2
     simp only [ellFam, Finset.sup_singleton]
-    let i0 : ℕ := min (k - 2) (Au - 1)
-    let j0 : ℕ := k - 2 - i0
-    have hi0 : i0 < a.length := by dsimp only [i0]; omega
-    have hj0 : j0 < b.length := by dsimp only [i0, j0]; omega
-    have hau := ha_ge ⟨i0, hi0⟩ (by dsimp only [i0]; omega)
-    have hbv := hb_ge ⟨j0, hj0⟩ (by dsimp only [i0, j0]; omega)
-    have hmem : ((⟨i0, hi0⟩ : Fin a.length), (⟨j0, hj0⟩ : Fin b.length)) ∈
-        Finset.univ.filter (fun ij : Fin a.length × Fin b.length => ij.1.val + 1 + (ij.2.val + 1) = k) :=
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp only [i0, j0]; omega⟩
-    have hle := Finset.le_sup (f := fun ij : Fin a.length × Fin b.length => a[ij.1] + b[ij.2] - 1) hmem
-    unfold ellPair ell; dsimp only at hle hau hbv ⊢; omega
-  have hcard := Finset.card_le_card hsub
-  rw [Nat.card_Icc] at hcard
-  unfold layerW; omega
+    exact (Nat.sub_le_sub_right (Nat.add_le_add hi hj) 1).trans
+      (le_ell_of_add (n := fun x => a[x]) (m := fun y => b[y]) i j (by dsimp [i, j]; omega))
+  · simp [show u + v - 1 = 0 by omega, layerW, lenFam, Nat.card_Icc]
+    omega
 
 /-- Strict drop of `targetLFam` when passing from `(a, b) ∈ F` to `(a', b')` with `a' ≤ a, b' ≤ b`
 (in `countGe`) and strictly smaller length or positive shift `r ≥ 1`! -/
@@ -730,116 +642,18 @@ lemma targetLFam_dkFam_lt_of_countGe_le {F : Finset (List ℕ × List ℕ)} (hF 
   have ha : IsValidSeq a := (hF (a, b) habF).1
   have hb : IsValidSeq b := (hF (a, b) habF).2
   have hlen_a : a'.length ≤ a.length := by
-    have h1 := hca 1 le_rfl
-    have hc1 : countGe a' 1 = a'.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun j : Fin a'.length => 1 ≤ a'[j]) = Finset.univ := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos ha' j
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    have hc2 : countGe a 1 = a.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun j : Fin a.length => 1 ≤ a[j]) = Finset.univ := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos ha j
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    omega
+    simpa only [countGe_one_eq_length ha', countGe_one_eq_length ha] using hca 1 le_rfl
   have hlen_b : b'.length ≤ b.length := by
-    have h1 := hcb 1 le_rfl
-    have hc1 : countGe b' 1 = b'.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun j : Fin b'.length => 1 ≤ b'[j]) = Finset.univ := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos hb' j
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    have hc2 : countGe b 1 = b.length := by
-      rw [countGe_eq_card_fin]
-      have : Finset.univ.filter (fun j : Fin b.length => 1 ≤ b[j]) = Finset.univ := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]; exact isValidSeq_pos hb j
-      rw [this, Finset.card_univ, Fintype.card_fin]
-    omega
-  have hpt_a : ∀ (i : ℕ) (hi : i < a'.length), a'[i] ≤ a[i]'(lt_of_lt_of_le hi hlen_a) := by
-    intro i hi
-    by_contra hgt; push Not at hgt
-    set x := a'[i]
-    have hx1 : 1 ≤ x := isValidSeq_pos ha' ⟨i, hi⟩
-    have hcr : i + 1 ≤ countGe a' x := by
-      rw [countGe_eq_card_fin]
-      have hsub : Finset.univ.filter (fun j : Fin a'.length => j.val ≤ i) ⊆ Finset.univ.filter (fun j : Fin a'.length => x ≤ a'[j]) :=
-        fun j hj => Finset.mem_filter.mpr ⟨Finset.mem_univ _, isValidSeq_antitone ha' (show j ≤ ⟨i, hi⟩ from (Finset.mem_filter.mp hj).2)⟩
-      have hcard : (Finset.univ.filter (fun j : Fin a'.length => j.val ≤ i)).card = i + 1 := by
-        have hbij : Finset.univ.filter (fun j : Fin a'.length => j.val ≤ i) =
-            (Finset.range (i + 1)).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-          ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-          exact ⟨fun h => ⟨j.val, Finset.mem_range.mpr (by omega), Fin.ext rfl⟩,
-                 fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv' : k = j.val := congrArg Fin.val hEq; omega⟩
-        rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-            Finset.card_attach, Finset.card_range]
-      exact hcard ▸ Finset.card_le_card hsub
-    have hca_le : countGe a x ≤ i := by
-      rw [countGe_eq_card_fin]
-      have hsub : Finset.univ.filter (fun j : Fin a.length => x ≤ a[j]) ⊆ Finset.univ.filter (fun j : Fin a.length => j.val < i) :=
-        fun j hj => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
-          by_contra hge; push Not at hge
-          have hanti := isValidSeq_antitone ha (show ⟨i, lt_of_lt_of_le hi hlen_a⟩ ≤ j from hge)
-          simp only [Fin.getElem_fin] at hanti
-          have := (Finset.mem_filter.mp hj).2; simp only [Fin.getElem_fin] at this; omega⟩
-      have hcard : (Finset.univ.filter (fun j : Fin a.length => j.val < i)).card = i := by
-        have hbij : Finset.univ.filter (fun j : Fin a.length => j.val < i) =
-            (Finset.range i).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-          ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-          exact ⟨fun h => ⟨j.val, Finset.mem_range.mpr h, Fin.ext rfl⟩,
-                 fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv' : k = j.val := congrArg Fin.val hEq; omega⟩
-        rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-            Finset.card_attach, Finset.card_range]
-      exact le_trans (Finset.card_le_card hsub) (le_of_eq hcard)
-    have := hca x hx1; omega
-  have hpt_b : ∀ (j : ℕ) (hj : j < b'.length), b'[j] ≤ b[j]'(lt_of_lt_of_le hj hlen_b) := by
-    intro j hj
-    by_contra hgt; push Not at hgt
-    set x := b'[j]
-    have hx1 : 1 ≤ x := isValidSeq_pos hb' ⟨j, hj⟩
-    have hcr : j + 1 ≤ countGe b' x := by
-      rw [countGe_eq_card_fin]
-      have hsub : Finset.univ.filter (fun r : Fin b'.length => r.val ≤ j) ⊆ Finset.univ.filter (fun r : Fin b'.length => x ≤ b'[r]) :=
-        fun r hr => Finset.mem_filter.mpr ⟨Finset.mem_univ _, isValidSeq_antitone hb' (show r ≤ ⟨j, hj⟩ from (Finset.mem_filter.mp hr).2)⟩
-      have hcard : (Finset.univ.filter (fun r : Fin b'.length => r.val ≤ j)).card = j + 1 := by
-        have hbij : Finset.univ.filter (fun r : Fin b'.length => r.val ≤ j) =
-            (Finset.range (j + 1)).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-          ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-          exact ⟨fun h => ⟨r.val, Finset.mem_range.mpr (by omega), Fin.ext rfl⟩,
-                 fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv' : k = r.val := congrArg Fin.val hEq; omega⟩
-        rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-            Finset.card_attach, Finset.card_range]
-      exact hcard ▸ Finset.card_le_card hsub
-    have hcb_le : countGe b x ≤ j := by
-      rw [countGe_eq_card_fin]
-      have hsub : Finset.univ.filter (fun r : Fin b.length => x ≤ b[r]) ⊆ Finset.univ.filter (fun r : Fin b.length => r.val < j) :=
-        fun r hr => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
-          by_contra hge; push Not at hge
-          have hanti := isValidSeq_antitone hb (show ⟨j, lt_of_lt_of_le hj hlen_b⟩ ≤ r from hge)
-          simp only [Fin.getElem_fin] at hanti
-          have := (Finset.mem_filter.mp hr).2; simp only [Fin.getElem_fin] at this; omega⟩
-      have hcard : (Finset.univ.filter (fun r : Fin b.length => r.val < j)).card = j := by
-        have hbij : Finset.univ.filter (fun r : Fin b.length => r.val < j) =
-            (Finset.range j).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; omega⟩) := by
-          ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-          exact ⟨fun h => ⟨r.val, Finset.mem_range.mpr h, Fin.ext rfl⟩,
-                 fun ⟨k, hk, hEq⟩ => by have hkr := Finset.mem_range.mp hk; have hv' : k = r.val := congrArg Fin.val hEq; omega⟩
-        rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-            Finset.card_attach, Finset.card_range]
-      exact le_trans (Finset.card_le_card hsub) (le_of_eq hcard)
-    have := hcb x hx1; omega
+    simpa only [countGe_one_eq_length hb', countGe_one_eq_length hb] using hcb 1 le_rfl
   have hell_le : ∀ k, ellPair a' b' k ≤ ellFam F k := fun k => by
     have h1 : ellPair a' b' k ≤ ellPair a b k := by
-      unfold ellPair ell
-      refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-      have hi' : i.val < a.length := lt_of_lt_of_le i.isLt hlen_a
-      have hj' : j.val < b.length := lt_of_lt_of_le j.isLt hlen_b
-      have hmem : ((⟨i.val, hi'⟩ : Fin a.length), (⟨j.val, hj'⟩ : Fin b.length)) ∈
-          Finset.univ.filter (fun ij : Fin a.length × Fin b.length => ij.1.val + 1 + (ij.2.val + 1) = k) :=
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hij).2⟩
-      have hle := Finset.le_sup (f := fun ij : Fin a.length × Fin b.length => a[ij.1] + b[ij.2] - 1) hmem
-      have ha_p := hpt_a i.val i.isLt
-      have hb_p := hpt_b j.val j.isLt
-      simp only [Fin.getElem_fin] at hle ⊢; omega
+      apply Finset.sup_le
+      rintro ⟨i, j⟩ hij
+      let i' : Fin a.length := ⟨i.val, i.isLt.trans_le hlen_a⟩
+      let j' : Fin b.length := ⟨j.val, j.isLt.trans_le hlen_b⟩
+      exact (Nat.sub_le_sub_right (Nat.add_le_add (getElem_le_of_countGe_le ha' ha hca i.isLt i'.isLt)
+        (getElem_le_of_countGe_le hb' hb hcb j.isLt j'.isLt)) 1).trans
+        (le_ell_of_add (n := fun x => a[x]) (m := fun y => b[y]) i' j' (Finset.mem_filter.mp hij).2)
     exact le_trans h1 (Finset.le_sup (f := fun q : List ℕ × List ℕ => ellPair q.1 q.2 k) habF)
   have hshift := targetLFam_dkFam_shift ha' hb' 0 0 r
   rw [Nat.zero_add, dkFam_zero_zero ha' hb'] at hshift
@@ -850,7 +664,7 @@ lemma targetLFam_dkFam_lt_of_countGe_le {F : Finset (List ℕ × List ℕ)} (hF 
   have hsing_len : lenFam ({(a', b')} : Finset (List ℕ × List ℕ)) = a'.length + b'.length - 1 := by simp [lenFam]
   rcases hstrict with hlt_len | hr1
   · have hle_r : targetLFam (dkFam a' b' r 0) ≤ targetLFam ({(a', b')} : Finset (List ℕ × List ℕ)) := by
-      rw [hshift, targetLFam_eq_sum_layerW (by intro q hq; rw [Finset.mem_singleton.mp hq]; exact ⟨ha', hb'⟩)]
+      rw [hshift, targetLFam_eq_sum_layerW (isValidFam_singleton ⟨ha', hb'⟩)]
       exact Finset.sum_le_sum (fun h _ => Nat.sub_le _ _)
     have hlt0 : targetLFam ({(a', b')} : Finset (List ℕ × List ℕ)) < targetLFam F := by
       rw [targetLFam_eq_sum_of_ge (M := lenFam F + 1) (by rw [hsing_len]; omega),
@@ -866,19 +680,14 @@ lemma targetLFam_dkFam_lt_of_countGe_le {F : Finset (List ℕ × List ℕ)} (hF 
           targetLFam_eq_sum_of_ge (M := lenFam F + 1) le_rfl]
       exact Finset.sum_le_sum (fun k _ => by simp only [ellFam, Finset.sup_singleton]; exact hell_le k)
     have hlt_r : targetLFam (dkFam a' b' r 0) < targetLFam ({(a', b')} : Finset (List ℕ × List ℕ)) := by
-      rw [hshift, targetLFam_eq_sum_layerW (by intro q hq; rw [Finset.mem_singleton.mp hq]; exact ⟨ha', hb'⟩)]
+      rw [hshift, targetLFam_eq_sum_layerW (isValidFam_singleton ⟨ha', hb'⟩)]
       have h1_mem : 1 ∈ Finset.Icc 1 (ellFam ({(a', b')} : Finset (List ℕ × List ℕ)) 2) := by
         refine Finset.mem_Icc.mpr ⟨le_rfl, ?_⟩
-        exact ellFam_pos_of_mem_Icc (by intro q hq; rw [Finset.mem_singleton.mp hq]; exact ⟨ha', hb'⟩)
+        exact ellFam_pos_of_mem_Icc (isValidFam_singleton ⟨ha', hb'⟩)
           ⟨(a', b'), Finset.mem_singleton_self _⟩ le_rfl (by rw [hsing_len]; omega)
       have hW1_pos : 1 ≤ layerW ({(a', b')} : Finset (List ℕ × List ℕ)) 1 := by
-        unfold layerW
-        have h2_mem : 2 ∈ (Finset.Icc 2 (lenFam ({(a', b')} : Finset (List ℕ × List ℕ)) + 1)).filter
-            (fun k => 1 ≤ ellFam ({(a', b')} : Finset (List ℕ × List ℕ)) k) := by
-          refine Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨le_rfl, by rw [hsing_len]; omega⟩, ?_⟩
-          exact ellFam_pos_of_mem_Icc (by intro q hq; rw [Finset.mem_singleton.mp hq]; exact ⟨ha', hb'⟩)
-            ⟨(a', b'), Finset.mem_singleton_self _⟩ le_rfl (by rw [hsing_len]; omega)
-        exact Finset.card_pos.mpr ⟨2, h2_mem⟩
+        exact (le_layerW_iff (isValidFam_singleton ⟨ha', hb'⟩) le_rfl le_rfl).2
+          (Finset.mem_Icc.mp h1_mem).2
       exact Finset.sum_lt_sum (fun h _ => Nat.sub_le _ _) ⟨1, h1_mem, by omega⟩
     omega
 
@@ -887,57 +696,33 @@ lemma targetLFam_dkFam_lt_of_countGe_le {F : Finset (List ℕ × List ℕ)} (hF 
 /-- Swapping `(n, m)` swaps every pair in `dkFam n m d k`. -/
 lemma dkFam_swap (n m : List ℕ) (d k : ℕ) :
     dkFam m n d k = (dkFam n m d k).image Prod.swap := by
-  ext ⟨a, b⟩
-  simp only [Finset.mem_image, Prod.exists, Prod.swap_prod_mk, Prod.mk.injEq, mem_dkFam_iff]
-  constructor
-  · rintro ⟨⟨ha, hb⟩, x, c, hxd, hck, ha_eq, hb_eq⟩
-    refine ⟨b, a, ⟨⟨hb, ha⟩, d - x, k - c, by omega, by omega, ?_, ?_⟩, rfl, rfl⟩
-    · exact hb_eq
-    · rw [Nat.sub_sub_self hxd, Nat.sub_sub_self hck]; exact ha_eq
-  · rintro ⟨b', a', ⟨⟨hb', ha'⟩, x, c, hxd, hck, hb'_eq, ha'_eq⟩, rfl, rfl⟩
-    refine ⟨⟨ha', hb'⟩, d - x, k - c, by omega, by omega, ?_, ?_⟩
-    · exact ha'_eq
-    · rw [Nat.sub_sub_self hxd, Nat.sub_sub_self hck]; exact hb'_eq
+  have reflected : (Finset.range (d + 1)).image (fun x => d - x) = Finset.range (d + 1) := by
+    ext x
+    simp only [Finset.mem_image, Finset.mem_range, Nat.lt_succ_iff]
+    exact ⟨fun ⟨y, _, hy⟩ => hy ▸ Nat.sub_le d y,
+      fun hx => ⟨d - x, Nat.sub_le .., Nat.sub_sub_self hx⟩⟩
+  simpa only [reflected, dkFam] using
+    (shiftFam_swap (n := n) (m := m) (k := k) (fun _ hx => Nat.lt_succ_iff.mp (Finset.mem_range.mp hx)) :
+      shiftFam m n d ((Finset.range (d + 1)).image (fun x => d - x)) k =
+        (shiftFam n m d (Finset.range (d + 1)) k).image Prod.swap)
 
 lemma arrowsFam_dkFam_swap {N : ℕ} {G : SimpleGraph (Fin N)} (n m : List ℕ) (d k : ℕ)
     (hG : ArrowsFam G (dkFam n m d k)) :
     ArrowsFam G (dkFam m n d k) := by
   rw [dkFam_swap]
-  intro p hp
-  rcases Finset.mem_image.mp hp with ⟨q, hq, rfl⟩
-  exact arrows_symm (hG q hq)
-
-lemma ellPair_swap (a b : List ℕ) (r : ℕ) : ellPair b a r = ellPair a b r := by
-  unfold ellPair ell
-  apply le_antisymm
-  · refine Finset.sup_le (fun ⟨j, i⟩ hij => ?_)
-    have hmem : (i, j) ∈ Finset.univ.filter (fun p : Fin a.length × Fin b.length => p.1.val + 1 + (p.2.val + 1) = r) :=
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by have := (Finset.mem_filter.mp hij).2; dsimp only at this ⊢; omega⟩
-    have hle := Finset.le_sup (f := fun p : Fin a.length × Fin b.length => a[p.1] + b[p.2] - 1) hmem
-    dsimp only at hle ⊢; omega
-  · refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-    have hmem : (j, i) ∈ Finset.univ.filter (fun p : Fin b.length × Fin a.length => p.1.val + 1 + (p.2.val + 1) = r) :=
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by have := (Finset.mem_filter.mp hij).2; dsimp only at this ⊢; omega⟩
-    have hle := Finset.le_sup (f := fun p : Fin b.length × Fin a.length => b[p.1] + a[p.2] - 1) hmem
-    dsimp only at hle ⊢; omega
+  exact arrowsFam_image_swap hG
 
 lemma ellFam_dkFam_swap (n m : List ℕ) (d k r : ℕ) :
     ellFam (dkFam m n d k) r = ellFam (dkFam n m d k) r := by
-  rw [dkFam_swap]; unfold ellFam
-  rw [Finset.sup_image]
-  refine Finset.sup_congr rfl (fun p _ => ellPair_swap p.1 p.2 r)
+  rw [dkFam_swap, ellFam_image_swap]
 
 lemma lenFam_dkFam_swap (n m : List ℕ) (d k : ℕ) :
     lenFam (dkFam m n d k) = lenFam (dkFam n m d k) := by
-  rw [dkFam_swap]; unfold lenFam
-  rw [Finset.sup_image]
-  refine Finset.sup_congr rfl (fun p _ => by dsimp only [Function.comp, Prod.swap]; omega)
+  rw [dkFam_swap, lenFam_image_swap]
 
 lemma targetLFam_dkFam_swap (n m : List ℕ) (d k : ℕ) :
     targetLFam (dkFam m n d k) = targetLFam (dkFam n m d k) := by
-  unfold targetLFam
-  rw [lenFam_dkFam_swap]
-  exact Finset.sum_congr rfl (fun r _ => ellFam_dkFam_swap n m d k r)
+  rw [dkFam_swap, targetLFam_image_swap]
 
 /-- **Odd-`D` (`D ≥ 5`) `k ≥ 1` Branch-I Reduction**:
 If `Odd D`, `5 ≤ D`, `1 ≤ k`, and `(a, b) ∈ dkFam n m d k` has `a[0] = 2, b[0] = D`,
@@ -1093,74 +878,6 @@ lemma remCountAt_ge_vertex_surplus {a : List ℕ} (ha : IsValidSeq a) {u v c D :
   rw [hlen_eq] at hlt
   omega
 
-/-- Every layer width `layerW F h` is the supremum of `layerW {p} h` over `p ∈ F`,
-and is achieved by some pair `p ∈ F`! -/
-lemma layerW_eq_sup_singleton {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (h : ℕ) (hh : 1 ≤ h) :
-    layerW F h = F.sup (fun p => layerW ({p} : Finset (List ℕ × List ℕ)) h) := by
-  have hW_eq_card : ∀ (F' : Finset (List ℕ × List ℕ)), IsValidFam F' →
-      ∀ M, lenFam F' + 1 ≤ M →
-      layerW F' h = ((Finset.Icc 2 M).filter (fun k => h ≤ ellFam F' k)).card := by
-    intro F' hF' M hM
-    unfold layerW
-    congr 1; ext k; simp only [Finset.mem_filter, Finset.mem_Icc]
-    constructor
-    · rintro ⟨⟨h1, h2⟩, hk⟩; exact ⟨⟨h1, by omega⟩, hk⟩
-    · rintro ⟨⟨h1, h2⟩, hk⟩
-      refine ⟨⟨h1, ?_⟩, hk⟩
-      by_contra hgt; push Not at hgt
-      have h0 : ellFam F' k = 0 := by
-        apply Nat.eq_zero_of_le_zero
-        unfold ellFam; refine Finset.sup_le (fun q hq => ?_)
-        have hlenq : q.1.length + q.2.length - 1 ≤ lenFam F' :=
-          Finset.le_sup (f := fun r : List ℕ × List ℕ => r.1.length + r.2.length - 1) hq
-        exact le_of_eq (ellPair_eq_zero_of_gt (by omega))
-      omega
-  apply le_antisymm
-  · by_cases h0 : layerW F h = 0
-    · rw [h0]; exact Nat.zero_le _
-    · have hS_ne : ((Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k)).Nonempty :=
-        Finset.card_pos.mp (by unfold layerW at h0; omega)
-      set kmax := ((Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k)).max' hS_ne
-      have hkmax_mem := Finset.max'_mem _ hS_ne
-      have hkmax_I := (Finset.mem_filter.mp hkmax_mem).1
-      have hkmax_ell : h ≤ ellFam F kmax := (Finset.mem_filter.mp hkmax_mem).2
-      have hFne : F.Nonempty := by
-        by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
-        have : ellFam F kmax = 0 := by simp [ellFam, hemp]
-        omega
-      obtain ⟨p, hpF, hpmax⟩ := Finset.exists_mem_eq_sup F hFne (fun q : List ℕ × List ℕ => ellPair q.1 q.2 kmax)
-      have hp_ell : h ≤ ellPair p.1 p.2 kmax := by change ellFam F kmax = ellPair p.1 p.2 kmax at hpmax; omega
-      have hp_valid : IsValidFam ({p} : Finset (List ℕ × List ℕ)) := fun q hq => by
-        rw [Finset.mem_singleton.mp hq]; exact hF p hpF
-      have hlen_p : lenFam ({p} : Finset (List ℕ × List ℕ)) ≤ lenFam F := by
-        simp only [lenFam, Finset.sup_singleton]
-        exact Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hpF
-      have hsub : (Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam F k) ⊆
-          (Finset.Icc 2 (lenFam F + 1)).filter (fun k => h ≤ ellFam ({p} : Finset (List ℕ × List ℕ)) k) := by
-        intro k hk
-        have hk_le : k ≤ kmax := Finset.le_max' _ k hk
-        have hk_I := (Finset.mem_filter.mp hk).1
-        refine Finset.mem_filter.mpr ⟨hk_I, ?_⟩
-        have hanti := ellFam_antitone hp_valid (Finset.mem_Icc.mp hk_I).1 hk_le
-        have : ellFam ({p} : Finset (List ℕ × List ℕ)) kmax = ellPair p.1 p.2 kmax := by simp [ellFam]
-        omega
-      have hle_p : layerW F h ≤ layerW ({p} : Finset (List ℕ × List ℕ)) h := by
-        rw [hW_eq_card F hF (lenFam F + 1) le_rfl, hW_eq_card ({p}) hp_valid (lenFam F + 1) (by omega)]
-        exact Finset.card_le_card hsub
-      exact le_trans hle_p (Finset.le_sup (f := fun q => layerW ({q} : Finset (List ℕ × List ℕ)) h) hpF)
-  · refine Finset.sup_le (fun p hpF => ?_)
-    have hp_valid : IsValidFam ({p} : Finset (List ℕ × List ℕ)) := fun q hq => by
-      rw [Finset.mem_singleton.mp hq]; exact hF p hpF
-    have hlen_p : lenFam ({p} : Finset (List ℕ × List ℕ)) ≤ lenFam F := by
-      simp only [lenFam, Finset.sup_singleton]
-      exact Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hpF
-    rw [hW_eq_card ({p}) hp_valid (lenFam F + 1) (by omega), hW_eq_card F hF (lenFam F + 1) le_rfl]
-    refine Finset.card_le_card (fun k hk => ?_)
-    rcases Finset.mem_filter.mp hk with ⟨hkI, hkell⟩
-    refine Finset.mem_filter.mpr ⟨hkI, le_trans hkell ?_⟩
-    simp only [ellFam, Finset.sup_singleton]
-    exact Finset.le_sup (f := fun q : List ℕ × List ℕ => ellPair q.1 q.2 k) hpF
-
 /-- Exact layer-width formula for a singleton pair `{(a, b)}`:
 if `layerW {(a, b)} h ≥ 1`, there exist `u, v ≥ 1` with `u + v = h + 1`, `1 ≤ countGe a u`,
 `1 ≤ countGe b v`, and `layerW {(a, b)} h = countGe a u + countGe b v - 1`! -/
@@ -1169,30 +886,15 @@ lemma layerW_singleton_achieved {a b : List ℕ} (ha : IsValidSeq a) (hb : IsVal
     ∃ u v : ℕ, 1 ≤ u ∧ 1 ≤ v ∧ u + v = h + 1 ∧
       1 ≤ countGe a u ∧ 1 ≤ countGe b v ∧
       layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h = countGe a u + countGe b v - 1 := by
-  set S := (Finset.Icc 2 (lenFam ({(a, b)} : Finset (List ℕ × List ℕ)) + 1)).filter
-      (fun k => h ≤ ellFam ({(a, b)} : Finset (List ℕ × List ℕ)) k)
-  have hSne : S.Nonempty := Finset.card_pos.mp hpos
-  have hS_down : ∀ x y, 2 ≤ x → x ≤ y → y ∈ S → x ∈ S := fun x y hx hxy hy => by
-    rcases Finset.mem_filter.mp hy with ⟨hyI, hyh⟩
-    have hF : IsValidFam ({(a, b)} : Finset (List ℕ × List ℕ)) := fun q hq => by
-      rw [Finset.mem_singleton.mp hq]; exact ⟨ha, hb⟩
-    exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨hx, by have := (Finset.mem_Icc.mp hyI).2; omega⟩,
-      le_trans hyh (ellFam_antitone hF hx hxy)⟩
-  set kmax := S.max' hSne
-  have hkmax_mem := Finset.max'_mem S hSne
-  have hkmax_2 : 2 ≤ kmax := (Finset.mem_Icc.mp (Finset.mem_filter.mp hkmax_mem).1).1
-  have hkmax_len : kmax ≤ a.length + b.length := by
-    have := (Finset.mem_Icc.mp (Finset.mem_filter.mp hkmax_mem).1).2
-    have h1 := isValidSeq_length_pos ha; have h2 := isValidSeq_length_pos hb
-    simp only [lenFam, Finset.sup_singleton] at this; omega
-  have hS_eq : S = Finset.Icc 2 kmax := by
-    ext x; constructor
-    · intro hx; exact Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp (Finset.mem_filter.mp hx).1).1, Finset.le_max' S x hx⟩
-    · intro hx; rcases Finset.mem_Icc.mp hx with ⟨h1, h2⟩; exact hS_down x kmax h1 h2 hkmax_mem
-  have hW_eq : layerW ({(a, b)} : Finset (List ℕ × List ℕ)) h = kmax - 1 := by
-    change S.card = kmax - 1; rw [hS_eq, Nat.card_Icc]; omega
+  let kmax := layerW {(a, b)} h + 1
+  have hW_eq : layerW {(a, b)} h = kmax - 1 := by simp [kmax]
+  have hkmax_2 : 2 ≤ kmax := by dsimp [kmax]; omega
   have hkmax_ell : h ≤ ellPair a b kmax := by
-    have := (Finset.mem_filter.mp hkmax_mem).2; simpa [ellFam] using this
+    simpa [ellFam, kmax] using (le_layerW_iff (isValidFam_singleton ⟨ha, hb⟩) hh hpos).mp le_rfl
+  have hkmax_len : kmax ≤ a.length + b.length := by
+    by_contra! short
+    rw [ellPair_eq_zero_of_gt short] at hkmax_ell
+    omega
   obtain ⟨i, j, hij, heq⟩ := ell_achieved (isValidSeq_length_pos ha) (isValidSeq_length_pos hb)
     (n := fun r => a[r]) (m := fun r => b[r]) hkmax_2 hkmax_len
   set u := a[i]; set v := b[j]
@@ -1207,34 +909,8 @@ lemma layerW_singleton_achieved {a b : List ℕ} (ha : IsValidSeq a) (hb : IsVal
   have huv' : u' + v' = h + 1 := by dsimp only [u', v']; omega
   have hu'_le : u' ≤ u := min_le_left _ _
   have hv'_le : v' ≤ v := by dsimp only [u', v']; omega
-  have hAu_ge : i.val + 1 ≤ countGe a u' := by
-    rw [countGe_eq_card_fin]
-    have hsub : Finset.univ.filter (fun r : Fin a.length => r.val ≤ i.val) ⊆
-        Finset.univ.filter (fun r : Fin a.length => u' ≤ a[r]) := fun r hr =>
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hu'_le (isValidSeq_antitone ha (show r ≤ i from (Finset.mem_filter.mp hr).2))⟩
-    have hcard : (Finset.univ.filter (fun r : Fin a.length => r.val ≤ i.val)).card = i.val + 1 := by
-      have hbij : Finset.univ.filter (fun r : Fin a.length => r.val ≤ i.val) =
-          (Finset.range (i.val + 1)).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; have := i.isLt; omega⟩) := by
-        ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-        exact ⟨fun h => ⟨r.val, Finset.mem_range.mpr (by omega), Fin.ext rfl⟩,
-               fun ⟨k, hk, hEq⟩ => by have h1 := Finset.mem_range.mp hk; have h2 : k = r.val := congrArg Fin.val hEq; omega⟩
-      rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-          Finset.card_attach, Finset.card_range]
-    exact hcard ▸ Finset.card_le_card hsub
-  have hBv_ge : j.val + 1 ≤ countGe b v' := by
-    rw [countGe_eq_card_fin]
-    have hsub : Finset.univ.filter (fun r : Fin b.length => r.val ≤ j.val) ⊆
-        Finset.univ.filter (fun r : Fin b.length => v' ≤ b[r]) := fun r hr =>
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_trans hv'_le (isValidSeq_antitone hb (show r ≤ j from (Finset.mem_filter.mp hr).2))⟩
-    have hcard : (Finset.univ.filter (fun r : Fin b.length => r.val ≤ j.val)).card = j.val + 1 := by
-      have hbij : Finset.univ.filter (fun r : Fin b.length => r.val ≤ j.val) =
-          (Finset.range (j.val + 1)).attach.image (fun k => ⟨k.1, by have := Finset.mem_range.mp k.2; have := j.isLt; omega⟩) := by
-        ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, Finset.mem_attach, true_and, Subtype.exists]
-        exact ⟨fun h => ⟨r.val, Finset.mem_range.mpr (by omega), Fin.ext rfl⟩,
-               fun ⟨k, hk, hEq⟩ => by have h1 := Finset.mem_range.mp hk; have h2 : k = r.val := congrArg Fin.val hEq; omega⟩
-      rw [hbij, Finset.card_image_of_injective _ (fun x y h => Subtype.ext (congrArg Fin.val h)),
-          Finset.card_attach, Finset.card_range]
-    exact hcard ▸ Finset.card_le_card hsub
+  have hAu_ge := (getElem_ge_iff_lt_countGe ha.2.2 i.isLt u').mp hu'_le
+  have hBv_ge := (getElem_ge_iff_lt_countGe hb.2.2 j.isLt v').mp hv'_le
   have hAu1 : 1 ≤ countGe a u' := by omega
   have hBv1 : 1 ≤ countGe b v' := by omega
   have hle_W := layerW_singleton_ge_of_countGe ha hb hAu1 hBv1

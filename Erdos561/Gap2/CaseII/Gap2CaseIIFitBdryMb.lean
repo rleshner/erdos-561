@@ -12,6 +12,140 @@ open scoped Classical
 
 /-! ### 1. General `k = 0, bothFit` LP-Dual Closure (`Ma ≤ D - 2 ∧ Mb ≤ D - 2`) -/
 
+/-- Sum all rows for a specified terminal source. Each color must exclude a row at coordinate one. -/
+private theorem fitBdry_k0_bothFit_lp_bound {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
+    (hk0 : ctx.k = 0)
+    {a b : List ℕ} (hmem : (a, b) ∈ ctx.F)
+    (hs_pos : 1 ≤ (a.drop w.W₁).length)
+    (ht_pos : 1 ≤ (b.drop (w.W₂ + ctx.X.card)).length)
+    (hfitA : excessSum (a.drop w.W₁) + 2 * (a.drop w.W₁).length ≤ w.K_star.card)
+    (hfitB : excessSum (b.drop (w.W₂ + ctx.X.card)) + 2 * (b.drop (w.W₂ + ctx.X.card)).length ≤ w.K_star.card)
+    (hst : w.w_star + 2 ≤ (a.drop w.W₁).length + (b.drop (w.W₂ + ctx.X.card)).length)
+    {uD vD : ℕ} (huD1 : 1 ≤ uD) (hvD1 : 1 ≤ vD) (huvD : uD + vD = ctx.D + 1)
+    (hWD_uv : layerW ctx.F ctx.D + w.w_star + 1 ≤
+      ctx.Δ + countGe (a.drop w.W₁) uD + countGe (b.drop (w.W₂ + ctx.X.card)) vD)
+    (certA : 2 ≤ uD ∨ ∃ h ∈ Finset.Icc 2 ctx.D, ctx.Δ + countGe (b.drop (w.W₂ + ctx.X.card)) h <
+      layerW ctx.F h + (w.w_star + 1 - (a.drop w.W₁).length))
+    (certB : 2 ≤ vD ∨ ∃ h ∈ Finset.Icc 2 ctx.D, ctx.Δ + countGe (a.drop w.W₁) h <
+      layerW ctx.F h + (w.w_star + 1 - (b.drop (w.W₂ + ctx.X.card)).length)) :
+    ∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h ≤ ctx.D * ctx.Δ + ctx.H.edgeSet.ncard := by
+  have hD5 := ctx.hD5
+  have hKcard := w.hK_card
+  have ha_val : IsValidSeq a := (ctx.hF_val (a, b) hmem).1
+  have hb_val : IsValidSeq b := (ctx.hF_val (a, b) hmem).2
+  have hArr : Arrows ctx.G (starForestL a) (starForestL b) := ctx.hG (a, b) hmem
+  set a' := a.drop w.W₁
+  set b' := b.drop (w.W₂ + ctx.X.card)
+  have ha'_val : IsValidSeq a' := isValidSeq_drop ha_val w.W₁ (by
+    have pos : 0 < a.length - w.W₁ := by simpa only [a', List.length_drop] using (lt_of_lt_of_le Nat.zero_lt_one hs_pos)
+    exact Nat.sub_pos_iff_lt.mp pos)
+  have hb'_val : IsValidSeq b' := isValidSeq_drop hb_val (w.W₂ + ctx.X.card) (by
+    have pos : 0 < b.length - (w.W₂ + ctx.X.card) := by
+      simpa only [b', List.length_drop] using (lt_of_lt_of_le Nat.zero_lt_one ht_pos)
+    exact Nat.sub_pos_iff_lt.mp pos)
+  set s := a'.length
+  set t := b'.length
+  set Sa := a'.sum
+  set Sb := b'.sum
+  have hSa_eq : Sa + s = excessSum a' + 2 * s := by have := list_sum_eq_len_add_excessSum ha'_val; omega
+  have hSb_eq : Sb + t = excessSum b' + 2 * t := by have := list_sum_eq_len_add_excessSum hb'_val; omega
+  have hs_le : s ≤ w.w_star := by omega
+  have ht_le : t ≤ w.w_star := by omega
+  have hSa_e : Sa + s + t ≤ 2 * w.w_star + 2 + ctx.H.edgeSet.ncard := by
+    have hsib := super_isolation_sib ha_val hb_val hArr w.hK w.hKs₁ (X := ctx.X) hs_pos hfitA
+    dsimp only at hsib
+    have hlen : (b'.drop (w.K_star.card + 1 - (excessSum a' + 2 * s))).length =
+        t - (w.K_star.card + 1 - (excessSum a' + 2 * s)) := List.length_drop ..
+    change excessSum (b'.drop (w.K_star.card + 1 - (excessSum a' + 2 * s))) +
+      (b'.drop (w.K_star.card + 1 - (excessSum a' + 2 * s))).length ≤ ctx.H.edgeSet.ncard at hsib
+    omega
+  have hSb_e : Sb + s + t ≤ 2 * w.w_star + 2 + ctx.H.edgeSet.ncard := by
+    have hsib := super_isolation_sib_symm ha_val hb_val hArr w.hK w.hKs₁ (X := ctx.X) ht_pos hfitB
+    dsimp only at hsib
+    have hlen : (a'.drop (w.K_star.card + 1 - (excessSum b' + 2 * t))).length =
+        s - (w.K_star.card + 1 - (excessSum b' + 2 * t)) := List.length_drop ..
+    change excessSum (a'.drop (w.K_star.card + 1 - (excessSum b' + 2 * t))) +
+      (a'.drop (w.K_star.card + 1 - (excessSum b' + 2 * t))).length ≤ ctx.H.edgeSet.ncard at hsib
+    omega
+  let J := (Finset.Icc 1 ctx.D).filter (fun h => h = ctx.D ∨ ctx.Δ < layerW ctx.F h + w.w_star)
+  have hJ_sub : J ⊆ Finset.Icc 1 ctx.D := Finset.filter_subset ..
+  have sources : ∀ h ∈ J, ∃ U V : ℕ, (1 ≤ U ∧ 1 ≤ V ∧ U + V = h + 1 ∧
+      layerW ctx.F h + w.w_star + 1 ≤ ctx.Δ + countGe a' U + countGe b' V) ∧
+      (h = ctx.D → U = uD ∧ V = vD) := by
+    intro h hh
+    obtain ⟨mem, active⟩ := Finset.mem_filter.mp hh
+    by_cases top : h = ctx.D
+    · subst h; exact ⟨uD, vD, ⟨huD1, hvD1, huvD, hWD_uv⟩, fun _ => ⟨rfl, rfl⟩⟩
+    · obtain ⟨U, V, hu, hv, eq, _, width⟩ :=
+        fitBdry_k0_active_source w hk0 hmem (Finset.mem_Icc.mp mem).1 (active.resolve_left top)
+      exact ⟨U, V, ⟨hu, hv, eq, width⟩, fun eq => (top eq).elim⟩
+  choose! u v huv_J at_top using sources
+  have chosen := fitBdry_sum_chosen_rows (by omega : 4 ≤ ctx.D) hJ_sub huv_J
+    (e := ctx.H.edgeSet.ncard) (missA := by
+      rcases certA with top | ⟨r, hr, bad⟩
+      · exact ⟨ctx.D, Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩, fun hh => by rw [(at_top _ hh rfl).1]; exact Nat.ne_of_gt top⟩
+      · obtain ⟨lo, hi⟩ := Finset.mem_Icc.mp hr
+        refine ⟨r, Finset.mem_Icc.mpr ⟨by omega, hi⟩, fun hh one => ?_⟩
+        have pair := (huv_J r hh).2.2.1
+        have width := (huv_J r hh).2.2.2
+        rw [one, show v r = r by omega, ns_countGe_one_eq_length ha'_val] at width
+        change ctx.Δ + countGe b' r < layerW ctx.F r + (w.w_star + 1 - s) at bad
+        omega
+    ) (missB := by
+      rcases certB with top | ⟨r, hr, bad⟩
+      · exact ⟨ctx.D, Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩, fun hh => by rw [(at_top _ hh rfl).2]; exact Nat.ne_of_gt top⟩
+      · obtain ⟨lo, hi⟩ := Finset.mem_Icc.mp hr
+        refine ⟨r, Finset.mem_Icc.mpr ⟨by omega, hi⟩, fun hh one => ?_⟩
+        have pair := (huv_J r hh).2.2.1
+        have width := (huv_J r hh).2.2.2
+        rw [one, show u r = r by omega, ns_countGe_one_eq_length hb'_val] at width
+        change ctx.Δ + countGe a' r < layerW ctx.F r + (w.w_star + 1 - t) at bad
+        omega
+    ) hs_le ht_le hst (by omega) (by omega) hSa_e hSb_e
+  have hout : ∀ h ∈ Finset.Icc 1 ctx.D \ J, layerW ctx.F h + w.w_star ≤ ctx.Δ := fun h hh => by
+    obtain ⟨mem, outside⟩ := Finset.mem_sdiff.mp hh
+    exact Nat.le_of_not_gt fun active => outside (Finset.mem_filter.mpr ⟨mem, Or.inr active⟩)
+  exact fitBdry_sum_with_outside (by omega) hJ_sub chosen hout
+
+/-- Parameterized `k = 0, bothFit` LP-dual closure for any `(a, b) ∈ ctx.F` with `w.w_star + 2 ≤ s + t`
+when a valid `(uD, vD)` at `ctx.D` pairs with either `2 ≤ vD ∧ ¬ Ma_{2..D-1}` or `2 ≤ uD ∧ ¬ Mb_{2..D-1}`. -/
+theorem fitBdry_k0_bothFit_lp_close_ab {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedWitness ctx h₀)
+    (hk0 : ctx.k = 0)
+    {a b : List ℕ} (hmem : (a, b) ∈ ctx.F)
+    (hs_pos : 1 ≤ (a.drop w.W₁).length)
+    (ht_pos : 1 ≤ (b.drop (w.W₂ + ctx.X.card)).length)
+    (hfitA : excessSum (a.drop w.W₁) + 2 * (a.drop w.W₁).length ≤ w.K_star.card)
+    (hfitB : excessSum (b.drop (w.W₂ + ctx.X.card)) + 2 * (b.drop (w.W₂ + ctx.X.card)).length ≤ w.K_star.card)
+    (hst : w.w_star + 2 ≤ (a.drop w.W₁).length + (b.drop (w.W₂ + ctx.X.card)).length)
+    {uD vD : ℕ} (huD1 : 1 ≤ uD) (hvD1 : 1 ≤ vD) (huvD : uD + vD = ctx.D + 1)
+    (hWD_uv : layerW ctx.F ctx.D + w.w_star + 1 ≤
+      ctx.Δ + countGe (a.drop w.W₁) uD + countGe (b.drop (w.W₂ + ctx.X.card)) vD)
+    (hcert : (2 ≤ vD ∧ ¬ ∀ h ∈ Finset.Icc 2 (ctx.D - 1),
+        layerW ctx.F h + (w.w_star + 1 - (a.drop w.W₁).length) ≤
+          ctx.Δ + countGe (b.drop (w.W₂ + ctx.X.card)) h) ∨
+      (2 ≤ uD ∧ ¬ ∀ h ∈ Finset.Icc 2 (ctx.D - 1),
+        layerW ctx.F h + (w.w_star + 1 - (b.drop (w.W₂ + ctx.X.card)).length) ≤
+          ctx.Δ + countGe (a.drop w.W₁) h)) :
+    ctx.Goal := by
+  have lift_bad {P : ℕ → Prop} (hn : ¬ ∀ h ∈ Finset.Icc 2 (ctx.D - 1), P h) :
+      ∃ h ∈ Finset.Icc 2 ctx.D, ¬ P h := by
+    push Not at hn
+    obtain ⟨h, hh, fail⟩ := hn
+    exact ⟨h, Finset.Icc_subset_Icc_right (Nat.sub_le ..) hh, fail⟩
+  have bound : ∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h ≤ ctx.D * ctx.Δ + ctx.H.edgeSet.ncard := by
+    apply fitBdry_k0_bothFit_lp_bound w hk0 hmem hs_pos ht_pos hfitA hfitB hst huD1 hvD1 huvD hWD_uv
+    · rcases hcert with ⟨_, bad⟩ | ⟨top, _⟩
+      · simpa only [not_le] using Or.inr (a := 2 ≤ uD) (lift_bad bad)
+      · exact Or.inl top
+    · rcases hcert with ⟨top, _⟩ | ⟨_, bad⟩
+      · exact Or.inl top
+      · simpa only [not_le] using Or.inr (a := 2 ≤ vD) (lift_bad bad)
+  have := ctx.hneed
+  have edges := ctx.he_tot
+  change (∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h) + ctx.need ≤ ctx.G.edgeSet.ncard
+  change ctx.D * ctx.Δ + ctx.E_const + ctx.H.edgeSet.ncard ≤ ctx.G.edgeSet.ncard at edges
+  omega
+
 /-- General `k = 0, bothFit` LP-dual closure on `Icc 1 ctx.D`: closes `ctx.Goal` whenever
 either `layerW ctx.F ctx.D + w.w_star ≤ ctx.Δ`, or `(u_D, v_D)` at `ctx.D` can be chosen
 simultaneously keeping `P 1 ≤ ctx.D - 1` and `Q 1 ≤ ctx.D - 1`. -/
@@ -39,27 +173,9 @@ theorem fitBdry_k0_bothFit_lp_close {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedW
     have := w.hsumΔ; dsimp only [TrappedWitness.w_star]; omega
   set s := w.a'.length
   set t := w.b'.length
-  set Sa := w.a'.sum
-  set Sb := w.b'.sum
   have hs_pos : 1 ≤ s := isValidSeq_length_pos w.ha'
   have ht_pos : 1 ≤ t := isValidSeq_length_pos w.hb'
-  have hSa_eq : Sa + s = excessSum w.a' + 2 * s := by have := list_sum_eq_len_add_excessSum w.ha'; omega
-  have hSb_eq : Sb + t = excessSum w.b' + 2 * t := by have := list_sum_eq_len_add_excessSum w.hb'; omega
-  have hs_le : s ≤ w.w_star := by omega
-  have ht_le : t ≤ w.w_star := by omega
-  have hSa_e : Sa + s + t ≤ 2 * w.w_star + 2 + ctx.H.edgeSet.ncard := by
-    have := fitBdry_bothFit_edge_bound_left w hfitA; rw [hKcard] at this; omega
-  have hSb_e : Sb + s + t ≤ 2 * w.w_star + 2 + ctx.H.edgeSet.ncard := by
-    have := fitBdry_bothFit_edge_bound_right w hfitB; rw [hKcard] at this; omega
-  have hst : w.w_star + 2 ≤ s + t := by
-    have ⟨hsub, hdef⟩ := w.hWh_sub_Δ
-    have hx_le : w.x_u ≤ s := by
-      dsimp only [TrappedWitness.x_u, s]
-      rw [← ns_countGe_one_eq_length w.ha']; exact countGe_antitone_val w.a' w.hu1
-    have hy_le : w.y_v ≤ t := by
-      dsimp only [TrappedWitness.y_v, t]
-      rw [← ns_countGe_one_eq_length w.hb']; exact countGe_antitone_val w.b' w.hv1
-    omega
+  have hst : w.w_star + 2 ≤ s + t := w.add_two_le_lengths
   suffices htot : ∑ h ∈ Finset.Icc 1 ctx.D, layerW ctx.F h ≤ ctx.D * ctx.Δ + ctx.H.edgeSet.ncard by
     have hneed := ctx.hneed
     have he_tot := ctx.he_tot
@@ -67,50 +183,8 @@ theorem fitBdry_k0_bothFit_lp_close {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedW
     change ctx.D * ctx.Δ + ctx.E_const + ctx.H.edgeSet.ncard ≤ ctx.G.edgeSet.ncard at he_tot
     omega
   by_cases hWD_out : layerW ctx.F ctx.D + w.w_star ≤ ctx.Δ
-  · let J := (Finset.Icc 1 (ctx.D - 1)).filter (fun h =>
-      ∃ u0 v0 : ℕ, 1 ≤ u0 ∧ 1 ≤ v0 ∧ u0 + v0 = h + 1 ∧
-        1 ≤ countGe w.a' u0 + countGe w.b' v0 ∧
-        layerW ctx.F h + w.w_star + 1 ≤ ctx.Δ + countGe w.a' u0 + countGe w.b' v0)
-    have hJ_sub1 : J ⊆ Finset.Icc 1 (ctx.D - 1) := Finset.filter_subset ..
-    have hJ_sub : J ⊆ Finset.Icc 1 ctx.D :=
-      Finset.Subset.trans hJ_sub1 (Finset.Icc_subset_Icc_right (by omega))
-    have hJ_spec : ∀ h ∈ J, ∃ u0 v0 : ℕ, 1 ≤ u0 ∧ 1 ≤ v0 ∧ u0 + v0 = h + 1 ∧
-        1 ≤ countGe w.a' u0 + countGe w.b' v0 ∧
-        layerW ctx.F h + w.w_star + 1 ≤ ctx.Δ + countGe w.a' u0 + countGe w.b' v0 ∧
-        (h = ctx.D → 2 ≤ u0 ∧ 2 ≤ v0) := fun h hh => by
-      have hlt : h ≤ ctx.D - 1 := (Finset.mem_Icc.mp (hJ_sub1 hh)).2
-      obtain ⟨u0, v0, h1, h2, h3, h4, h5⟩ := (Finset.mem_filter.mp hh).2
-      exact ⟨u0, v0, h1, h2, h3, h4, h5, fun heq => by omega⟩
-    have hcore := fitBdry_k0_bothFit_on_subset w hfitA hfitB J hJ_sub hJ_spec
-    have hout : ∀ h ∈ Finset.Icc 1 ctx.D \ J, layerW ctx.F h + w.w_star ≤ ctx.Δ := fun h hh => by
-      rcases Finset.mem_sdiff.mp hh with ⟨hhI, hnotJ⟩
-      by_cases hD : h = ctx.D
-      · subst hD; exact hWD_out
-      · have hhI1 : h ∈ Finset.Icc 1 (ctx.D - 1) :=
-          Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hhI).1, by have := (Finset.mem_Icc.mp hhI).2; omega⟩
-        by_cases hpos : 1 ≤ layerW ctx.F h
-        · obtain ⟨u0, v0, hu1, hv1, huv, hle⟩ := fitBdry_k0_UV_le w hk0 (Finset.mem_Icc.mp hhI1).1 hpos
-          by_cases hsum0 : countGe w.a' u0 + countGe w.b' v0 = 0
-          · omega
-          · exact False.elim (hnotJ (Finset.mem_filter.mpr ⟨hhI1, u0, v0, hu1, hv1, huv, by omega, by omega⟩))
-        · omega
-    have hsum_out : (∑ h ∈ Finset.Icc 1 ctx.D \ J, layerW ctx.F h) +
-        (Finset.Icc 1 ctx.D \ J).card * w.w_star ≤
-        (Finset.Icc 1 ctx.D \ J).card * ctx.Δ := by
-      have h1 := Finset.sum_le_sum hout
-      simp only [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul] at h1; exact h1
-    have hsplit := Finset.sum_sdiff (f := fun h => layerW ctx.F h) hJ_sub
-    have hcard := Finset.card_sdiff_add_card_eq_card hJ_sub
-    rw [Nat.card_Icc] at hcard
-    have hcard' : (Finset.Icc 1 ctx.D \ J).card + J.card = ctx.D := by omega
-    have hΔ_eq : (Finset.Icc 1 ctx.D \ J).card * ctx.Δ + J.card * ctx.Δ = ctx.D * ctx.Δ := by
-      rw [← Nat.add_mul, hcard']
-    have hw_eq : (Finset.Icc 1 ctx.D \ J).card * w.w_star + J.card * w.w_star = ctx.D * w.w_star := by
-      rw [← Nat.add_mul, hcard']
-    split_ifs at hcore with hle2
-    · have h4w : 4 * w.w_star ≤ ctx.D * w.w_star := Nat.mul_le_mul_right _ (by omega)
-      omega
-    · omega
+  · exact fitBdry_k0_sum_of_mixed_top w hk0 hfitA hfitB (Finset.Subset.refl _)
+      (fun _ active => (Nat.not_lt_of_ge hWD_out active).elim)
   · have hWD1 : 1 ≤ layerW ctx.F ctx.D := by omega
     obtain ⟨uD_def, vD_def, huD_def1, hvD_def1, huvD_def, hleD_def⟩ :=
       fitBdry_k0_UV_le w hk0 (by omega : 1 ≤ ctx.D) hWD1
@@ -142,213 +216,8 @@ theorem fitBdry_k0_bothFit_lp_close {ctx : CaseIICtx} {h₀ : ℕ} (w : TrappedW
           Or.inr ⟨hB_bad, Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hhB).1,
             by have := (Finset.mem_Icc.mp hhB).2; omega⟩, by dsimp only [t]; omega⟩⟩
     obtain ⟨uD, vD, huD1, hvD1, huvD, hposD, hleD, hP1_cert, hQ1_cert⟩ := hexD
-    let J1 := (Finset.Icc 1 (ctx.D - 1)).filter (fun h =>
-      ∃ u0 v0 : ℕ, 1 ≤ u0 ∧ 1 ≤ v0 ∧ u0 + v0 = h + 1 ∧
-        1 ≤ countGe w.a' u0 + countGe w.b' v0 ∧
-        layerW ctx.F h + w.w_star + 1 ≤ ctx.Δ + countGe w.a' u0 + countGe w.b' v0)
-    let J := insert ctx.D J1
-    have hD_not_J1 : ctx.D ∉ J1 := by
-      intro hm; have := (Finset.mem_Icc.mp (Finset.mem_filter.mp hm).1).2; omega
-    have hJ_sub : J ⊆ Finset.Icc 1 ctx.D := by
-      intro h hh; rcases Finset.mem_insert.mp hh with rfl | hh1
-      · exact Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩
-      · have hm := Finset.mem_Icc.mp (Finset.mem_filter.mp hh1).1
-        exact Finset.mem_Icc.mpr ⟨hm.1, by omega⟩
-    let u : ℕ → ℕ := fun h =>
-      if h = ctx.D then uD else if hh : h ∈ J1 then (Finset.mem_filter.mp hh).2.choose else 0
-    let v : ℕ → ℕ := fun h =>
-      if h = ctx.D then vD else if hh : h ∈ J1 then (Finset.mem_filter.mp hh).2.choose_spec.choose else 0
-    have huv_J : ∀ h ∈ J, 1 ≤ u h ∧ 1 ≤ v h ∧ u h + v h = h + 1 ∧
-        layerW ctx.F h + w.w_star + 1 ≤ ctx.Δ + countGe w.a' (u h) + countGe w.b' (v h) := fun h hh => by
-      by_cases hDeq : h = ctx.D
-      · subst hDeq; simp only [u, v, ↓reduceIte]; exact ⟨huD1, hvD1, huvD, hleD⟩
-      · have hh1 : h ∈ J1 := (Finset.mem_insert.mp hh).resolve_left hDeq
-        have hsp := (Finset.mem_filter.mp hh1).2.choose_spec.choose_spec
-        simp only [u, v, if_neg hDeq, dif_pos hh1]
-        exact ⟨hsp.1, hsp.2.1, hsp.2.2.1, hsp.2.2.2.2⟩
-    let a1 : ℕ := max 1 (w.a'[0]'(by omega))
-    let b1 : ℕ := max 1 (w.b'[0]'(by omega))
-    have ha'_le : ∀ x ∈ w.a', x ≤ a1 := fun x hx => by
-      obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hx
-      by_cases h0 : idx = 0
-      · subst h0; exact le_max_right ..
-      · exact le_trans (List.pairwise_iff_getElem.mp w.ha'.2.2 0 idx (by omega) hidx (by omega)) (le_max_right ..)
-    have hb'_le : ∀ x ∈ w.b', x ≤ b1 := fun x hx => by
-      obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hx
-      by_cases h0 : idx = 0
-      · subst h0; exact le_max_right ..
-      · exact le_trans (List.pairwise_iff_getElem.mp w.hb'.2.2 0 idx (by omega) hidx (by omega)) (le_max_right ..)
-    have hcountA_gt : ∀ j, a1 < j → countGe w.a' j = 0 := fun j hj => by
-      rw [countGe_eq_card_fin, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
-      intro idx hm; have h1 := (Finset.mem_filter.mp hm).2
-      have h2 := ha'_le w.a'[idx] (List.getElem_mem idx.isLt); omega
-    have hcountB_gt : ∀ j, b1 < j → countGe w.b' j = 0 := fun j hj => by
-      rw [countGe_eq_card_fin, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
-      intro idx hm; have h1 := (Finset.mem_filter.mp hm).2
-      have h2 := hb'_le w.b'[idx] (List.getElem_mem idx.isLt); omega
-    let P : ℕ → ℕ := fun k => (J.filter (fun h => 1 ≤ u h ∧ u h ≤ k)).card
-    let Q : ℕ → ℕ := fun ℓ => (J.filter (fun h => 1 ≤ v h ∧ v h ≤ ℓ)).card
-    let Ma : ℕ := (Finset.Icc 1 a1).sup (fun k => P k - k)
-    let Mb : ℕ := (Finset.Icc 1 b1).sup (fun ℓ => Q ℓ - ℓ)
-    have hJ_card_le : J.card ≤ ctx.D := by
-      have := Finset.card_le_card hJ_sub; rw [Nat.card_Icc] at this; omega
-    have hMsum_J : Ma + Mb ≤ J.card - 1 := by
-      have ha1_ne : (Finset.Icc 1 a1).Nonempty := ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, le_max_left ..⟩⟩
-      have hb1_ne : (Finset.Icc 1 b1).Nonempty := ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, le_max_left ..⟩⟩
-      obtain ⟨k, hk, hMa_eq⟩ := Finset.exists_mem_eq_sup (Finset.Icc 1 a1) ha1_ne (fun k => P k - k)
-      obtain ⟨ℓ, hℓ, hMb_eq⟩ := Finset.exists_mem_eq_sup (Finset.Icc 1 b1) hb1_ne (fun ℓ => Q ℓ - ℓ)
-      have hpref := gap2_prefix_sum_le (D := ctx.D) (a1 := a1) (b1 := b1) (δ := 0) J hJ_sub u v
-        (fun h hh => Or.inr (Or.inr (by have := (huv_J h hh).2.2.1; omega)))
-        (Finset.mem_Icc.mp hk).2 (Finset.mem_Icc.mp hℓ).2
-      change P k + Q ℓ ≤ J.card + (k + ℓ - 1 - 0) at hpref
-      have hP_le : P k ≤ J.card := Finset.card_filter_le ..
-      have hQ_le : Q ℓ ≤ J.card := Finset.card_filter_le ..
-      have hk1 := (Finset.mem_Icc.mp hk).1
-      have hℓ1 := (Finset.mem_Icc.mp hℓ).1
-      dsimp only [Ma, Mb]; rw [hMa_eq, hMb_eq]; omega
-    have hMa_le : Ma ≤ ctx.D - 2 := by
-      refine Finset.sup_le (fun k hk => ?_)
-      have hk1 := (Finset.mem_Icc.mp hk).1
-      by_cases hk1eq : k = 1
-      · subst hk1eq
-        rcases hP1_cert with huD2 | ⟨hA_bad, hhA_Icc, hhA_gt⟩
-        · have hsub : J.filter (fun h => 1 ≤ u h ∧ u h ≤ 1) ⊆ Finset.Icc 1 (ctx.D - 1) := fun h hh => by
-            rcases Finset.mem_filter.mp hh with ⟨hhJ, _, hu1⟩
-            have hhI := Finset.mem_Icc.mp (hJ_sub hhJ)
-            refine Finset.mem_Icc.mpr ⟨hhI.1, ?_⟩
-            by_contra hgt; have heq : h = ctx.D := by omega
-            subst heq; simp only [u, ↓reduceIte] at hu1; omega
-          have hc := Finset.card_le_card hsub; rw [Nat.card_Icc] at hc; change P 1 ≤ _ at hc; omega
-        · have hhA_1D : hA_bad ∈ Finset.Icc 1 ctx.D :=
-            Finset.mem_Icc.mpr ⟨by have := (Finset.mem_Icc.mp hhA_Icc).1; omega, (Finset.mem_Icc.mp hhA_Icc).2⟩
-          have hsub : J.filter (fun h => 1 ≤ u h ∧ u h ≤ 1) ⊆ (Finset.Icc 1 ctx.D).erase hA_bad := fun h hh => by
-            rcases Finset.mem_filter.mp hh with ⟨hhJ, _, hu1⟩
-            refine Finset.mem_erase.mpr ⟨fun heq => ?_, hJ_sub hhJ⟩
-            subst heq
-            have hsp := huv_J h hhJ
-            have hu_eq1 : u h = 1 := by omega
-            have hv_eq : v h = h := by omega
-            rw [hu_eq1, hv_eq, ns_countGe_one_eq_length w.ha'] at hsp
-            dsimp only [s] at *; omega
-          have hc := Finset.card_le_card hsub
-          rw [Finset.card_erase_of_mem hhA_1D, Nat.card_Icc] at hc
-          change P 1 ≤ _ at hc; omega
-      · have hP_le : P k ≤ J.card := Finset.card_filter_le ..
-        omega
-    have hMb_le : Mb ≤ ctx.D - 2 := by
-      refine Finset.sup_le (fun ℓ hℓ => ?_)
-      have hℓ1 := (Finset.mem_Icc.mp hℓ).1
-      by_cases hℓ1eq : ℓ = 1
-      · subst hℓ1eq
-        rcases hQ1_cert with hvD2 | ⟨hB_bad, hhB_Icc, hhB_gt⟩
-        · have hsub : J.filter (fun h => 1 ≤ v h ∧ v h ≤ 1) ⊆ Finset.Icc 1 (ctx.D - 1) := fun h hh => by
-            rcases Finset.mem_filter.mp hh with ⟨hhJ, _, hv1⟩
-            have hhI := Finset.mem_Icc.mp (hJ_sub hhJ)
-            refine Finset.mem_Icc.mpr ⟨hhI.1, ?_⟩
-            by_contra hgt; have heq : h = ctx.D := by omega
-            subst heq; simp only [v, ↓reduceIte] at hv1; omega
-          have hc := Finset.card_le_card hsub; rw [Nat.card_Icc] at hc; change Q 1 ≤ _ at hc; omega
-        · have hhB_1D : hB_bad ∈ Finset.Icc 1 ctx.D :=
-            Finset.mem_Icc.mpr ⟨by have := (Finset.mem_Icc.mp hhB_Icc).1; omega, (Finset.mem_Icc.mp hhB_Icc).2⟩
-          have hsub : J.filter (fun h => 1 ≤ v h ∧ v h ≤ 1) ⊆ (Finset.Icc 1 ctx.D).erase hB_bad := fun h hh => by
-            rcases Finset.mem_filter.mp hh with ⟨hhJ, _, hv1⟩
-            refine Finset.mem_erase.mpr ⟨fun heq => ?_, hJ_sub hhJ⟩
-            subst heq
-            have hsp := huv_J h hhJ
-            have hv_eq1 : v h = 1 := by omega
-            have hu_eq : u h = h := by omega
-            rw [hv_eq1, hu_eq, ns_countGe_one_eq_length w.hb'] at hsp
-            dsimp only [t] at *; omega
-          have hc := Finset.card_le_card hsub
-          rw [Finset.card_erase_of_mem hhB_1D, Nat.card_Icc] at hc
-          change Q 1 ≤ _ at hc; omega
-      · have hQ_le : Q ℓ ≤ J.card := Finset.card_filter_le ..
-        omega
-    let xA : ℕ → ℕ := fun j => if j = 0 then 0 else countGe w.a' j
-    let xB : ℕ → ℕ := fun j => if j = 0 then 0 else countGe w.b' j
-    have hsumA_le : ∑ h ∈ J, countGe w.a' (u h) ≤ Ma * s + Sa := by
-      have heq1 : ∑ h ∈ J, countGe w.a' (u h) = ∑ h ∈ J, xA (u h) :=
-        Finset.sum_congr rfl (fun h hh => by dsimp only [xA]; rw [if_neg (by have := (huv_J h hh).1; omega)])
-      rw [heq1, gap2_sum_x_at_u_eq (a1 := a1) J u
-        (fun k hk1 _ => by dsimp only [xA]; rw [if_neg (by omega), if_neg (by omega)]; exact countGe_antitone_val w.a' (by omega))
-        (by simp [xA]) (fun j hj => by dsimp only [xA]; rw [if_neg (by omega)]; exact hcountA_gt j hj)]
-      have hstep1 := gap2_sum_P_le_excess_add_S (a1 := a1) (x := xA) P
-        (fun k hk1 _ => by dsimp only [xA]; rw [if_neg (by omega), if_neg (by omega)]; exact countGe_antitone_val w.a' (by omega))
-        (by dsimp only [xA]; rw [if_neg (by omega)]; exact hcountA_gt (a1 + 1) (by omega))
-      have hstep2 := gap2_sum_excess_add_bad_le (a1 := a1) (M := Ma) (x := xA) (P := P)
-        (fun k hk => Finset.le_sup (f := fun k => P k - k) hk)
-        (fun k hk1 _ => by dsimp only [xA]; rw [if_neg (by omega), if_neg (by omega)]; exact countGe_antitone_val w.a' (by omega))
-        (by dsimp only [xA]; rw [if_neg (by omega)]; exact hcountA_gt (a1 + 1) (by omega))
-      have hxA1 : xA 1 = s := by dsimp only [xA, s]; rw [if_neg (by omega), ns_countGe_one_eq_length w.ha']
-      have hSA_eq : ∑ j ∈ Finset.Icc 1 a1, xA j = Sa :=
-        (Finset.sum_congr rfl (fun j hj => by dsimp only [xA]; rw [if_neg (by have := (Finset.mem_Icc.mp hj).1; omega)])).trans
-          (sum_Icc_countGe_eq_sum w.ha' (le_max_left ..) ha'_le)
-      rw [hxA1] at hstep2; rw [hSA_eq] at hstep1
-      change ∑ k ∈ Finset.Icc 1 a1, P k * (xA k - xA (k + 1)) ≤ Ma * s + Sa
-      omega
-    have hsumB_le : ∑ h ∈ J, countGe w.b' (v h) ≤ Mb * t + Sb := by
-      have heq1 : ∑ h ∈ J, countGe w.b' (v h) = ∑ h ∈ J, xB (v h) :=
-        Finset.sum_congr rfl (fun h hh => by dsimp only [xB]; rw [if_neg (by have := (huv_J h hh).2.1; omega)])
-      rw [heq1, gap2_sum_x_at_u_eq (a1 := b1) J v
-        (fun k hk1 _ => by dsimp only [xB]; rw [if_neg (by omega), if_neg (by omega)]; exact countGe_antitone_val w.b' (by omega))
-        (by simp [xB]) (fun j hj => by dsimp only [xB]; rw [if_neg (by omega)]; exact hcountB_gt j hj)]
-      have hstep1 := gap2_sum_P_le_excess_add_S (a1 := b1) (x := xB) Q
-        (fun k hk1 _ => by dsimp only [xB]; rw [if_neg (by omega), if_neg (by omega)]; exact countGe_antitone_val w.b' (by omega))
-        (by dsimp only [xB]; rw [if_neg (by omega)]; exact hcountB_gt (b1 + 1) (by omega))
-      have hstep2 := gap2_sum_excess_add_bad_le (a1 := b1) (M := Mb) (x := xB) (P := Q)
-        (fun k hk => Finset.le_sup (f := fun k => Q k - k) hk)
-        (fun k hk1 _ => by dsimp only [xB]; rw [if_neg (by omega), if_neg (by omega)]; exact countGe_antitone_val w.b' (by omega))
-        (by dsimp only [xB]; rw [if_neg (by omega)]; exact hcountB_gt (b1 + 1) (by omega))
-      have hxB1 : xB 1 = t := by dsimp only [xB, t]; rw [if_neg (by omega), ns_countGe_one_eq_length w.hb']
-      have hSB_eq : ∑ j ∈ Finset.Icc 1 b1, xB j = Sb :=
-        (Finset.sum_congr rfl (fun j hj => by dsimp only [xB]; rw [if_neg (by have := (Finset.mem_Icc.mp hj).1; omega)])).trans
-          (sum_Icc_countGe_eq_sum w.hb' (le_max_left ..) hb'_le)
-      rw [hxB1] at hstep2; rw [hSB_eq] at hstep1
-      change ∑ k ∈ Finset.Icc 1 b1, Q k * (xB k - xB (k + 1)) ≤ Mb * t + Sb
-      omega
-    have hsum_J : (∑ h ∈ J, layerW ctx.F h) + J.card * w.w_star + J.card ≤
-        J.card * ctx.Δ + (∑ h ∈ J, countGe w.a' (u h)) + ∑ h ∈ J, countGe w.b' (v h) := by
-      have h1 := Finset.sum_le_sum (fun h hh => (huv_J h hh).2.2.2)
-      simp only [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul, mul_one] at h1
-      omega
-    have hout : ∀ h ∈ Finset.Icc 1 ctx.D \ J, layerW ctx.F h + w.w_star ≤ ctx.Δ := fun h hh => by
-      rcases Finset.mem_sdiff.mp hh with ⟨hhI, hnotJ⟩
-      have hneD : h ≠ ctx.D := fun heq => hnotJ (heq ▸ Finset.mem_insert_self ..)
-      have hhI1 : h ∈ Finset.Icc 1 (ctx.D - 1) :=
-        Finset.mem_Icc.mpr ⟨(Finset.mem_Icc.mp hhI).1, by have := (Finset.mem_Icc.mp hhI).2; omega⟩
-      have hnotJ1 : h ∉ J1 := fun hm => hnotJ (Finset.mem_insert_of_mem hm)
-      by_cases hpos : 1 ≤ layerW ctx.F h
-      · obtain ⟨u0, v0, hu1, hv1, huv, hle⟩ := fitBdry_k0_UV_le w hk0 (Finset.mem_Icc.mp hhI1).1 hpos
-        by_cases hsum0 : countGe w.a' u0 + countGe w.b' v0 = 0
-        · omega
-        · exact False.elim (hnotJ1 (Finset.mem_filter.mpr ⟨hhI1, u0, v0, hu1, hv1, huv, by omega, by omega⟩))
-      · omega
-    have hsum_out : (∑ h ∈ Finset.Icc 1 ctx.D \ J, layerW ctx.F h) +
-        (Finset.Icc 1 ctx.D \ J).card * w.w_star ≤
-        (Finset.Icc 1 ctx.D \ J).card * ctx.Δ := by
-      have h1 := Finset.sum_le_sum hout
-      simp only [Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul] at h1; exact h1
-    have hsplit := Finset.sum_sdiff (f := fun h => layerW ctx.F h) hJ_sub
-    have hcard := Finset.card_sdiff_add_card_eq_card hJ_sub
-    rw [Nat.card_Icc] at hcard
-    have hcard' : (Finset.Icc 1 ctx.D \ J).card + J.card = ctx.D := by omega
-    have hΔ_eq : (Finset.Icc 1 ctx.D \ J).card * ctx.Δ + J.card * ctx.Δ = ctx.D * ctx.Δ := by
-      rw [← Nat.add_mul, hcard']
-    have hw_eq : (Finset.Icc 1 ctx.D \ J).card * w.w_star + J.card * w.w_star = ctx.D * w.w_star := by
-      rw [← Nat.add_mul, hcard']
-    by_cases hle2 : J.card ≤ 2
-    · have hM1 : Ma + Mb ≤ 1 := by omega
-      have hMt : Ma * s + Mb * t ≤ w.w_star := by
-        calc Ma * s + Mb * t ≤ Ma * w.w_star + Mb * w.w_star :=
-              Nat.add_le_add (Nat.mul_le_mul_left _ hs_le) (Nat.mul_le_mul_left _ ht_le)
-          _ = (Ma + Mb) * w.w_star := (Nat.add_mul ..).symm
-          _ ≤ 1 * w.w_star := Nat.mul_le_mul_right _ hM1
-          _ = w.w_star := one_mul _
-      have h4w : 4 * w.w_star ≤ ctx.D * w.w_star := Nat.mul_le_mul_right _ (by omega)
-      omega
-    · have hMsum : Ma + Mb ≤ ctx.D - 1 := by omega
-      have hthm := gap2_thm33_tight hD5 hs_le ht_le hst (by omega) (by omega) hSa_e hSb_e hMa_le hMb_le hMsum
-      omega
+    exact fitBdry_k0_bothFit_lp_bound w hk0 w.hmem hs_pos ht_pos hfitA hfitB hst
+      huD1 hvD1 huvD hleD hP1_cert hQ1_cert
 
 /-! ### 2. Symmetric `a'` Max-Cut & Degree-`≥ 2` Packing (Absorbing `X`-Boundary in Blue) -/
 

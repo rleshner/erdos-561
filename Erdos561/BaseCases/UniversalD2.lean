@@ -532,6 +532,12 @@ lemma comp_edge_nu_identity {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.
 
 /-! ### Part 3: The Three Universal `Δ(G) ≤ 2` Bounds -/
 
+private lemma coloring_outside_odd_cycles {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
+    (hdeg : ∀ v : Fin N, G.degree v ≤ 2) :
+    HasABColoring (compSubgraph G (Finset.univ \ Finset.univ.filter (IsOddDRegComp G 2))) 1 1 :=
+  (even_D_peel_decomposition G 1 1 (by decide) (by decide) ⟨0, rfl⟩ ⟨0, rfl⟩ hdeg).resolve_right
+    (fun h => h.1 rfl)
+
 /-- **Bound 1 (Odd-Cycle Lower Bound via 1-Vertex-Peel)**:
 Any `Δ(G) ≤ 2` graph arrowing `F(s, n)` vs `F(t, m)` (`n 0 = m 0 = 2`) has at least
 `p + q - 1` odd cycles. -/
@@ -548,10 +554,7 @@ theorem deg_le_two_oddCycles_ge {N s t : ℕ} (hs : 1 ≤ s) (ht : 1 ≤ t)
   let p := (Finset.univ.filter (fun i : Fin s => n i = 2)).card
   let q := (Finset.univ.filter (fun j : Fin t => m j = 2)).card
   by_contra hlt; push Not at hlt
-  have hHcol : HasABColoring (compSubgraph G (Finset.univ \ IsoC)) 1 1 := by
-    rcases even_D_peel_decomposition G 1 1 (by decide) (by decide) ⟨0, rfl⟩ ⟨0, rfl⟩ hdeg with hcol | ⟨hne, _⟩
-    · exact hcol
-    · exact absurd rfl hne
+  have hHcol := coloring_outside_odd_cycles G hdeg
   have hk_le : min IsoC.card (p - 1) ≤ IsoC.card := min_le_left _ _
   obtain ⟨I, hI_sub, hI_card⟩ := Finset.exists_subset_card_eq hk_le
   have hp1 : 1 ≤ p := Finset.card_pos.mpr ⟨⟨0, hs⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hn0⟩⟩
@@ -767,8 +770,8 @@ private lemma oddCycle_p5_blue_coloring {N : ℕ} (G : SimpleGraph (Fin N)) [Dec
   have h2 : (GoodIdx.image (fun x => (f x).1)).card ≤ GoodIdx.card := Finset.card_image_le
   rw [hsum] at h1; change Top.card ≤ 1; omega
 
-/-- Helper: alternating coloring of any bipartite component (`IsPathComp` or even `IsCycleComp`):
-`Δ(R) ≤ 1`, `Δ(B) ≤ 1`, and `noniso(R) ≤ e(C) - 1_{OddPath}(C)`! -/
+/-- Outside the odd cycles the edges split into two matchings. Choosing the smaller
+color class bounds its support, with one vertex to spare on an odd-edge path. -/
 private lemma bip_comp_alt_coloring {N : ℕ} (G : SimpleGraph (Fin N)) [DecidableRel G.Adj]
     (hdeg : ∀ v : Fin N, G.degree v ≤ 2) (C : G.ConnectedComponent)
     (hnotOddCyc : ¬ (IsCycleComp G C ∧ Odd C.supp.ncard)) :
@@ -777,226 +780,36 @@ private lemma bip_comp_alt_coloring {N : ℕ} (G : SimpleGraph (Fin N)) [Decidab
       (∀ v : Fin N, (compSubgraph G {C} \ R_C).degree v ≤ 1) ∧
       (Finset.univ.filter (fun v : Fin N => 1 ≤ R_C.degree v)).card +
         (if IsPathComp G C ∧ Even C.supp.ncard then 1 else 0) ≤ (compEdgeFinset G C).card := by
-  let k := C.supp.ncard
-  rcases deg_le_two_comp_path_or_cycle G hdeg C with hP | hCyc
-  · obtain ⟨f, hf⟩ := hP
-    -- Color edge `(i, i + 1)` Red iff `Odd i` (gives `(k - 1) / 2` disjoint edges, so `≤ 2 * ((k - 1) / 2)` vertices!)
-    let R_C : SimpleGraph (Fin N) :=
-      { Adj := fun u v => ∃ (i : ℕ) (hi : i + 1 < k), Odd i ∧
-          ((u = (f ⟨i, by omega⟩).1 ∧ v = (f ⟨i + 1, hi⟩).1) ∨ (v = (f ⟨i, by omega⟩).1 ∧ u = (f ⟨i + 1, hi⟩).1))
-        symm := ⟨fun _ _ ⟨i, hi, ho, h⟩ => ⟨i, hi, ho, h.symm⟩⟩
-        loopless := ⟨fun x ⟨i, hi, _, h⟩ => by
-          rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-          · have := congrArg Fin.val (f.injective (Subtype.ext (h1.symm.trans h2))); simp at this
-          · have := congrArg Fin.val (f.injective (Subtype.ext (h2.symm.trans h1))); simp at this⟩ }
-    have hRC_le : R_C ≤ compSubgraph G {C} := by
-      intro u v ⟨i, hi, _, h⟩
-      have hadj : G.Adj (f ⟨i, by omega⟩).1 (f ⟨i + 1, hi⟩).1 := (hf _ _).mpr (Or.inl rfl)
-      rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact ⟨hadj, Finset.mem_singleton.mpr ((ConnectedComponent.mem_supp_iff _ _).mp (f _).2)⟩
-      · exact ⟨hadj.symm, Finset.mem_singleton.mpr ((ConnectedComponent.mem_supp_iff _ _).mp (f _).2)⟩
-    have hRC_deg : ∀ v : Fin N, R_C.degree v ≤ 1 := by
-      intro v; rw [← R_C.card_neighborFinset_eq_degree]; by_contra hgt; push Not at hgt
-      obtain ⟨w₁, hw₁, w₂, hw₂, hne⟩ := Finset.one_lt_card.mp hgt
-      obtain ⟨i₁, hi₁, hodd₁, h1⟩ := (mem_neighborFinset _ _ _).mp hw₁
-      obtain ⟨i₂, hi₂, hodd₂, h2⟩ := (mem_neighborFinset _ _ _).mp hw₂
-      have heq : i₁ = i₂ := by
-        rcases h1 with ⟨ha, _⟩ | ⟨_, ha⟩ <;> rcases h2 with ⟨hb, _⟩ | ⟨_, hb⟩
-        · have := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simpa using this
-        · have := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simp at this
-          rcases hodd₁ with ⟨a, rfl⟩; rcases hodd₂ with ⟨b, rfl⟩; omega
-        · have := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simp at this
-          rcases hodd₁ with ⟨a, rfl⟩; rcases hodd₂ with ⟨b, rfl⟩; omega
-        · have := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simp at this; omega
-      subst heq
-      rcases h1 with ⟨ha, hb⟩ | ⟨hb, ha⟩ <;> rcases h2 with ⟨hc, hd⟩ | ⟨hd, hc⟩
-      · exact hne (hb.trans hd.symm)
-      · have := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hc))); simp at this
-      · have := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hc))); simp at this
-      · exact hne (hb.trans hd.symm)
-    have hBC_deg : ∀ v : Fin N, (compSubgraph G {C} \ R_C).degree v ≤ 1 := by
-      intro v; rw [← (compSubgraph G {C} \ R_C).card_neighborFinset_eq_degree]; by_contra hgt; push Not at hgt
-      obtain ⟨w₁, hw₁, w₂, hw₂, hne⟩ := Finset.one_lt_card.mp hgt
-      have hvC : v ∈ C.supp := (ConnectedComponent.mem_supp_iff _ _).mpr (Finset.mem_singleton.mp ((mem_neighborFinset _ _ _).mp hw₁).1.2)
-      let i := f.symm ⟨v, hvC⟩
-      have hvi : (f i).1 = v := congrArg Subtype.val (f.apply_symm_apply ⟨v, hvC⟩)
-      have hB_adj : ∀ w, (compSubgraph G {C} \ R_C).Adj v w →
-          ∃ j : Fin k, (f j).1 = w ∧ ((Even i.val ∧ j.val = i.val + 1) ∨ (Odd i.val ∧ i.val = j.val + 1)) := by
-        intro w hw
-        have hwC : w ∈ C.supp := by
-          rw [ConnectedComponent.mem_supp_iff] at hvC ⊢
-          exact (ConnectedComponent.eq.mpr hw.1.1.reachable.symm).trans hvC
-        let j := f.symm ⟨w, hwC⟩
-        have hwj : (f j).1 = w := congrArg Subtype.val (f.apply_symm_apply ⟨w, hwC⟩)
-        have hG' : G.Adj (f i).1 (f j).1 := by rw [hvi, hwj]; exact hw.1.1
-        rcases (hf i j).mp hG' with h1 | h2
-        · by_cases ho : Odd i.val
-          · exfalso; exact hw.2 ⟨i.val, by omega, ho, Or.inl ⟨hvi.symm, hwj.symm.trans (congrArg (fun x => (f x).1) (Fin.ext h1.symm))⟩⟩
-          · exact ⟨j, hwj, Or.inl ⟨Nat.not_odd_iff_even.mp ho, h1.symm⟩⟩
-        · by_cases ho : Odd j.val
-          · exfalso; exact hw.2 ⟨j.val, by omega, ho, Or.inr ⟨hwj.symm, hvi.symm.trans (congrArg (fun x => (f x).1) (Fin.ext h2.symm))⟩⟩
-          · exact ⟨j, hwj, Or.inr ⟨by rcases Nat.not_odd_iff_even.mp ho with ⟨a, ha⟩; exact ⟨a, by omega⟩, h2.symm⟩⟩
-      obtain ⟨j₁, rfl, hj₁⟩ := hB_adj w₁ ((mem_neighborFinset _ _ _).mp hw₁)
-      obtain ⟨j₂, rfl, hj₂⟩ := hB_adj w₂ ((mem_neighborFinset _ _ _).mp hw₂)
-      have : j₁ = j₂ := Fin.ext (by
-        rcases hj₁ with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rcases hj₂ with ⟨h3, h4⟩ | ⟨h3, h4⟩
-        · omega
-        · exact absurd h3 (Nat.not_odd_iff_even.mpr h1)
-        · exact absurd h1 (Nat.not_odd_iff_even.mpr h3)
-        · omega)
-      exact hne (congrArg (fun x : Fin k => (f x).1) this)
-    have hnoniso : (Finset.univ.filter (fun v : Fin N => 1 ≤ R_C.degree v)).card +
-        (if IsPathComp G C ∧ Even C.supp.ncard then 1 else 0) ≤ (compEdgeFinset G C).card := by
-      have he := compEdgeFinset_card_of_path G C ⟨f, hf⟩
-      -- Every non-isolated vertex of `R_C` is `f j` with `1 ≤ j` and (if `Even k`, `j < k - 1`)!
-      have hsub : Finset.univ.filter (fun v : Fin N => 1 ≤ R_C.degree v) ⊆
-          (Finset.univ.filter (fun j : Fin k => 1 ≤ j.val ∧ (Even k → j.val + 1 < k))).image (fun j => (f j).1) := by
-        intro v hv; have hpos := (Finset.mem_filter.mp hv).2
-        rw [← R_C.card_neighborFinset_eq_degree] at hpos
-        obtain ⟨w, hw⟩ := Finset.card_pos.mp hpos
-        obtain ⟨i, hi, ho, h⟩ := (mem_neighborFinset _ _ _).mp hw
-        rcases h with ⟨rfl, _⟩ | ⟨_, rfl⟩
-        · exact Finset.mem_image.mpr ⟨⟨i, by omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-            ⟨by dsimp; rcases ho with ⟨a, rfl⟩; omega, fun _ => by dsimp; omega⟩⟩, rfl⟩
-        · exact Finset.mem_image.mpr ⟨⟨i + 1, hi⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-            ⟨by dsimp; omega, fun hev => by dsimp; rcases ho with ⟨a, rfl⟩; rcases hev with ⟨b, hb⟩; omega⟩⟩, rfl⟩
-      have h1 := le_trans (Finset.card_le_card hsub) Finset.card_image_le
-      by_cases hev : Even k
-      · rw [if_pos ⟨⟨f, hf⟩, hev⟩]
-        have h3 : (Finset.univ.filter (fun j : Fin k => 1 ≤ j.val ∧ (Even k → j.val + 1 < k))).card ≤ k - 2 := by
-          have him : (Finset.univ.filter (fun j : Fin k => 1 ≤ j.val ∧ (Even k → j.val + 1 < k))).image Fin.val ⊆ Finset.Ico 1 (k - 1) := by
-            intro x hx; rcases Finset.mem_image.mp hx with ⟨j, hj, rfl⟩
-            have h := (Finset.mem_filter.mp hj).2; rw [Finset.mem_Ico]; exact ⟨h.1, by have := h.2 hev; omega⟩
-          have hc := Finset.card_le_card him
-          rw [Finset.card_image_of_injective _ Fin.val_injective, Nat.card_Ico] at hc; omega
-        have hk2 : 2 ≤ k := by
-          obtain ⟨v0, hv0⟩ := C.exists_rep
-          have hpos : 1 ≤ k := Set.ncard_pos (Set.toFinite _) |>.mpr ⟨v0, (ConnectedComponent.mem_supp_iff _ _).mpr hv0⟩
-          rcases hev with ⟨m, hm⟩; omega
-        omega
-      · rw [if_neg (fun h => hev h.2)]
-        have h3 : (Finset.univ.filter (fun j : Fin k => 1 ≤ j.val ∧ (Even k → j.val + 1 < k))).card ≤ k - 1 := by
-          have him : (Finset.univ.filter (fun j : Fin k => 1 ≤ j.val ∧ (Even k → j.val + 1 < k))).image Fin.val ⊆ Finset.Ico 1 k := by
-            intro x hx; rcases Finset.mem_image.mp hx with ⟨j, hj, rfl⟩
-            have h := (Finset.mem_filter.mp hj).2; rw [Finset.mem_Ico]; exact ⟨h.1, j.isLt⟩
-          have hc := Finset.card_le_card him
-          rw [Finset.card_image_of_injective _ Fin.val_injective, Nat.card_Ico] at hc; omega
-        omega
-    exact ⟨R_C, hRC_le, hRC_deg, hBC_deg, hnoniso⟩
-  · -- Even cycle `C_k` (`k ≥ 4` even): color `(i, (i+1)%k)` Red iff `Odd i`!
-    have hev : Even k := Nat.not_odd_iff_even.mp (fun h => hnotOddCyc ⟨hCyc, h⟩)
-    obtain ⟨hk3, f, hf⟩ := hCyc
-    let R_C : SimpleGraph (Fin N) :=
-      { Adj := fun u v => ∃ (i : Fin k), Odd i.val ∧
-          ((u = (f i).1 ∧ v = (f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1) ∨
-           (v = (f i).1 ∧ u = (f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1))
-        symm := ⟨fun _ _ ⟨i, ho, h⟩ => ⟨i, ho, h.symm⟩⟩
-        loopless := ⟨fun x ⟨i, _, h⟩ => by
-          rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-          · have := congrArg Fin.val (f.injective (Subtype.ext (h1.symm.trans h2))); simp at this
-            by_cases hi : i.val + 1 < k
-            · rw [Nat.mod_eq_of_lt hi] at this; omega
-            · have hmod : (i.val + 1) % k = 0 := by rw [show i.val + 1 = k by omega, Nat.mod_self]
-              rw [hmod] at this; omega
-          · have := congrArg Fin.val (f.injective (Subtype.ext (h2.symm.trans h1))); simp at this
-            by_cases hi : i.val + 1 < k
-            · rw [Nat.mod_eq_of_lt hi] at this; omega
-            · have hmod : (i.val + 1) % k = 0 := by rw [show i.val + 1 = k by omega, Nat.mod_self]
-              rw [hmod] at this; omega⟩ }
-    have hRC_le : R_C ≤ compSubgraph G {C} := by
-      intro u v ⟨i, _, h⟩
-      have hadj : G.Adj (f i).1 (f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1 := (hf _ _).mpr (Or.inl rfl)
-      rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact ⟨hadj, Finset.mem_singleton.mpr ((ConnectedComponent.mem_supp_iff _ _).mp (f _).2)⟩
-      · exact ⟨hadj.symm, Finset.mem_singleton.mpr ((ConnectedComponent.mem_supp_iff _ _).mp (f _).2)⟩
-    have hRC_deg : ∀ v : Fin N, R_C.degree v ≤ 1 := by
-      intro v; rw [← R_C.card_neighborFinset_eq_degree]; by_contra hgt; push Not at hgt
-      obtain ⟨w₁, hw₁, w₂, hw₂, hne⟩ := Finset.one_lt_card.mp hgt
-      obtain ⟨i₁, hodd₁, h1⟩ := (mem_neighborFinset _ _ _).mp hw₁
-      obtain ⟨i₂, hodd₂, h2⟩ := (mem_neighborFinset _ _ _).mp hw₂
-      have hmod_ev : ∀ i : Fin k, Odd i.val → Even ((i.val + 1) % k) := by
-        intro i ho; rcases hev with ⟨m, hm⟩; rcases ho with ⟨a, ha⟩
-        by_cases hlt : i.val + 1 < k
-        · rw [Nat.mod_eq_of_lt hlt]; exact ⟨a + 1, by omega⟩
-        · rw [show i.val + 1 = k by omega, Nat.mod_self]; exact ⟨0, rfl⟩
-      have heq : i₁ = i₂ := by
-        rcases h1 with ⟨ha, _⟩ | ⟨_, ha⟩ <;> rcases h2 with ⟨hb, _⟩ | ⟨_, hb⟩
-        · exact f.injective (Subtype.ext (ha.symm.trans hb))
-        · have hv := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simp at hv
-          exact absurd (hv ▸ hodd₁) (Nat.not_odd_iff_even.mpr (hmod_ev i₂ hodd₂))
-        · have hv := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simp at hv
-          exact absurd (hv.symm ▸ hodd₂) (Nat.not_odd_iff_even.mpr (hmod_ev i₁ hodd₁))
-        · have hv := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hb))); simp at hv
-          apply Fin.ext
-          by_cases hlt1 : i₁.val + 1 < k <;> by_cases hlt2 : i₂.val + 1 < k
-          · rw [Nat.mod_eq_of_lt hlt1, Nat.mod_eq_of_lt hlt2] at hv; omega
-          · rw [Nat.mod_eq_of_lt hlt1] at hv
-            have hmod : (i₂.val + 1) % k = 0 := by rw [show i₂.val + 1 = k by omega, Nat.mod_self]
-            rw [hmod] at hv; omega
-          · rw [Nat.mod_eq_of_lt hlt2] at hv
-            have hmod : (i₁.val + 1) % k = 0 := by rw [show i₁.val + 1 = k by omega, Nat.mod_self]
-            rw [hmod] at hv; omega
-          · omega
-      subst heq
-      rcases h1 with ⟨ha, hb⟩ | ⟨hb, ha⟩ <;> rcases h2 with ⟨hc, hd⟩ | ⟨hd, hc⟩
-      · exact hne (hb.trans hd.symm)
-      · have hv := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hc))); simp at hv
-        exact absurd (hv ▸ hodd₁) (Nat.not_odd_iff_even.mpr (hmod_ev i₁ hodd₁))
-      · have hv := congrArg Fin.val (f.injective (Subtype.ext (ha.symm.trans hc))); simp at hv
-        exact absurd hodd₁ (Nat.not_odd_iff_even.mpr (hv ▸ hmod_ev i₁ hodd₁))
-      · exact hne (hb.trans hd.symm)
-    have hBC_deg : ∀ v : Fin N, (compSubgraph G {C} \ R_C).degree v ≤ 1 := by
-      intro v
-      by_cases hvC : v ∈ C.supp
-      · let i := f.symm ⟨v, hvC⟩
-        have hvi : (f i).1 = v := congrArg Subtype.val (f.apply_symm_apply ⟨v, hvC⟩)
-        have hR1 : 1 ≤ R_C.degree v := by
-          rw [← R_C.card_neighborFinset_eq_degree]
-          by_cases ho : Odd i.val
-          · exact Finset.card_pos.mpr ⟨(f ⟨(i.val + 1) % k, Nat.mod_lt _ (by omega)⟩).1,
-              (mem_neighborFinset _ _ _).mpr ⟨i, ho, Or.inl ⟨hvi.symm, rfl⟩⟩⟩
-          · let j : Fin k := ⟨(i.val + k - 1) % k, Nat.mod_lt _ (by omega)⟩
-            have hj_odd : Odd j.val := by
-              rcases Nat.not_odd_iff_even.mp ho with ⟨a, ha⟩; rcases hev with ⟨m, hm⟩
-              by_cases hi0 : i.val = 0
-              · dsimp [j]; rw [hi0, zero_add, Nat.mod_eq_of_lt (by omega)]; exact ⟨m - 1, by omega⟩
-              · dsimp [j]; have : i.val + k - 1 = (i.val - 1) + k := by omega
-                rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]; exact ⟨a - 1, by omega⟩
-            have hj_next : (j.val + 1) % k = i.val := by
-              dsimp [j]; rw [Nat.mod_add_mod]; have : i.val + k - 1 + 1 = i.val + k := by omega
-              rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt i.isLt]
-            exact Finset.card_pos.mpr ⟨(f j).1, (mem_neighborFinset _ _ _).mpr
-              ⟨j, hj_odd, Or.inr ⟨rfl, by rw [← hvi]; congr 1; exact congrArg f (Fin.ext hj_next.symm)⟩⟩⟩
-        have hG2 : G.degree v = 2 := cycle_comp_deg_two G C ⟨hk3, f, hf⟩ v hvC
-        have hdisj : Disjoint ((compSubgraph G {C} \ R_C).neighborFinset v) (R_C.neighborFinset v) := by
-          rw [Finset.disjoint_left]; intro w h1 h2; exact ((mem_neighborFinset _ _ _).mp h1).2 ((mem_neighborFinset _ _ _).mp h2)
-        have hsub : (compSubgraph G {C} \ R_C).neighborFinset v ∪ R_C.neighborFinset v ⊆ G.neighborFinset v := by
-          intro w hw; rw [mem_neighborFinset]
-          rcases Finset.mem_union.mp hw with h1 | h2
-          · exact ((mem_neighborFinset _ _ _).mp h1).1.1
-          · exact (hRC_le ((mem_neighborFinset _ _ _).mp h2)).1
-        have hcard := Finset.card_le_card hsub
-        rw [Finset.card_union_of_disjoint hdisj, (compSubgraph G {C} \ R_C).card_neighborFinset_eq_degree,
-            R_C.card_neighborFinset_eq_degree, G.card_neighborFinset_eq_degree, hG2] at hcard
-        omega
-      · have h0 : (compSubgraph G {C} \ R_C).degree v = 0 := by
-          rw [← (compSubgraph G {C} \ R_C).card_neighborFinset_eq_degree, Finset.card_eq_zero]
-          ext w; simp only [mem_neighborFinset, Finset.notMem_empty, iff_false]
-          exact fun h => hvC ((ConnectedComponent.mem_supp_iff _ _).mpr (Finset.mem_singleton.mp h.1.2))
-        omega
-    have hnoniso : (Finset.univ.filter (fun v : Fin N => 1 ≤ R_C.degree v)).card +
-        (if IsPathComp G C ∧ Even C.supp.ncard then 1 else 0) ≤ (compEdgeFinset G C).card := by
-      rw [if_neg (fun h => not_path_and_cycle G C h.1 ⟨hk3, f, hf⟩), add_zero,
-          compEdgeFinset_card_of_cycle G C ⟨hk3, f, hf⟩]
-      have hsub : Finset.univ.filter (fun v : Fin N => 1 ≤ R_C.degree v) ⊆ C.supp.toFinset := by
-        intro v hv; have hpos := (Finset.mem_filter.mp hv).2
-        rw [← R_C.card_neighborFinset_eq_degree] at hpos
-        obtain ⟨w, hw⟩ := Finset.card_pos.mp hpos
-        exact Set.mem_toFinset.mpr ((ConnectedComponent.mem_supp_iff _ _).mpr
-          (Finset.mem_singleton.mp (hRC_le ((mem_neighborFinset _ _ _).mp hw)).2))
-      have h1 := Finset.card_le_card hsub
-      rwa [← Set.ncard_eq_toFinset_card'] at h1
-    refine ⟨R_C, hRC_le, fun v => by convert hRC_deg v, fun v => by convert hBC_deg v, by convert hnoniso⟩
+  let H := compSubgraph G {C}
+  let oddCycles := Finset.univ.filter (IsOddDRegComp G 2)
+  have outside : H ≤ compSubgraph G (Finset.univ \ oddCycles) := by
+    intro x y h
+    have hx := Finset.mem_singleton.mp h.2
+    exact ⟨h.1, Finset.mem_sdiff.mpr ⟨Finset.mem_univ _, fun hm =>
+      hnotOddCyc ((isOddDRegComp_two_iff G hdeg C).mp (hx ▸ (Finset.mem_filter.mp hm).2))⟩⟩
+  obtain ⟨R, hR, red, blue⟩ := hasABColoring_mono outside (coloring_outside_odd_cycles G hdeg)
+  have small : ∃ M : SimpleGraph (Fin N), M ≤ H ∧ (∀ [DecidableRel M.Adj] (v : Fin N), M.degree v ≤ 1) ∧
+      (∀ [DecidableRel (H \ M).Adj] (v : Fin N), (H \ M).degree v ≤ 1) ∧ 2 * M.edgeSet.ncard ≤ H.edgeSet.ncard := by
+    have partition := edgeSet_ncard_add_sdiff hR
+    by_cases fewer : R.edgeSet.ncard ≤ (H \ R).edgeSet.ncard
+    · exact ⟨R, hR, @red, @blue, by omega⟩
+    · refine ⟨H \ R, sdiff_le, @blue, ?_, by omega⟩
+      rw [sdiff_sdiff_eq_self hR]
+      exact @red
+  obtain ⟨M, sub, hred, hblue, budget⟩ := small
+  refine ⟨M, sub, hred, hblue, ?_⟩
+  have support : (Finset.univ.filter (fun v => 1 ≤ M.degree v)).card ≤ 2 * M.edgeSet.ncard := by
+    rw [Finset.card_filter, ← M.coe_edgeFinset, Set.ncard_coe_finset, ← M.sum_degrees_eq_twice_card_edges]
+    exact Finset.sum_le_sum (fun v _ => by split <;> omega)
+  have size : H.edgeSet.ncard = (compEdgeFinset G C).card := by simp [H, compSubgraph_edgeSet_ncard]
+  split
+  · rename_i path
+    obtain ⟨v, hv⟩ := C.exists_rep
+    have positive := (Set.ncard_pos (Set.toFinite _)).mpr ⟨v, (ConnectedComponent.mem_supp_iff _ _).mpr hv⟩
+    obtain ⟨k, hk⟩ := path.2
+    have edges := compEdgeFinset_card_of_path G C path.1
+    omega
+  · omega
 
 /-- **Bound 2 ($P_5$-Blue Alternating Coloring Bound)**:
 For any `Δ(G) ≤ 2` graph arrowing `F(s, n)` vs `F(t, m)` (`n 0 = m 0 = 2`),

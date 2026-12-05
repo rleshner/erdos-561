@@ -1222,113 +1222,41 @@ private lemma comp_budget_accounting {N : ℕ} (G : SimpleGraph (Fin N)) (D b : 
     intro C hC; rw [hbc_decomp C hC]; omega
   exact ⟨hbud, hge1, hge2, hmid, hsing, hmono⟩
 
-/-- **Universal Surplus-Domination Theorem (`D = 4, b = 0, d₀ ≥ 2`)**:
-For `D = 4`, connected `4`-regular `K` of odd order `2 * w + 1`, and `d₀ = K.card - 2 * matchingNum (inducedOn G K) ≥ 2`:
-`w - domNumOn G K ≥ (5 * d₀) / 2`! -/
-theorem usd_D4_b0_ge2 {N : ℕ} (G : SimpleGraph (Fin N)) (K : Finset (Fin N)) (w : ℕ)
-    (hKcard : K.card = 2 * w + 1) (hconn : IsConnOn G K)
-    (hdeg : ∀ v ∈ K, degIn G K v = 4)
-    (hd0 : 2 ≤ K.card - 2 * matchingNum (inducedOn G K)) :
-    (5 * (K.card - 2 * matchingNum (inducedOn G K))) / 2 ≤ w - domNumOn G K := by
-  have hdeg_le : ∀ v ∈ K, degIn G K v ≤ 4 := fun v hv => le_of_eq (hdeg v hv)
-  have hb0 : ∑ v ∈ K, (4 - degIn G K v) = 0 :=
-    Finset.sum_eq_zero (fun v hv => by rw [hdeg v hv]; rfl)
-  have hno_iso : ∀ v ∈ K, ∃ u ∈ K, G.Adj v u := fun v hv => by
-    have hpos : 0 < degIn G K v := by rw [hdeg v hv]; omega
-    obtain ⟨u, hu⟩ := Finset.card_pos.mp hpos
-    exact ⟨u, (Finset.mem_filter.mp hu).1, (Finset.mem_filter.mp hu).2⟩
-  have hEmpty : (∅ : Finset (Fin N)) ⊆ K := Finset.empty_subset _
-  have hKdiff : K \ ∅ = K := Finset.sdiff_empty
-  obtain ⟨S, hS_sub, hCs_mem, hCs_disj, hCs_union, hCs_closed, _, hodd_eq, h2nu⟩ :=
-    exists_tutte_barrier_on G K ∅ hEmpty
-  rw [hKdiff] at hS_sub hodd_eq h2nu
-  set d₀ := K.card - 2 * matchingNum (inducedOn G K)
-  set T := S ∪ ∅
-  have hT_eq : T = S := Finset.union_empty S
-  set Cs := compsOf G (K \ T)
-  set Cs_odd := Cs.filter (fun C => Odd C.card)
-  set Cs_low := Cs_odd.filter (fun C => ∑ v ∈ C, (4 - degIn G C v) ≤ 3)
-  have hTne : T.Nonempty := by
-    by_contra hTe
-    rw [Finset.not_nonempty_iff_eq_empty] at hTe
-    have hS0 : S.card = 0 := by rw [← hT_eq, hTe]; rfl
-    have hm2 : 2 ≤ Cs_odd.card := by omega
-    obtain ⟨C₁, hC₁, C₂, hC₂, hne⟩ := Finset.one_lt_card.mp (by omega : 1 < Cs_odd.card)
-    have hC₁_Cs := (Finset.mem_filter.mp hC₁).1
-    have hC₂_Cs := (Finset.mem_filter.mp hC₂).1
-    have hCKT : K \ T = K := by rw [hTe]; exact Finset.sdiff_empty
-    have hC₁_K : C₁ ⊆ K := by rw [← hCKT]; exact (hCs_mem C₁ hC₁_Cs).2
-    have hC₂_disj : Disjoint C₁ C₂ := hCs_disj hC₁_Cs hC₂_Cs hne
-    have hKC₁_ne : (K \ C₁).Nonempty := by
-      obtain ⟨v, hv⟩ := (hCs_mem C₂ hC₂_Cs).1
-      exact ⟨v, Finset.mem_sdiff.mpr ⟨hCKT ▸ (hCs_mem C₂ hC₂_Cs).2 hv, Finset.disjoint_right.mp hC₂_disj hv⟩⟩
-    obtain ⟨u, huC₁, v, hvKC₁, hadj⟩ := hconn C₁ (K \ C₁) (Finset.union_sdiff_of_subset hC₁_K)
-      Finset.disjoint_sdiff (hCs_mem C₁ hC₁_Cs).1 hKC₁_ne
-    have hvC₁ := hCs_closed C₁ hC₁_Cs u huC₁ v (hCKT.symm ▸ (Finset.mem_sdiff.mp hvKC₁).1) hadj
-    exact (Finset.mem_sdiff.mp hvKC₁).2 hvC₁
-  have hacc := comp_budget_accounting G 4 0 (by omega) K ∅ T (Finset.empty_subset _)
-    (by rw [hT_eq]; exact hS_sub) hconn hdeg_le hb0 (fun _ h => by simp at h)
-    Cs hCs_mem hCs_disj hCs_union hCs_closed
-  -- Count 2 * m_low + 4 * m_hi ≤ 4 * T.card
-  have hsum_odd_le : ∑ C ∈ Cs_odd, ∑ v ∈ C, (4 - degIn G C v) ≤ 4 * T.card := by
-    have h1 : ∑ C ∈ Cs_odd, ∑ v ∈ C, (4 - degIn G C v) ≤ ∑ C ∈ Cs, ∑ v ∈ C, (4 - degIn G C v) :=
-      Finset.sum_le_sum_of_subset (f := fun C => ∑ v ∈ C, (4 - degIn G C v))
-        (Finset.filter_subset (fun C => Odd C.card) Cs)
-    have h2 := hacc.1; simp at h2; omega
-  have hlow_hi : 2 * Cs_low.card + 4 * (Cs_odd \ Cs_low).card ≤ 4 * T.card := by
-    have hpart : ∑ C ∈ Cs_odd, ∑ v ∈ C, (4 - degIn G C v) =
-        ∑ C ∈ Cs_low, ∑ v ∈ C, (4 - degIn G C v) + ∑ C ∈ Cs_odd \ Cs_low, ∑ v ∈ C, (4 - degIn G C v) := by
-      rw [← Finset.sum_union Finset.disjoint_sdiff, Finset.union_sdiff_of_subset (Finset.filter_subset _ _)]
-    have hL : 2 * Cs_low.card ≤ ∑ C ∈ Cs_low, ∑ v ∈ C, (4 - degIn G C v) := by
-      calc 2 * Cs_low.card = ∑ _C ∈ Cs_low, 2 := by rw [Finset.sum_const, smul_eq_mul, mul_comm]
-        _ ≤ ∑ C ∈ Cs_low, ∑ v ∈ C, (4 - degIn G C v) := Finset.sum_le_sum (fun C hC =>
-            hacc.2.2.1 C (Finset.mem_filter.mp (Finset.mem_filter.mp hC).1).1 hTne (by decide)
-              (Finset.mem_filter.mp (Finset.mem_filter.mp hC).1).2)
-    have hH : 4 * (Cs_odd \ Cs_low).card ≤ ∑ C ∈ Cs_odd \ Cs_low, ∑ v ∈ C, (4 - degIn G C v) := by
-      calc 4 * (Cs_odd \ Cs_low).card = ∑ _C ∈ Cs_odd \ Cs_low, 4 := by rw [Finset.sum_const, smul_eq_mul, mul_comm]
-        _ ≤ ∑ C ∈ Cs_odd \ Cs_low, ∑ v ∈ C, (4 - degIn G C v) := Finset.sum_le_sum (fun C hC => by
-            have hnot := (Finset.mem_sdiff.mp hC).2
-            have hmem := (Finset.mem_sdiff.mp hC).1
-            simp only [Cs_low, Finset.mem_filter, hmem, true_and] at hnot; omega)
-    omega
-  have hcard_split : Cs_low.card + (Cs_odd \ Cs_low).card = Cs_odd.card := by
-    rw [← Finset.card_union_of_disjoint Finset.disjoint_sdiff, Finset.union_sdiff_of_subset (Finset.filter_subset _ _)]
-  have hlow_ge : 2 * d₀ ≤ Cs_low.card := by
-    have : T.card = S.card := by rw [hT_eq]
-    omega
-  -- Every C ∈ Cs_low satisfies small_comp_domination with s_dom = 1!
-  have hlow_dom : ∀ C ∈ Cs_low, 2 * domNumOn G C + 2 * 1 + 1 ≤ C.card := by
-    intro C hC
-    have hCodd_mem := (Finset.mem_filter.mp hC).1
-    have hC_Cs := (Finset.mem_filter.mp hCodd_mem).1
-    have hCodd := (Finset.mem_filter.mp hCodd_mem).2
-    have hbC : ∑ v ∈ C, (4 - degIn G C v) ≤ 3 := (Finset.mem_filter.mp hC).2
-    have hdegC : ∀ v ∈ C, degIn G C v ≤ 4 := fun v hv => by
-      have hsub : nbrIn G C v ⊆ nbrIn G K v := fun w hw => by
-        simp only [nbrIn, Finset.mem_filter] at hw ⊢
-        exact ⟨Finset.sdiff_subset ((hCs_mem C hC_Cs).2 hw.1), hw.2⟩
-      exact le_trans (Finset.card_le_card hsub) (hdeg_le v (Finset.sdiff_subset ((hCs_mem C hC_Cs).2 hv)))
-    have hCge5 : 5 ≤ C.card := card_ge_succ_of_deficit_lt G 4 C (hCs_mem C hC_Cs).1 hdegC (by omega)
-    rcases hCodd with ⟨wC, hwC⟩
-    have hdom := small_comp_domination (D := 4) (w := wC) (by omega) G C hwC (by omega) hdegC hbC
-    omega
-  have hQ := dom_from_partition G K T (by rw [hT_eq]; exact hS_sub) hno_iso Cs hCs_mem hCs_disj hCs_union
-    hCs_closed 1 Cs_low (Finset.filter_subset _ _) hlow_dom 0 (Or.inl rfl)
-  change 2 * domNumOn G K + Cs_odd.card + 2 * 1 * Cs_low.card + 2 * 0 ≤ K.card + T.card at hQ
-  change Cs_odd.card = S.card + d₀ at hodd_eq
-  have hTcard : T.card = S.card := by rw [hT_eq]
+/-- A cut that leaves two nonempty closed parts in a connected graph deletes a vertex. -/
+private lemma cut_nonempty_of_two_parts {N : ℕ} {G : SimpleGraph (Fin N)} {K T : Finset (Fin N)}
+    {Cs : Finset (Finset (Fin N))} (conn : IsConnOn G K)
+    (mem : ∀ C ∈ Cs, C.Nonempty ∧ C ⊆ K \ T) (disj : (Cs : Set (Finset (Fin N))).PairwiseDisjoint id)
+    (closed : ∀ C ∈ Cs, ∀ x ∈ C, ∀ y ∈ K \ T, G.Adj x y → y ∈ C)
+    (many : 1 < Cs.card) : T.Nonempty := by
+  by_contra! empty
+  subst T
+  simp only [Finset.sdiff_empty] at mem closed
+  obtain ⟨A, ha, B, hb, ne⟩ := Finset.one_lt_card.mp many
+  obtain ⟨v, hv⟩ := (mem B hb).1
+  have outside : (K \ A).Nonempty :=
+    ⟨v, Finset.mem_sdiff.mpr ⟨(mem B hb).2 hv, Finset.disjoint_right.mp (disj ha hb ne) hv⟩⟩
+  obtain ⟨x, hx, y, hy, adj⟩ := conn A (K \ A) (Finset.union_sdiff_of_subset (mem A ha).2)
+    Finset.disjoint_sdiff (mem A ha).1 outside
+  exact (Finset.mem_sdiff.mp hy).2 (closed A ha x hx y (Finset.mem_sdiff.mp hy).1 adj)
+
+private lemma low_component_domination {N D : ℕ} {G : SimpleGraph (Fin N)} {C K : Finset (Fin N)}
+    (degree : 4 ≤ D) (sub : C ⊆ K) (odd : Odd C.card) (hdeg : ∀ v ∈ K, degIn G K v ≤ D)
+    (low : ∑ v ∈ C, (D - degIn G C v) ≤ D - 1) :
+    2 * domNumOn G C + 2 * ((D - 2) / 2) + 1 ≤ C.card := by
+  obtain ⟨w, size⟩ := odd
+  have degC (v : Fin N) (hv : v ∈ C) : degIn G C v ≤ D :=
+    (Finset.card_le_card (Finset.filter_subset_filter (G.Adj v) sub)).trans (hdeg v (sub hv))
+  have large := card_ge_succ_of_deficit_lt G D C (Finset.card_pos.mp (by omega)) degC (by omega)
+  have dom := small_comp_domination degree G C size large degC low
   omega
 
-/-- **Universal Surplus-Domination Theorem (`D = 4`, ALL `b ≤ 3`)**:
-For `D = 4`, connected `K` of odd order `2 * w + 1` with `∀ v ∈ K, degIn G K v ≤ 4`,
-`b := ∑ v ∈ K, (4 - degIn G K v) ≤ 3`, and `R_bdry ⊆ K` (`∀ v ∈ R_bdry, degIn G K v < 4`):
-`d₀ ≤ w - domNumOn G K` where `d₀ = (K \ R_bdry).card - 2 * matchingNum (inducedOn G (K \ R_bdry))`! -/
-theorem usd_D4 {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (w b : ℕ)
+private theorem usd_D4_bounds {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (w b : ℕ)
     (hKcard : K.card = 2 * w + 1) (hconn : IsConnOn G K)
     (hdeg : ∀ v ∈ K, degIn G K v ≤ 4)
     (hb_eq : ∑ v ∈ K, (4 - degIn G K v) = b) (hb_le : b ≤ 3)
     (hRK : R_bdry ⊆ K) (hR_lt : ∀ v ∈ R_bdry, degIn G K v < 4) :
-    (K \ R_bdry).card - 2 * matchingNum (inducedOn G (K \ R_bdry)) ≤ w - domNumOn G K := by
+    let d := (K \ R_bdry).card - 2 * matchingNum (inducedOn G (K \ R_bdry))
+    d ≤ w - domNumOn G K ∧ (b = 0 → 2 ≤ d → 5 * d / 2 ≤ w - domNumOn G K) := by
   have hb_par : Even (4 * K.card - b) := by rw [← hb_eq]; exact (deficit_parity G 4 K hdeg).1
   have hb_even : b = 0 ∨ b = 2 := by
     have hle : b ≤ 4 * K.card := by rw [← hb_eq]; exact (deficit_parity G 4 K hdeg).2
@@ -1338,6 +1266,7 @@ theorem usd_D4 {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (
     have := small_comp_domination (D := 4) (w := w) (by omega) G K hKcard hKge5 hdeg (by omega)
     omega
   set d₀ := (K \ R_bdry).card - 2 * matchingNum (inducedOn G (K \ R_bdry))
+  change d₀ ≤ _ ∧ (_ → 2 ≤ d₀ → 5 * d₀ / 2 ≤ _)
   by_cases hd1 : d₀ ≤ 1
   · omega
   have hno_iso : ∀ v ∈ K, ∃ u ∈ K, G.Adj v u := fun v hv => by
@@ -1356,24 +1285,9 @@ theorem usd_D4 {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (
   set Cs_odd := Cs.filter (fun C => Odd C.card)
   set Cs_low := Cs_odd.filter (fun C => ∑ v ∈ C, (4 - degIn G C v) ≤ 3)
   have hTne : T.Nonempty := by
-    by_contra hTe
-    rw [Finset.not_nonempty_iff_eq_empty] at hTe
-    have hT0 : T.card = 0 := by rw [hTe]; exact Finset.card_empty
-    have hS0 : S.card = 0 := by omega
-    have hm2 : 2 ≤ Cs_odd.card := by omega
-    obtain ⟨C₁, hC₁, C₂, hC₂, hne⟩ := Finset.one_lt_card.mp (by omega : 1 < Cs_odd.card)
-    have hC₁_Cs := (Finset.mem_filter.mp hC₁).1
-    have hC₂_Cs := (Finset.mem_filter.mp hC₂).1
-    have hCKT : K \ T = K := by rw [hTe]; exact Finset.sdiff_empty
-    have hC₁_K : C₁ ⊆ K := by rw [← hCKT]; exact (hCs_mem C₁ hC₁_Cs).2
-    have hC₂_disj : Disjoint C₁ C₂ := hCs_disj hC₁_Cs hC₂_Cs hne
-    have hKC₁_ne : (K \ C₁).Nonempty := by
-      obtain ⟨v, hv⟩ := (hCs_mem C₂ hC₂_Cs).1
-      exact ⟨v, Finset.mem_sdiff.mpr ⟨hCKT ▸ (hCs_mem C₂ hC₂_Cs).2 hv, Finset.disjoint_right.mp hC₂_disj hv⟩⟩
-    obtain ⟨u, huC₁, v, hvKC₁, hadj⟩ := hconn C₁ (K \ C₁) (Finset.union_sdiff_of_subset hC₁_K)
-      Finset.disjoint_sdiff (hCs_mem C₁ hC₁_Cs).1 hKC₁_ne
-    have hvC₁ := hCs_closed C₁ hC₁_Cs u huC₁ v (hCKT.symm ▸ (Finset.mem_sdiff.mp hvKC₁).1) hadj
-    exact (Finset.mem_sdiff.mp hvKC₁).2 hvC₁
+    apply cut_nonempty_of_two_parts hconn hCs_mem hCs_disj hCs_closed
+    have le : Cs_odd.card ≤ Cs.card := Finset.card_filter_le _ _
+    omega
   have hacc := comp_budget_accounting G 4 b (by omega) K R_bdry T Finset.subset_union_right
     hTK hconn hdeg hb_eq hR_lt Cs hCs_mem hCs_disj hCs_union hCs_closed
   have hsum_odd_le : (∑ C ∈ Cs_odd, ∑ v ∈ C, (4 - degIn G C v)) + 2 * R_bdry.card ≤ 4 * T.card + b := by
@@ -1401,19 +1315,9 @@ theorem usd_D4 {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (
     rw [← Finset.card_union_of_disjoint Finset.disjoint_sdiff, Finset.union_sdiff_of_subset (Finset.filter_subset _ _)]
   have hlow_dom : ∀ C ∈ Cs_low, 2 * domNumOn G C + 2 * 1 + 1 ≤ C.card := by
     intro C hC
-    have hCodd_mem := (Finset.mem_filter.mp hC).1
-    have hC_Cs := (Finset.mem_filter.mp hCodd_mem).1
-    have hCodd := (Finset.mem_filter.mp hCodd_mem).2
-    have hbC : ∑ v ∈ C, (4 - degIn G C v) ≤ 3 := (Finset.mem_filter.mp hC).2
-    have hdegC : ∀ v ∈ C, degIn G C v ≤ 4 := fun v hv => by
-      have hsub : nbrIn G C v ⊆ nbrIn G K v := fun w hw => by
-        simp only [nbrIn, Finset.mem_filter] at hw ⊢
-        exact ⟨Finset.sdiff_subset ((hCs_mem C hC_Cs).2 hw.1), hw.2⟩
-      exact le_trans (Finset.card_le_card hsub) (hdeg v (Finset.sdiff_subset ((hCs_mem C hC_Cs).2 hv)))
-    have hCge5 : 5 ≤ C.card := card_ge_succ_of_deficit_lt G 4 C (hCs_mem C hC_Cs).1 hdegC (by omega)
-    rcases hCodd with ⟨wC, hwC⟩
-    have hdom := small_comp_domination (D := 4) (w := wC) (by omega) G C hwC (by omega) hdegC hbC
-    omega
+    obtain ⟨hodd, low⟩ := Finset.mem_filter.mp hC
+    obtain ⟨mem, odd⟩ := Finset.mem_filter.mp hodd
+    exact low_component_domination (by decide : 4 ≤ 4) ((hCs_mem C mem).2.trans Finset.sdiff_subset) odd hdeg low
   have hQ := dom_from_partition G K T hTK hno_iso Cs hCs_mem hCs_disj hCs_union
     hCs_closed 1 Cs_low (Finset.filter_subset _ _) hlow_dom 0 (Or.inl rfl)
   change 2 * domNumOn G K + Cs_odd.card + 2 * 1 * Cs_low.card + 2 * 0 ≤ K.card + T.card at hQ
@@ -1428,6 +1332,32 @@ theorem usd_D4 {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (
     rw [Finset.card_sdiff_of_subset hRK, hKcard]
   have hpar_d0 : (d₀ + R_bdry.card) % 2 = 1 := by omega
   rcases hb_even with rfl | rfl <;> omega
+
+/-- **Universal Surplus-Domination Theorem (`D = 4, b = 0, d₀ ≥ 2`)**:
+For `D = 4`, connected `4`-regular `K` of odd order `2 * w + 1`, and `d₀ = K.card - 2 * matchingNum (inducedOn G K) ≥ 2`:
+`w - domNumOn G K ≥ (5 * d₀) / 2`! -/
+theorem usd_D4_b0_ge2 {N : ℕ} (G : SimpleGraph (Fin N)) (K : Finset (Fin N)) (w : ℕ)
+    (hKcard : K.card = 2 * w + 1) (hconn : IsConnOn G K)
+    (hdeg : ∀ v ∈ K, degIn G K v = 4)
+    (hd0 : 2 ≤ K.card - 2 * matchingNum (inducedOn G K)) :
+    (5 * (K.card - 2 * matchingNum (inducedOn G K))) / 2 ≤ w - domNumOn G K := by
+  have hb : ∑ v ∈ K, (4 - degIn G K v) = 0 :=
+    Finset.sum_eq_zero fun v hv => by simp [hdeg v hv]
+  have bounds := usd_D4_bounds G K ∅ w 0 hKcard hconn (fun v hv => (hdeg v hv).le) hb
+    (by decide) (Finset.empty_subset _) (by simp)
+  simpa only [Finset.sdiff_empty] using bounds.2 rfl (by simpa only [Finset.sdiff_empty] using hd0)
+
+/-- **Universal Surplus-Domination Theorem (`D = 4`, ALL `b ≤ 3`)**:
+For `D = 4`, connected `K` of odd order `2 * w + 1` with `∀ v ∈ K, degIn G K v ≤ 4`,
+`b := ∑ v ∈ K, (4 - degIn G K v) ≤ 3`, and `R_bdry ⊆ K` (`∀ v ∈ R_bdry, degIn G K v < 4`):
+`d₀ ≤ w - domNumOn G K` where `d₀ = (K \ R_bdry).card - 2 * matchingNum (inducedOn G (K \ R_bdry))`! -/
+theorem usd_D4 {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin N)) (w b : ℕ)
+    (hKcard : K.card = 2 * w + 1) (hconn : IsConnOn G K)
+    (hdeg : ∀ v ∈ K, degIn G K v ≤ 4)
+    (hb_eq : ∑ v ∈ K, (4 - degIn G K v) = b) (hb_le : b ≤ 3)
+    (hRK : R_bdry ⊆ K) (hR_lt : ∀ v ∈ R_bdry, degIn G K v < 4) :
+    (K \ R_bdry).card - 2 * matchingNum (inducedOn G (K \ R_bdry)) ≤ w - domNumOn G K :=
+  (usd_D4_bounds G K R_bdry w b hKcard hconn hdeg hb_eq hb_le hRK hR_lt).1
 
 set_option maxHeartbeats 800000 in
 /-- **Universal Surplus-Domination Theorem (ALL `D ≥ 4` to `∞`)**:
@@ -1494,42 +1424,17 @@ theorem usd_general {N : ℕ} (G : SimpleGraph (Fin N)) (K R_bdry : Finset (Fin 
   set Cs_low := Cs_odd.filter (fun C => ∑ v ∈ C, (D - degIn G C v) ≤ D - 1)
   set Cs_hi := Cs_odd \ Cs_low
   have hTne : T.Nonempty := by
-    by_contra hTe
-    rw [Finset.not_nonempty_iff_eq_empty] at hTe
-    have hT0 : T.card = 0 := by rw [hTe]; exact Finset.card_empty
-    have hS0 : S.card = 0 := by omega
-    have hm2 : 2 ≤ Cs_odd.card := by omega
-    obtain ⟨C₁, hC₁, C₂, hC₂, hne⟩ := Finset.one_lt_card.mp (by omega : 1 < Cs_odd.card)
-    have hC₁_Cs := (Finset.mem_filter.mp hC₁).1
-    have hC₂_Cs := (Finset.mem_filter.mp hC₂).1
-    have hCKT : K \ T = K := by rw [hTe]; exact Finset.sdiff_empty
-    have hC₁_K : C₁ ⊆ K := by rw [← hCKT]; exact (hCs_mem C₁ hC₁_Cs).2
-    have hC₂_disj : Disjoint C₁ C₂ := hCs_disj hC₁_Cs hC₂_Cs hne
-    have hKC₁_ne : (K \ C₁).Nonempty := by
-      obtain ⟨v, hv⟩ := (hCs_mem C₂ hC₂_Cs).1
-      exact ⟨v, Finset.mem_sdiff.mpr ⟨hCKT ▸ (hCs_mem C₂ hC₂_Cs).2 hv, Finset.disjoint_right.mp hC₂_disj hv⟩⟩
-    obtain ⟨u, huC₁, v, hvKC₁, hadj⟩ := hconn C₁ (K \ C₁) (Finset.union_sdiff_of_subset hC₁_K)
-      Finset.disjoint_sdiff (hCs_mem C₁ hC₁_Cs).1 hKC₁_ne
-    have hvC₁ := hCs_closed C₁ hC₁_Cs u huC₁ v (hCKT.symm ▸ (Finset.mem_sdiff.mp hvKC₁).1) hadj
-    exact (Finset.mem_sdiff.mp hvKC₁).2 hvC₁
+    apply cut_nonempty_of_two_parts hconn hCs_mem hCs_disj hCs_closed
+    have le : Cs_odd.card ≤ Cs.card := Finset.card_filter_le _ _
+    omega
   have hacc := comp_budget_accounting G D b hD K R_bdry T Finset.subset_union_right
     hTK hconn hdeg hb_eq hR_lt Cs hCs_mem hCs_disj hCs_union hCs_closed
   -- Every C ∈ Cs_low satisfies small_comp_domination with s_dom = (D - 2) / 2!
   have hlow_dom : ∀ C ∈ Cs_low, 2 * domNumOn G C + 2 * s_dom + 1 ≤ C.card := by
     intro C hC
-    have hCodd_mem := (Finset.mem_filter.mp hC).1
-    have hC_Cs := (Finset.mem_filter.mp hCodd_mem).1
-    have hCodd := (Finset.mem_filter.mp hCodd_mem).2
-    have hbC : ∑ v ∈ C, (D - degIn G C v) ≤ D - 1 := (Finset.mem_filter.mp hC).2
-    have hdegC : ∀ v ∈ C, degIn G C v ≤ D := fun v hv => by
-      have hsub : nbrIn G C v ⊆ nbrIn G K v := fun w hw => by
-        simp only [nbrIn, Finset.mem_filter] at hw ⊢
-        exact ⟨Finset.sdiff_subset ((hCs_mem C hC_Cs).2 hw.1), hw.2⟩
-      exact le_trans (Finset.card_le_card hsub) (hdeg v (Finset.sdiff_subset ((hCs_mem C hC_Cs).2 hv)))
-    have hCge : D + 1 ≤ C.card := card_ge_succ_of_deficit_lt G D C (hCs_mem C hC_Cs).1 hdegC (by omega)
-    rcases hCodd with ⟨wC, hwC⟩
-    have hdom := small_comp_domination hD G C hwC hCge hdegC hbC
-    omega
+    obtain ⟨hodd, low⟩ := Finset.mem_filter.mp hC
+    obtain ⟨mem, odd⟩ := Finset.mem_filter.mp hodd
+    exact low_component_domination hD ((hCs_mem C mem).2.trans Finset.sdiff_subset) odd hdeg low
   -- Base Q bound (extra = 0):
   have hQ0 := dom_from_partition G K T hTK hno_iso Cs hCs_mem hCs_disj hCs_union
     hCs_closed s_dom Cs_low (Finset.filter_subset _ _) hlow_dom 0 (Or.inl rfl)

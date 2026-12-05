@@ -21,8 +21,8 @@ Erdős Problem #561:
    Deleting a vertex `v` of degree `≥ ℓ₂(F)` sends `F ↦ F'` with `ℓ_k(F') = ℓ_{k+1}(F)`
    identically, giving `ℓ₂(F) + targetLFam F' = targetLFam F` and `targetLFam F' < targetLFam F`.
 4. **Step 2 — Simultaneous Matching-Drop (`step2_largeMatching`)**:
-   Deleting a matching `M` of size `L_len(F)` sends `F ↦ F↓` with `ℓ_k(F↓) ≥ ℓ_k(F) - 1`
-   identically, giving `L_len(F) + targetLFam F↓ ≥ targetLFam F` and `targetLFam F↓ < targetLFam F`.
+   Deleting a matching `M` of size `L_len(F)` subtracts one from every positive row, so
+   `targetLFam F↓ + lenFam F = targetLFam F`. The target strictly decreases for nonempty families.
 5. **Base Cases (`base_ell2_le_two`)**:
    Handles `F = ∅` and `ℓ₂(F) ≤ 2` unconditionally.
 -/
@@ -71,99 +71,161 @@ lemma isValidSeq_tail {a : List ℕ} (ha : IsValidSeq a) (h2 : 2 ≤ a.length) :
 def dropSeq (a : List ℕ) : List ℕ :=
   a.filterMap (fun x => if 2 ≤ x then some (x - 1) else none)
 
-lemma dropSeq_pairwise {a : List ℕ} (h : a.Pairwise (· ≥ ·)) :
-    (dropSeq a).Pairwise (· ≥ ·) := by
-  induction a with
-  | nil => simp [dropSeq]
-  | cons x xs ih =>
-    rcases List.pairwise_cons.mp h with ⟨hx, hxs⟩
-    simp only [dropSeq, List.filterMap_cons]
-    split_ifs with h2
-    · refine List.pairwise_cons.mpr ⟨?_, ih hxs⟩
-      intro y hy
-      rw [List.mem_filterMap] at hy
-      rcases hy with ⟨z, hz, hzEq⟩
-      by_cases hz2 : 2 ≤ z
-      · simp only [hz2, ↓reduceIte, Option.some.injEq] at hzEq
-        have := hx z hz
-        omega
-      · simp [hz2] at hzEq
-    · exact ih hxs
+/-- Drop `c` from every entry of `a`, keeping entries `≥ c + 1`. -/
+def dropSeqIter (a : List ℕ) (c : ℕ) : List ℕ :=
+  a.filterMap (fun x => if c + 1 ≤ x then some (x - c) else none)
 
-lemma dropSeq_pos (a : List ℕ) : ∀ y ∈ dropSeq a, 1 ≤ y := by
+lemma dropSeqIter_zero {a : List ℕ} (ha : ∀ x ∈ a, 1 ≤ x) : dropSeqIter a 0 = a := by
+  unfold dropSeqIter
+  conv_rhs => rw [← List.filterMap_some (l := a)]
+  exact List.filterMap_congr fun x hx => by simp [ha x hx]
+
+lemma dropSeqIter_succ (a : List ℕ) (c : ℕ) :
+    dropSeqIter a (c + 1) = dropSeq (dropSeqIter a c) := by
+  unfold dropSeqIter dropSeq
+  rw [List.filterMap_filterMap]
+  apply List.filterMap_congr
+  intro x _
+  by_cases h : c + 1 ≤ x
+  · simp only [h, if_true, Option.bind_some]
+    have test : 2 ≤ x - c ↔ c + 2 ≤ x := by omega
+    simp only [test, Nat.sub_add_eq]
+  · have h' : ¬ (c + 2 ≤ x) := by omega
+    simp [h, h']
+
+lemma dropSeqIter_pairwise {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c : ℕ) :
+    (dropSeqIter a c).Pairwise (· ≥ ·) := by
+  apply ha.filterMap
+  intro x y hxy u hu v hv
+  split at hu <;> simp_all only [Option.some.injEq, reduceCtorEq]
+  split at hv <;> simp_all only [Option.some.injEq, reduceCtorEq]
+  omega
+
+lemma dropSeqIter_pos (a : List ℕ) (c : ℕ) : ∀ y ∈ dropSeqIter a c, 1 ≤ y := by
   intro y hy
-  rw [dropSeq, List.mem_filterMap] at hy
+  rw [dropSeqIter, List.mem_filterMap] at hy
   rcases hy with ⟨z, _, hzEq⟩
-  by_cases hz2 : 2 ≤ z
-  · simp only [hz2, ↓reduceIte, Option.some.injEq] at hzEq; omega
-  · simp [hz2] at hzEq
+  by_cases hz : c + 1 ≤ z
+  · simp only [hz, ↓reduceIte, Option.some.injEq] at hzEq; omega
+  · simp [hz] at hzEq
+
+lemma isValidSeq_dropSeqIter {a : List ℕ} (ha : IsValidSeq a) (c : ℕ)
+    (hne : dropSeqIter a c ≠ []) : IsValidSeq (dropSeqIter a c) :=
+  ⟨hne, dropSeqIter_pos a c, dropSeqIter_pairwise ha.2.2 c⟩
+
+lemma dropSeqIter_length_le (a : List ℕ) (c : ℕ) : (dropSeqIter a c).length ≤ a.length :=
+  List.length_filterMap_le _ _
+
+private lemma dropSeqIter_eq_nil_of_le {a : List ℕ} {c : ℕ} (small : ∀ x ∈ a, x ≤ c) :
+    dropSeqIter a c = [] := by
+  apply List.filterMap_eq_nil_iff.mpr
+  intro x hx
+  simp [show ¬ (c + 1 ≤ x) by have := small x hx; omega]
+
+lemma dropSeqIter_tail_comm {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c : ℕ) :
+    (dropSeqIter a c).tail = dropSeqIter a.tail c := by
+  cases a with
+  | nil => simp [dropSeqIter]
+  | cons x xs =>
+    rcases List.pairwise_cons.mp ha with ⟨hx, _⟩
+    simp only [List.tail_cons, dropSeqIter, List.filterMap_cons]
+    by_cases hxc : c + 1 ≤ x
+    · simp [hxc]
+    · simp only [hxc, ↓reduceIte]
+      have hempty := dropSeqIter_eq_nil_of_le (c := c)
+        (fun z hz => (hx z hz).trans (by omega : x ≤ c))
+      unfold dropSeqIter at hempty
+      rw [hempty]; rfl
+
+lemma dropSeqIter_drop_comm {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (x c : ℕ) :
+    (dropSeqIter a c).drop x = dropSeqIter (a.drop x) c := by
+  induction x with
+  | zero => simp
+  | succ x ih => rw [List.drop_add_one_eq_tail_drop, ih, dropSeqIter_tail_comm ha.drop, List.tail_drop]
+
+private lemma dropSeqIter_getElem? {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c i : ℕ) :
+    (dropSeqIter a c)[i]? = a[i]?.bind (fun x => if c + 1 ≤ x then some (x - c) else none) := by
+  rw [← List.head?_drop, ← List.head?_drop (l := a), dropSeqIter_drop_comm ha]
+  have sorted := ha.drop (i := i)
+  generalize a.drop i = t at sorted ⊢
+  cases t with
+  | nil => rfl
+  | cons x xs =>
+    by_cases hx : c + 1 ≤ x
+    · simp only [dropSeqIter, List.filterMap_cons, hx, if_true, List.head?_cons, Option.bind_some]
+    · have empty := dropSeqIter_eq_nil_of_le (c := c) (a := xs)
+        (fun y hy => ((List.pairwise_cons.mp sorted).1 y hy).trans (by omega : x ≤ c))
+      simpa only [dropSeqIter, List.filterMap_cons, hx, if_false, List.head?_cons, List.head?_nil, Option.bind_some] using
+        congrArg List.head? empty
+
+lemma dropSeqIter_getElem_eq {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c i : ℕ)
+    (hi : i < (dropSeqIter a c).length) :
+    (dropSeqIter a c)[i] = a[i]'(lt_of_lt_of_le hi (dropSeqIter_length_le a c)) - c ∧
+      c + 1 ≤ a[i]'(lt_of_lt_of_le hi (dropSeqIter_length_le a c)) := by
+  have eq := dropSeqIter_getElem? ha c i
+  rw [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem (hi.trans_le (dropSeqIter_length_le a c)),
+    Option.bind_some] at eq
+  split at eq
+  · exact ⟨Option.some.inj eq, by assumption⟩
+  · contradiction
+
+lemma dropSeqIter_getElem_of_ge {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c i : ℕ)
+    (hi : i < a.length) (hge : c + 1 ≤ a[i]) : i < (dropSeqIter a c).length := by
+  have eq := dropSeqIter_getElem? ha c i
+  rw [List.getElem?_eq_getElem hi, Option.bind_some, if_pos hge] at eq
+  exact (List.getElem?_eq_some_iff.mp eq).choose
+
+lemma dropSeq_pairwise {a : List ℕ} (h : a.Pairwise (· ≥ ·)) :
+    (dropSeq a).Pairwise (· ≥ ·) :=
+  dropSeqIter_pairwise h 1
+
+lemma dropSeq_pos (a : List ℕ) : ∀ y ∈ dropSeq a, 1 ≤ y :=
+  dropSeqIter_pos a 1
 
 lemma isValidSeq_dropSeq {a : List ℕ} (ha : IsValidSeq a) (hne : dropSeq a ≠ []) :
     IsValidSeq (dropSeq a) :=
-  ⟨hne, dropSeq_pos a, dropSeq_pairwise ha.2.2⟩
+  isValidSeq_dropSeqIter ha 1 hne
 
-/-- For an antitone list `a`, `dropSeq a` equals the first `s'` entries decremented by 1,
-where `s' = (dropSeq a).length`. -/
-lemma dropSeq_length_le (a : List ℕ) : (dropSeq a).length ≤ a.length := by
-  induction a with
-  | nil => simp [dropSeq]
-  | cons x xs ih =>
-    simp only [dropSeq, List.filterMap_cons, List.length_cons]
-    split_ifs <;> simp [dropSeq] at ih ⊢ <;> omega
+lemma dropSeq_length_le (a : List ℕ) : (dropSeq a).length ≤ a.length :=
+  dropSeqIter_length_le a 1
 
 lemma dropSeq_getElem_eq {a : List ℕ} (ha : a.Pairwise (· ≥ ·))
     (i : ℕ) (hi : i < (dropSeq a).length) :
     (dropSeq a)[i] = a[i]'(lt_of_lt_of_le hi (dropSeq_length_le a)) - 1 ∧
-      2 ≤ a[i]'(lt_of_lt_of_le hi (dropSeq_length_le a)) := by
-  induction a generalizing i with
-  | nil => simp [dropSeq] at hi
-  | cons x xs ih =>
-    rcases List.pairwise_cons.mp ha with ⟨hx, hxs⟩
-    simp only [dropSeq, List.filterMap_cons] at hi ⊢
-    by_cases hx2 : 2 ≤ x
-    · simp only [hx2, ↓reduceIte] at hi ⊢
-      cases i with
-      | zero => simp [hx2]
-      | succ i' =>
-        simp only [List.getElem_cons_succ]
-        have hi' : i' < (dropSeq xs).length := by
-          unfold dropSeq; simp only [List.length_cons] at hi; omega
-        exact ih hxs i' hi'
-    · -- Since `x < 2` and `a` is antitone, every `z ∈ xs` has `z < 2`, so `dropSeq xs = []`!
-      exfalso
-      simp only [hx2, ↓reduceIte] at hi
-      have hempty : xs.filterMap (fun z => if 2 ≤ z then some (z - 1) else none) = [] := by
-        rw [List.filterMap_eq_nil_iff]
-        intro z hz
-        have := hx z hz
-        have : ¬ (2 ≤ z) := by omega
-        simp [this]
-      rw [hempty] at hi
-      simp at hi
+      2 ≤ a[i]'(lt_of_lt_of_le hi (dropSeq_length_le a)) :=
+  dropSeqIter_getElem_eq ha 1 i hi
 
 lemma dropSeq_getElem_of_ge_two {a : List ℕ} (ha : a.Pairwise (· ≥ ·))
     (i : ℕ) (hi : i < a.length) (h2 : 2 ≤ a[i]) :
-    i < (dropSeq a).length := by
-  induction a generalizing i with
-  | nil => simp at hi
-  | cons x xs ih =>
-    rcases List.pairwise_cons.mp ha with ⟨hx, hxs⟩
-    cases i with
-    | zero =>
-      simp only [List.getElem_cons_zero] at h2
-      simp [dropSeq, h2]
-    | succ i' =>
-      have hi' : i' < xs.length := by simp only [List.length_cons] at hi; omega
-      simp only [List.getElem_cons_succ] at h2
-      have hx2 : 2 ≤ x := le_trans h2 (hx xs[i'] (List.getElem_mem hi'))
-      simp only [dropSeq, List.filterMap_cons, hx2, ↓reduceIte, List.length_cons]
-      have hih : i' < (dropSeq xs).length := ih hxs i' hi' h2
-      unfold dropSeq at hih
-      omega
+    i < (dropSeq a).length :=
+  dropSeqIter_getElem_of_ge ha 1 i hi h2
 
 /-- Antidiagonal maximum `ellPair a b k` for a pair of lists `(a, b)`. -/
 def ellPair (a b : List ℕ) (k : ℕ) : ℕ :=
   ell a.length b.length (fun i => a[i]) (fun j => b[j]) k
+
+/-- The first antidiagonal contains only the two list heads. -/
+lemma ellPair_two {a b : List ℕ} (ha : 0 < a.length) (hb : 0 < b.length) :
+    ellPair a b 2 = a[0] + b[0] - 1 := by
+  obtain ⟨i, j, hij, heq⟩ := ell_achieved ha hb (n := fun i => a[i]) (m := fun j => b[j]) le_rfl (by omega)
+  have hi : i = ⟨0, ha⟩ := Fin.ext (show i.val = 0 by omega)
+  have hj : j = ⟨0, hb⟩ := Fin.ext (show j.val = 0 by omega)
+  rw [hi, hj] at heq
+  exact heq
+
+lemma ellPair_swap (a b : List ℕ) (r : ℕ) : ellPair b a r = ellPair a b r := by
+  unfold ellPair ell
+  apply le_antisymm
+  · refine Finset.sup_le (fun ⟨j, i⟩ hij => ?_)
+    have hmem : (i, j) ∈ Finset.univ.filter (fun p : Fin a.length × Fin b.length => p.1.val + 1 + (p.2.val + 1) = r) :=
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by have := (Finset.mem_filter.mp hij).2; dsimp only at this ⊢; omega⟩
+    have hle := Finset.le_sup (f := fun p : Fin a.length × Fin b.length => a[p.1] + b[p.2] - 1) hmem
+    dsimp only at hle ⊢; omega
+  · refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
+    have hmem : (j, i) ∈ Finset.univ.filter (fun p : Fin b.length × Fin a.length => p.1.val + 1 + (p.2.val + 1) = r) :=
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, by have := (Finset.mem_filter.mp hij).2; dsimp only at this ⊢; omega⟩
+    have hle := Finset.le_sup (f := fun p : Fin b.length × Fin a.length => b[p.1] + a[p.2] - 1) hmem
+    dsimp only at hle ⊢; omega
 
 lemma ellPair_eq_zero_of_gt {a b : List ℕ} {k : ℕ} (hk : a.length + b.length < k) :
     ellPair a b k = 0 := by
@@ -344,20 +406,8 @@ lemma ellPair_tail_left {a b : List ℕ} (_ha : IsValidSeq a) (_hb : IsValidSeq 
 lemma ellPair_tail_right {a b : List ℕ} (_ha : IsValidSeq a) (_hb : IsValidSeq b)
     (h2 : 2 ≤ b.length) (k : ℕ) :
     ellPair a b.tail k ≤ ellPair a b (k + 1) := by
-  unfold ellPair ell
-  refine Finset.sup_le (fun ⟨i, j⟩ hij => ?_)
-  have hsum : (i.val + 1) + (j.val + 1) = k := (Finset.mem_filter.mp hij).2
-  have hj_lt : j.val + 1 < b.length := by
-    have hlen : b.tail.length = b.length - 1 := List.length_tail
-    have := j.isLt; omega
-  let j' : Fin b.length := ⟨j.val + 1, hj_lt⟩
-  have hval : b.tail[j] = b[j'] := by
-    cases b with
-    | nil => simp at h2
-    | cons x xs => rfl
-  change a[i] + b.tail[j] - 1 ≤ _
-  rw [hval]
-  exact le_ell_of_add (n := fun r => a[r]) (m := fun r => b[r]) i j' (by simp [j']; omega)
+  rw [ellPair_swap b.tail a, ellPair_swap b a]
+  exact ellPair_tail_left _hb _ha h2 k
 
 /-- Exact shift identity: `ellFam (step1Fam F) k = ellFam F (k + 1)` for all `k ≥ 2`. -/
 theorem ellFam_step1Fam {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F)
@@ -874,230 +924,53 @@ theorem base_ell2_le_one {N : ℕ} {G : SimpleGraph (Fin N)}
       _ = lenFam F := by rw [Nat.card_Icc]; omega
   omega
 
-/-- **Base Case `ℓ₂(F) = 2` with `Δ(G) ≤ 1`**: Every vertex has degree `≤ 1`, so `G` is a matching;
-any pair with `a[0] ≥ 2` or `b[0] ≥ 2` forces a monochromatic matching of size `≥ lenFam F`,
-contradicting `Δ(G) ≤ 1` or giving `e(G) ≥ targetLFam F`! Wait: if `Δ(G) ≤ 1`, NO vertex has
-degree `≥ 2`, so `G` has ZERO copies of `K_{1, 2}`! -/
+/-- If `G → (starForestL a, starForestL b)` with `a[0] = α + 1` and `b[0] = β + 1`,
+then `G` admits NO `(α, β)`-coloring. -/
+lemma not_hasABColoring_of_arrows_heads {N α β : ℕ} {G : SimpleGraph (Fin N)}
+    {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (hArr : Arrows G (starForestL a) (starForestL b))
+    (ha0 : α + 1 ≤ a[0]'(isValidSeq_length_pos ha))
+    (hb0 : β + 1 ≤ b[0]'(isValidSeq_length_pos hb)) :
+    ¬ HasABColoring G α β :=
+  fun color => not_arrows_of_hasABColoring (isValidSeq_length_pos ha) (isValidSeq_length_pos hb)
+    (n := fun i => a[i]) (m := fun j => b[j]) color ha0 hb0 hArr
+
+/-- If `G → (starForestL a, starForestL b)` and `Δ(G) ≤ D`, then `a[0] ≤ D` and `b[0] ≤ D`. -/
+lemma head_le_of_arrows_deg_le {N D : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
+    {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (hdeg : ∀ v : Fin N, G.degree v ≤ D)
+    (hArr : Arrows G (starForestL a) (starForestL b)) :
+    a[0]'(isValidSeq_length_pos ha) ≤ D ∧ b[0]'(isValidSeq_length_pos hb) ≤ D := by
+  have hs := isValidSeq_length_pos ha
+  have ht := isValidSeq_length_pos hb
+  rename_i decG
+  have color : HasABColoring G D 0 := by
+    refine ⟨G, le_rfl, ?_, by simp⟩
+    intro dec
+    cases Subsingleton.elim dec decG
+    exact hdeg
+  constructor
+  · by_contra! large
+    exact not_hasABColoring_of_arrows_heads ha hb hArr large (isValidSeq_pos hb ⟨0, ht⟩) color
+  · by_contra! large
+    exact not_hasABColoring_of_arrows_heads ha hb hArr (isValidSeq_pos ha ⟨0, hs⟩) large
+      ((hasABColoring_comm G D 0).mp color)
+
+/-- With maximum degree one, both heads in every arrowed pair have size at most one. -/
 theorem base_ell2_eq_two_deg_le_one {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
     {F : Finset (List ℕ × List ℕ)} (hF : IsValidFam F) (hG : ArrowsFam G F)
     (h2 : ellFam F 2 = 2) (hdeg : ∀ v : Fin N, G.degree v ≤ 1) :
     False := by
-  have hne : F.Nonempty := by
-    by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    simp [hemp, ellFam] at h2
-  obtain ⟨p, hp, hpmax⟩ := Finset.exists_mem_eq_sup F hne (fun q : List ℕ × List ℕ => ellPair q.1 q.2 2)
-  have hval : ellPair p.1 p.2 2 = 2 := by rw [← hpmax]; exact h2
-  have hp1 := (hF p hp).1; have hp2 := (hF p hp).2
-  have h01 := isValidSeq_length_pos hp1; have h02 := isValidSeq_length_pos hp2
-  obtain ⟨i, j, hij, heq⟩ := ell_achieved h01 h02 (n := fun r => p.1[r]) (m := fun r => p.2[r]) le_rfl (by omega)
-  have hi0 : i = ⟨0, h01⟩ := Fin.ext (show i.val = 0 by omega)
-  have hj0 : j = ⟨0, h02⟩ := Fin.ext (show j.val = 0 by omega)
-  have hsum2 : p.1[0]'h01 + p.2[0]'h02 - 1 = 2 := by
-    change ell p.1.length p.2.length (fun r => p.1[r]) (fun r => p.2[r]) 2 = 2 at hval
-    rw [heq, hi0, hj0] at hval; exact hval
-  -- So either `p.1[0] ≥ 2` or `p.2[0] ≥ 2`!
-  by_cases ha2 : 2 ≤ p.1[0]'h01
-  · -- Color all of G Red (`R = G, B = ⊥`): Blue has 0 edges so no `starForestL p.2`,
-    -- Red = G has Δ(G) ≤ 1 so no `K_{1, 2}` -> no `starForestL p.1`!
-    rcases hG p hp G le_rfl with hred | hblue
-    · obtain ⟨c⟩ := hred
-      have hdeg2 : 2 ≤ G.degree (c ⟨⟨0, h01⟩, 0⟩) := by
-        let l0 : Fin (p.1[0] + 1) := ⟨1, by omega⟩
-        let l1 : Fin (p.1[0] + 1) := ⟨2, by omega⟩
-        have hadj0 : G.Adj (c ⟨⟨0, h01⟩, 0⟩) (c ⟨⟨0, h01⟩, l0⟩) :=
-          c.toHom.map_rel (by unfold starForestL; rw [starForest_adj]; exact ⟨by simp [l0], rfl, Or.inl rfl⟩)
-        have hadj1 : G.Adj (c ⟨⟨0, h01⟩, 0⟩) (c ⟨⟨0, h01⟩, l1⟩) :=
-          c.toHom.map_rel (by unfold starForestL; rw [starForest_adj]; exact ⟨by simp [l1], rfl, Or.inl rfl⟩)
-        have hne_l : c ⟨⟨0, h01⟩, l0⟩ ≠ c ⟨⟨0, h01⟩, l1⟩ := fun h => by
-          have := eq_of_heq (Sigma.ext_iff.mp (c.injective h)).2
-          simp [l0, l1] at this
-        have hsub : ({c ⟨⟨0, h01⟩, l0⟩, c ⟨⟨0, h01⟩, l1⟩} : Finset (Fin N)) ⊆
-            G.neighborFinset (c ⟨⟨0, h01⟩, 0⟩) := by
-          intro w hw; rw [Finset.mem_insert, Finset.mem_singleton] at hw
-          rw [mem_neighborFinset]; rcases hw with rfl | rfl; exact hadj0; exact hadj1
-        have := Finset.card_le_card hsub
-        rw [Finset.card_pair hne_l, G.card_neighborFinset_eq_degree] at this; exact this
-      have := hdeg (c ⟨⟨0, h01⟩, 0⟩); omega
-    · obtain ⟨c⟩ := hblue
-      have h1 := isValidSeq_pos hp2 ⟨0, h02⟩
-      have hadj := c.toHom.map_rel (starForest_adj_center_leaf (s := p.2.length) (n := fun r => p.2[r]) ⟨0, h02⟩ ⟨0, h1⟩)
-      exact hadj.2 hadj.1
-  · have hb2 : 2 ≤ p.2[0]'h02 := by have := isValidSeq_pos hp1 ⟨0, h01⟩; omega
-    rcases hG p hp ⊥ bot_le with hred | hblue
-    · obtain ⟨c⟩ := hred
-      have h1 := isValidSeq_pos hp1 ⟨0, h01⟩
-      exact c.toHom.map_rel (starForest_adj_center_leaf (s := p.1.length) (n := fun r => p.1[r]) ⟨0, h01⟩ ⟨0, h1⟩)
-    · obtain ⟨c⟩ := hblue
-      have hdeg2 : 2 ≤ G.degree (c ⟨⟨0, h02⟩, 0⟩) := by
-        let l0 : Fin (p.2[0] + 1) := ⟨1, by omega⟩
-        let l1 : Fin (p.2[0] + 1) := ⟨2, by omega⟩
-        have hadj0 : G.Adj (c ⟨⟨0, h02⟩, 0⟩) (c ⟨⟨0, h02⟩, l0⟩) :=
-          (c.toHom.map_rel (by unfold starForestL; rw [starForest_adj]; exact ⟨by simp [l0], rfl, Or.inl rfl⟩)).1
-        have hadj1 : G.Adj (c ⟨⟨0, h02⟩, 0⟩) (c ⟨⟨0, h02⟩, l1⟩) :=
-          (c.toHom.map_rel (by unfold starForestL; rw [starForest_adj]; exact ⟨by simp [l1], rfl, Or.inl rfl⟩)).1
-        have hne_l : c ⟨⟨0, h02⟩, l0⟩ ≠ c ⟨⟨0, h02⟩, l1⟩ := fun h => by
-          have := eq_of_heq (Sigma.ext_iff.mp (c.injective h)).2
-          simp [l0, l1] at this
-        have hsub : ({c ⟨⟨0, h02⟩, l0⟩, c ⟨⟨0, h02⟩, l1⟩} : Finset (Fin N)) ⊆
-            G.neighborFinset (c ⟨⟨0, h02⟩, 0⟩) := by
-          intro w hw; rw [Finset.mem_insert, Finset.mem_singleton] at hw
-          rw [mem_neighborFinset]; rcases hw with rfl | rfl; exact hadj0; exact hadj1
-        have := Finset.card_le_card hsub
-        rw [Finset.card_pair hne_l, G.card_neighborFinset_eq_degree] at this; exact this
-      have := hdeg (c ⟨⟨0, h02⟩, 0⟩); omega
+  have bound : ellFam F 2 ≤ 1 := by
+    apply Finset.sup_le
+    intro p hp
+    obtain ⟨ha, hb⟩ := hF p hp
+    obtain ⟨left, right⟩ := head_le_of_arrows_deg_le ha hb hdeg (hG p hp)
+    rw [ellPair_two (isValidSeq_length_pos ha) (isValidSeq_length_pos hb)]
+    omega
+  omega
 
 /-! ### Derived `(d, k)`-Families (`dkFam`), Exact Closure, and Base Case `D = 2` -/
-
-/-- Drop `c` from every entry of `a`, keeping entries `≥ c + 1`. -/
-def dropSeqIter (a : List ℕ) (c : ℕ) : List ℕ :=
-  a.filterMap (fun x => if c + 1 ≤ x then some (x - c) else none)
-
-lemma dropSeqIter_zero {a : List ℕ} (ha : ∀ x ∈ a, 1 ≤ x) : dropSeqIter a 0 = a := by
-  induction a with
-  | nil => rfl
-  | cons x xs ih =>
-    have hx : 1 ≤ x := ha x (List.mem_cons_self ..)
-    simp only [dropSeqIter, List.filterMap_cons, zero_add, hx, ↓reduceIte, Nat.sub_zero]
-    congr 1
-    exact ih (fun y hy => ha y (List.mem_cons_of_mem x hy))
-
-lemma dropSeqIter_succ (a : List ℕ) (c : ℕ) :
-    dropSeqIter a (c + 1) = dropSeq (dropSeqIter a c) := by
-  induction a with
-  | nil => simp [dropSeqIter, dropSeq]
-  | cons x xs ih =>
-    simp only [dropSeqIter, dropSeq, List.filterMap_cons]
-    by_cases h1 : c + 1 ≤ x
-    · simp only [h1, ↓reduceIte, List.filterMap_cons]
-      by_cases h2 : c + 2 ≤ x
-      · have h2' : 2 ≤ x - c := by omega
-        have hsub : x - (c + 1) = x - c - 1 := by omega
-        simp only [h2, h2', ↓reduceIte, hsub]
-        exact congrArg (List.cons _) ih
-      · have h2' : ¬ (2 ≤ x - c) := by omega
-        simp only [h2, h2', ↓reduceIte]
-        exact ih
-    · have h2 : ¬ (c + 2 ≤ x) := by omega
-      simp only [h1, h2, ↓reduceIte]
-      exact ih
-
-lemma dropSeqIter_pairwise {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c : ℕ) :
-    (dropSeqIter a c).Pairwise (· ≥ ·) := by
-  induction c with
-  | zero =>
-    have hEq : dropSeqIter a 0 = a.filter (fun x => decide (1 ≤ x)) := by
-      clear ha
-      induction a with
-      | nil => rfl
-      | cons x xs ih =>
-        simp only [dropSeqIter, List.filterMap_cons, zero_add, Nat.sub_zero, List.filter_cons]
-        by_cases hx : 1 ≤ x
-        · simp only [hx, ↓reduceIte, decide_true]; exact congrArg (List.cons x) ih
-        · simp only [hx, ↓reduceIte, decide_false]; exact ih
-    rw [hEq]
-    exact ha.filter _
-  | succ c ih => rw [dropSeqIter_succ]; exact dropSeq_pairwise ih
-
-lemma dropSeqIter_pos (a : List ℕ) (c : ℕ) : ∀ y ∈ dropSeqIter a c, 1 ≤ y := by
-  intro y hy
-  rw [dropSeqIter, List.mem_filterMap] at hy
-  rcases hy with ⟨z, _, hzEq⟩
-  by_cases hz : c + 1 ≤ z
-  · simp only [hz, ↓reduceIte, Option.some.injEq] at hzEq; omega
-  · simp [hz] at hzEq
-
-lemma isValidSeq_dropSeqIter {a : List ℕ} (ha : IsValidSeq a) (c : ℕ)
-    (hne : dropSeqIter a c ≠ []) : IsValidSeq (dropSeqIter a c) :=
-  ⟨hne, dropSeqIter_pos a c, dropSeqIter_pairwise ha.2.2 c⟩
-
-lemma dropSeqIter_length_le (a : List ℕ) (c : ℕ) : (dropSeqIter a c).length ≤ a.length := by
-  induction c with
-  | zero =>
-    induction a with
-    | nil => simp [dropSeqIter]
-    | cons x xs ih =>
-      simp only [dropSeqIter, List.filterMap_cons, List.length_cons]
-      split_ifs <;> simp [dropSeqIter] at ih ⊢ <;> omega
-  | succ c ih =>
-    rw [dropSeqIter_succ]
-    exact le_trans (dropSeq_length_le _) ih
-
-lemma dropSeqIter_getElem_eq {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c i : ℕ)
-    (hi : i < (dropSeqIter a c).length) :
-    (dropSeqIter a c)[i] = a[i]'(lt_of_lt_of_le hi (dropSeqIter_length_le a c)) - c ∧
-      c + 1 ≤ a[i]'(lt_of_lt_of_le hi (dropSeqIter_length_le a c)) := by
-  induction a generalizing i with
-  | nil => simp [dropSeqIter] at hi
-  | cons x xs ih =>
-    rcases List.pairwise_cons.mp ha with ⟨hx, hxs⟩
-    simp only [dropSeqIter, List.filterMap_cons] at hi ⊢
-    by_cases hxc : c + 1 ≤ x
-    · simp only [hxc, ↓reduceIte] at hi ⊢
-      cases i with
-      | zero => simp [hxc]
-      | succ i' =>
-        simp only [List.getElem_cons_succ]
-        have hi' : i' < (dropSeqIter xs c).length := by
-          unfold dropSeqIter; simp only [List.length_cons] at hi; omega
-        exact ih hxs i' hi'
-    · exfalso
-      simp only [hxc, ↓reduceIte] at hi
-      have hempty : xs.filterMap (fun z => if c + 1 ≤ z then some (z - c) else none) = [] := by
-        rw [List.filterMap_eq_nil_iff]
-        intro z hz
-        have := hx z hz
-        have : ¬ (c + 1 ≤ z) := by omega
-        simp [this]
-      rw [hempty] at hi; simp at hi
-
-lemma dropSeqIter_getElem_of_ge {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c i : ℕ)
-    (hi : i < a.length) (hge : c + 1 ≤ a[i]) : i < (dropSeqIter a c).length := by
-  induction a generalizing i with
-  | nil => simp at hi
-  | cons x xs ih =>
-    rcases List.pairwise_cons.mp ha with ⟨hx, hxs⟩
-    cases i with
-    | zero =>
-      simp only [List.getElem_cons_zero] at hge
-      simp only [dropSeqIter, List.filterMap_cons, hge, ↓reduceIte, List.length_cons]
-      omega
-    | succ i' =>
-      have hi' : i' < xs.length := by simp only [List.length_cons] at hi; omega
-      simp only [List.getElem_cons_succ] at hge
-      have hxc : c + 1 ≤ x := le_trans hge (hx xs[i'] (List.getElem_mem hi'))
-      simp only [dropSeqIter, List.filterMap_cons, hxc, ↓reduceIte, List.length_cons]
-      have hih := ih hxs i' hi' hge
-      unfold dropSeqIter at hih; omega
-
-lemma dropSeqIter_tail_comm {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (c : ℕ) :
-    (dropSeqIter a c).tail = dropSeqIter a.tail c := by
-  cases a with
-  | nil => simp [dropSeqIter]
-  | cons x xs =>
-    rcases List.pairwise_cons.mp ha with ⟨hx, _⟩
-    simp only [List.tail_cons, dropSeqIter, List.filterMap_cons]
-    by_cases hxc : c + 1 ≤ x
-    · simp [hxc]
-    · simp only [hxc, ↓reduceIte]
-      have hempty : xs.filterMap (fun z => if c + 1 ≤ z then some (z - c) else none) = [] := by
-        rw [List.filterMap_eq_nil_iff]
-        intro z hz
-        have := hx z hz
-        have : ¬ (c + 1 ≤ z) := by omega
-        simp [this]
-      rw [hempty]; rfl
-
-lemma dropSeqIter_drop_comm {a : List ℕ} (ha : a.Pairwise (· ≥ ·)) (x c : ℕ) :
-    (dropSeqIter a c).drop x = dropSeqIter (a.drop x) c := by
-  induction x generalizing a with
-  | zero => simp
-  | succ x ih =>
-    have h1 : (dropSeqIter a c).drop (x + 1) = ((dropSeqIter a c).tail).drop x := by
-      rw [← List.drop_one, List.drop_drop, Nat.add_comm]
-    have h2 : a.drop (x + 1) = a.tail.drop x := by
-      rw [← List.drop_one, List.drop_drop, Nat.add_comm]
-    rw [h1, h2, dropSeqIter_tail_comm ha]
-    exact ih (by cases a with | nil => exact List.Pairwise.nil | cons _ _ => exact (List.pairwise_cons.mp ha).2)
 
 lemma isValidSeq_drop {a : List ℕ} (ha : IsValidSeq a) (x : ℕ) (hx : x < a.length) :
     IsValidSeq (a.drop x) := by
@@ -1105,37 +978,94 @@ lemma isValidSeq_drop {a : List ℕ} (ha : IsValidSeq a) (x : ℕ) (hx : x < a.l
   · intro h; have := congrArg List.length h; rw [List.length_drop] at this; simp at this; omega
   · intro y hy; exact ha.2.1 y (List.mem_of_mem_drop hy)
 
-/-- The exact `(d, k)`-derived family of a single valid pair `(n, m)`:
-`dkFam n m d k = {(dropSeqIter (n.drop x) c, dropSeqIter (m.drop (d - x)) (k - c)) | x ≤ d, c ≤ k}`
-(retaining nonempty pairs). -/
-def dkFam (n m : List ℕ) (d k : ℕ) : Finset (List ℕ × List ℕ) :=
-  ((Finset.range (d + 1) ×ˢ Finset.range (k + 1)).image
+/-- Generalized shift-set family:
+`shiftFam n m d S k = {(dropSeqIter (n.drop x) c, dropSeqIter (m.drop (d - x)) (k - c)) | x ∈ S, c ≤ k}`
+retaining only nonempty pairs. -/
+def shiftFam (n m : List ℕ) (d : ℕ) (S : Finset ℕ) (k : ℕ) : Finset (List ℕ × List ℕ) :=
+  ((S ×ˢ Finset.range (k + 1)).image
     (fun xc => (dropSeqIter (n.drop xc.1) xc.2, dropSeqIter (m.drop (d - xc.1)) (k - xc.2)))).filter
     (fun p => p.1 ≠ [] ∧ p.2 ≠ [])
+
+lemma mem_shiftFam_iff {n m : List ℕ} {d : ℕ} {S : Finset ℕ} {k : ℕ} {p : List ℕ × List ℕ} :
+    p ∈ shiftFam n m d S k ↔
+      (p.1 ≠ [] ∧ p.2 ≠ []) ∧
+      ∃ x ∈ S, ∃ c ≤ k,
+        p.1 = dropSeqIter (n.drop x) c ∧ p.2 = dropSeqIter (m.drop (d - x)) (k - c) := by
+  unfold shiftFam
+  simp only [Finset.mem_filter, Finset.mem_image, Finset.mem_product, Finset.mem_range, Prod.exists]
+  constructor
+  · rintro ⟨⟨x, c, ⟨hx, hc⟩, hp⟩, hne⟩
+    exact ⟨hne, x, hx, c, by omega, (congrArg Prod.fst hp).symm, (congrArg Prod.snd hp).symm⟩
+  · rintro ⟨hne, x, hx, c, hc, h1, h2⟩
+    exact ⟨⟨x, c, ⟨hx, by omega⟩, Prod.ext h1.symm h2.symm⟩, hne⟩
+
+lemma isValidFam_shiftFam {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    (d : ℕ) (S : Finset ℕ) (k : ℕ) : IsValidFam (shiftFam n m d S k) := by
+  intro p hp
+  rcases mem_shiftFam_iff.mp hp with ⟨⟨hne1, hne2⟩, x, _, c, _, h1, h2⟩
+  rw [h1] at hne1 ⊢
+  rw [h2] at hne2 ⊢
+  exact ⟨⟨hne1, dropSeqIter_pos _ _, dropSeqIter_pairwise hn.2.2.drop c⟩,
+         ⟨hne2, dropSeqIter_pos _ _, dropSeqIter_pairwise hm.2.2.drop (k - c)⟩⟩
+
+lemma shiftFam_swap {n m : List ℕ} {d k : ℕ} {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) :
+    shiftFam m n d (S.image (fun x => d - x)) k = (shiftFam n m d S k).image Prod.swap := by
+  ext p
+  rw [mem_shiftFam_iff, Finset.mem_image]
+  constructor
+  · rintro ⟨⟨hne1, hne2⟩, y, hy, c, hc, h1, h2⟩
+    rcases Finset.mem_image.mp hy with ⟨x, hx, rfl⟩
+    have hxd := hS x hx
+    refine ⟨(p.2, p.1), mem_shiftFam_iff.mpr ⟨⟨hne2, hne1⟩, x, hx, k - c, by omega, ?_, ?_⟩, rfl⟩
+    · rw [h2, show d - (d - x) = x by omega]
+    · rw [h1, show k - (k - c) = c by omega]
+  · rintro ⟨q, hq, rfl⟩
+    rcases mem_shiftFam_iff.mp hq with ⟨⟨hne1, hne2⟩, x, hx, c, hc, h1, h2⟩
+    have hxd := hS x hx
+    refine ⟨⟨hne2, hne1⟩, d - x, Finset.mem_image.mpr ⟨x, hx, rfl⟩, k - c, by omega, h2, ?_⟩
+    rw [show d - (d - x) = x by omega, show k - (k - c) = c by omega]; exact h1
+
+lemma arrowsFam_image_swap {N : ℕ} {G : SimpleGraph (Fin N)} {F : Finset (List ℕ × List ℕ)}
+    (hG : ArrowsFam G F) : ArrowsFam G (F.image Prod.swap) := by
+  intro p hp
+  rcases Finset.mem_image.mp hp with ⟨q, hq, rfl⟩
+  exact arrows_symm (hG q hq)
+
+lemma ellFam_image_swap (F : Finset (List ℕ × List ℕ)) (r : ℕ) :
+    ellFam (F.image Prod.swap) r = ellFam F r := by
+  unfold ellFam; rw [Finset.sup_image]
+  exact Finset.sup_congr rfl (fun p _ => ellPair_swap p.1 p.2 r)
+
+lemma lenFam_image_swap (F : Finset (List ℕ × List ℕ)) :
+    lenFam (F.image Prod.swap) = lenFam F := by
+  unfold lenFam; rw [Finset.sup_image]
+  exact Finset.sup_congr rfl (fun p _ => by dsimp [Function.comp]; omega)
+
+lemma layerW_image_swap (F : Finset (List ℕ × List ℕ)) (h : ℕ) :
+    layerW (F.image Prod.swap) h = layerW F h := by
+  unfold layerW; rw [lenFam_image_swap]
+  congr 1; ext k; simp only [Finset.mem_filter, ellFam_image_swap]
+
+lemma targetLFam_image_swap (F : Finset (List ℕ × List ℕ)) :
+    targetLFam (F.image Prod.swap) = targetLFam F := by
+  unfold targetLFam; rw [lenFam_image_swap]
+  exact Finset.sum_congr rfl (fun k _ => ellFam_image_swap F k)
+
+/-- The shift family with every split of the vertex-deletion budget available. -/
+def dkFam (n m : List ℕ) (d k : ℕ) : Finset (List ℕ × List ℕ) :=
+  shiftFam n m d (Finset.range (d + 1)) k
 
 lemma mem_dkFam_iff {n m : List ℕ} {d k : ℕ} {p : List ℕ × List ℕ} :
     p ∈ dkFam n m d k ↔
       (p.1 ≠ [] ∧ p.2 ≠ []) ∧
       ∃ x c, x ≤ d ∧ c ≤ k ∧
         p.1 = dropSeqIter (n.drop x) c ∧ p.2 = dropSeqIter (m.drop (d - x)) (k - c) := by
-  unfold dkFam
-  simp only [Finset.mem_filter, Finset.mem_image, Finset.mem_product, Finset.mem_range, Prod.exists]
-  constructor
-  · rintro ⟨⟨x, c, ⟨hx, hc⟩, hp⟩, hne⟩
-    refine ⟨hne, x, c, by omega, by omega, ?_, ?_⟩
-    · exact (congrArg Prod.fst hp).symm
-    · exact (congrArg Prod.snd hp).symm
-  · rintro ⟨hne, x, c, hx, hc, h1, h2⟩
-    refine ⟨⟨x, c, ⟨by omega, by omega⟩, Prod.ext h1.symm h2.symm⟩, hne⟩
+  rw [dkFam, mem_shiftFam_iff]
+  simp only [Finset.mem_range, Nat.lt_succ_iff, exists_and_left]
 
 lemma isValidFam_dkFam {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) (d k : ℕ) :
-    IsValidFam (dkFam n m d k) := by
-  intro p hp
-  rcases mem_dkFam_iff.mp hp with ⟨⟨hne1, hne2⟩, x, c, _, _, h1, h2⟩
-  rw [h1] at hne1 ⊢
-  rw [h2] at hne2 ⊢
-  exact ⟨⟨hne1, dropSeqIter_pos _ _, dropSeqIter_pairwise hn.2.2.drop c⟩,
-         ⟨hne2, dropSeqIter_pos _ _, dropSeqIter_pairwise hm.2.2.drop (k - c)⟩⟩
+    IsValidFam (dkFam n m d k) :=
+  isValidFam_shiftFam hn hm d _ k
 
 lemma dkFam_zero_zero {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) :
     dkFam n m 0 0 = {(n, m)} := by
@@ -1152,183 +1082,127 @@ lemma dkFam_zero_zero {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) :
     exact ⟨⟨hn.1, hm.1⟩, 0, 0, le_rfl, le_rfl,
       by simp [dropSeqIter_zero hn.2.1], by simp [dropSeqIter_zero hm.2.1]⟩
 
-/-- **Exact Step 1 Closure**: `step1Fam (dkFam n m d k) = dkFam n m (d + 1) k`! -/
-theorem step1Fam_dkFam {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) (d k : ℕ) :
-    step1Fam (dkFam n m d k) = dkFam n m (d + 1) k := by
+/-- Exact Step 1 closure for `shiftFam`: `S ↦ S ∪ S.image (· + 1)`. -/
+theorem step1Fam_shiftFam {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m)
+    {d k : ℕ} {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d) :
+    step1Fam (shiftFam n m d S k) = shiftFam n m (d + 1) (S ∪ S.image (· + 1)) k := by
   ext q
-  rw [step1Fam, Finset.mem_union, mem_dkFam_iff]
+  rw [step1Fam, Finset.mem_union, mem_shiftFam_iff]
   constructor
   · intro hq
     rcases hq with hL | hR
     · rcases Finset.mem_image.mp hL with ⟨p, hp, rfl⟩
       rcases Finset.mem_filter.mp hp with ⟨hpF, hp2⟩
-      rcases mem_dkFam_iff.mp hpF with ⟨⟨_, hne2⟩, x, c, hx, hc, h1, h2⟩
-      have hne1' : p.1.tail ≠ [] := by
-        have := List.length_tail (l := p.1)
-        exact List.length_pos_iff.mp (by omega)
-      refine ⟨⟨hne1', hne2⟩, x + 1, c, by omega, hc, ?_, ?_⟩
+      rcases mem_shiftFam_iff.mp hpF with ⟨⟨_, hne2⟩, x, hx, c, hc, h1, h2⟩
+      have hne1' : p.1.tail ≠ [] := List.length_pos_iff.mp (by rw [List.length_tail]; omega)
+      refine ⟨⟨hne1', hne2⟩, x + 1, Finset.mem_union_right _ (Finset.mem_image.mpr ⟨x, hx, rfl⟩),
+        c, hc, ?_, ?_⟩
       · rw [h1, dropSeqIter_tail_comm hn.2.2.drop, ← List.drop_one, List.drop_drop, Nat.add_comm]
-      · have hsub : d + 1 - (x + 1) = d - x := by omega
-        rw [hsub]; exact h2
+      · rw [show d + 1 - (x + 1) = d - x by omega]; exact h2
     · rcases Finset.mem_image.mp hR with ⟨p, hp, rfl⟩
       rcases Finset.mem_filter.mp hp with ⟨hpF, hp2⟩
-      rcases mem_dkFam_iff.mp hpF with ⟨⟨hne1, _⟩, x, c, hx, hc, h1, h2⟩
-      have hne2' : p.2.tail ≠ [] := by
-        have := List.length_tail (l := p.2)
-        exact List.length_pos_iff.mp (by omega)
-      refine ⟨⟨hne1, hne2'⟩, x, c, by omega, hc, h1, ?_⟩
-      · have hsub : d + 1 - x = (d - x) + 1 := by omega
-        rw [h2, dropSeqIter_tail_comm hm.2.2.drop, ← List.drop_one, List.drop_drop, ← hsub]
-  · rintro ⟨⟨hne1, hne2⟩, x, c, hx, hc, h1, h2⟩
-    by_cases hx0 : 1 ≤ x
-    · left
-      let p : List ℕ × List ℕ := (dropSeqIter (n.drop (x - 1)) c, dropSeqIter (m.drop (d - (x - 1))) (k - c))
-      have htail : p.1.tail = q.1 := by
-        rw [h1]; dsimp [p]
-        rw [dropSeqIter_tail_comm hn.2.2.drop, ← List.drop_one, List.drop_drop]
-        congr 2; omega
-      have hp2 : 2 ≤ p.1.length := by
-        have hlen := List.length_tail (l := p.1)
-        have hpos : 1 ≤ p.1.tail.length := List.length_pos_iff.mpr (htail ▸ hne1)
-        omega
-      have hpne1 : p.1 ≠ [] := List.length_pos_iff.mp (by omega)
-      have hp2eq : p.2 = q.2 := by
-        rw [h2]; dsimp [p]; congr 2; omega
-      have hpF : p ∈ dkFam n m d k :=
-        mem_dkFam_iff.mpr ⟨⟨hpne1, hp2eq ▸ hne2⟩, x - 1, c, by omega, hc, rfl, rfl⟩
-      exact Finset.mem_image.mpr ⟨p, Finset.mem_filter.mpr ⟨hpF, hp2⟩, Prod.ext htail hp2eq⟩
+      rcases mem_shiftFam_iff.mp hpF with ⟨⟨hne1, _⟩, x, hx, c, hc, h1, h2⟩
+      have hxd := hS x hx
+      have hne2' : p.2.tail ≠ [] := List.length_pos_iff.mp (by rw [List.length_tail]; omega)
+      refine ⟨⟨hne1, hne2'⟩, x, Finset.mem_union_left _ hx, c, hc, h1, ?_⟩
+      rw [h2, dropSeqIter_tail_comm hm.2.2.drop, ← List.drop_one, List.drop_drop,
+          show (d - x) + 1 = d + 1 - x by omega]
+  · rintro ⟨⟨hne1, hne2⟩, x, hxU, c, hc, h1, h2⟩
+    rcases Finset.mem_union.mp hxU with hxS | hxImg
     · right
-      have hx_eq : x = 0 := by omega
-      subst hx_eq
-      let p : List ℕ × List ℕ := (dropSeqIter (n.drop 0) c, dropSeqIter (m.drop d) (k - c))
+      have hxd := hS x hxS
+      let p : List ℕ × List ℕ := (dropSeqIter (n.drop x) c, dropSeqIter (m.drop (d - x)) (k - c))
       have htail : p.2.tail = q.2 := by
         rw [h2]; dsimp [p]
-        rw [dropSeqIter_tail_comm hm.2.2.drop, ← List.drop_one, List.drop_drop]
+        rw [dropSeqIter_tail_comm hm.2.2.drop, ← List.drop_one, List.drop_drop,
+            show (d - x) + 1 = d + 1 - x by omega]
       have hp2 : 2 ≤ p.2.length := by
         have hlen := List.length_tail (l := p.2)
         have hpos : 1 ≤ p.2.tail.length := List.length_pos_iff.mpr (htail ▸ hne2)
         omega
-      have hpne2 : p.2 ≠ [] := List.length_pos_iff.mp (by omega)
       have hp1eq : p.1 = q.1 := h1.symm
-      have hpF : p ∈ dkFam n m d k :=
-        mem_dkFam_iff.mpr ⟨⟨hp1eq.symm ▸ hne1, hpne2⟩, 0, c, Nat.zero_le _, hc, rfl, by simp [p]⟩
+      have hpF : p ∈ shiftFam n m d S k :=
+        mem_shiftFam_iff.mpr ⟨⟨hp1eq.symm ▸ hne1, List.length_pos_iff.mp (by omega)⟩,
+          x, hxS, c, hc, rfl, rfl⟩
       exact Finset.mem_image.mpr ⟨p, Finset.mem_filter.mpr ⟨hpF, hp2⟩, Prod.ext hp1eq htail⟩
+    · left
+      rcases Finset.mem_image.mp hxImg with ⟨x₀, hx₀, rfl⟩
+      let p : List ℕ × List ℕ := (dropSeqIter (n.drop x₀) c, dropSeqIter (m.drop (d - x₀)) (k - c))
+      have htail : p.1.tail = q.1 := by
+        rw [h1]; dsimp [p]
+        rw [dropSeqIter_tail_comm hn.2.2.drop, ← List.drop_one, List.drop_drop, Nat.add_comm]
+      have hp2 : 2 ≤ p.1.length := by
+        have hlen := List.length_tail (l := p.1)
+        have hpos : 1 ≤ p.1.tail.length := List.length_pos_iff.mpr (htail ▸ hne1)
+        omega
+      have hp2eq : p.2 = q.2 := by rw [h2]; dsimp [p]; congr 2; omega
+      have hpF : p ∈ shiftFam n m d S k :=
+        mem_shiftFam_iff.mpr ⟨⟨List.length_pos_iff.mp (by omega), hp2eq ▸ hne2⟩,
+          x₀, hx₀, c, hc, rfl, rfl⟩
+      exact Finset.mem_image.mpr ⟨p, Finset.mem_filter.mpr ⟨hpF, hp2⟩, Prod.ext htail hp2eq⟩
 
-/-- **Exact Step 2 Closure**: `step2Fam (dkFam n m d k) = dkFam n m d (k + 1)`! -/
-theorem step2Fam_dkFam {n m : List ℕ} (d k : ℕ) :
-    step2Fam (dkFam n m d k) = dkFam n m d (k + 1) := by
+/-- Exact Step 2 closure for `shiftFam`: `k ↦ k + 1`. -/
+theorem step2Fam_shiftFam {n m : List ℕ} (d : ℕ) (S : Finset ℕ) (k : ℕ) :
+    step2Fam (shiftFam n m d S k) = shiftFam n m d S (k + 1) := by
   ext q
-  rw [step2Fam, Finset.mem_union, mem_dkFam_iff]
+  rw [step2Fam, Finset.mem_union, mem_shiftFam_iff]
   constructor
   · intro hq
     rcases hq with hL | hR
     · rcases Finset.mem_image.mp hL with ⟨p, hp, rfl⟩
       rcases Finset.mem_filter.mp hp with ⟨hpF, hne1'⟩
-      rcases mem_dkFam_iff.mp hpF with ⟨⟨_, hne2⟩, x, c, hx, hc, h1, h2⟩
-      refine ⟨⟨hne1', hne2⟩, x, c + 1, hx, by omega, ?_, ?_⟩
-      · rw [h1, dropSeqIter_succ]
-      · have hsub : k + 1 - (c + 1) = k - c := by omega
-        rw [hsub]; exact h2
+      rcases mem_shiftFam_iff.mp hpF with ⟨⟨_, hne2⟩, x, hx, c, hc, h1, h2⟩
+      refine ⟨⟨hne1', hne2⟩, x, hx, c + 1, by omega, by rw [h1, dropSeqIter_succ], ?_⟩
+      rw [show k + 1 - (c + 1) = k - c by omega]; exact h2
     · rcases Finset.mem_image.mp hR with ⟨p, hp, rfl⟩
       rcases Finset.mem_filter.mp hp with ⟨hpF, hne2'⟩
-      rcases mem_dkFam_iff.mp hpF with ⟨⟨hne1, _⟩, x, c, hx, hc, h1, h2⟩
-      refine ⟨⟨hne1, hne2'⟩, x, c, hx, by omega, h1, ?_⟩
-      · have hsub : k + 1 - c = (k - c) + 1 := by omega
-        rw [hsub, dropSeqIter_succ, ← h2]
-  · rintro ⟨⟨hne1, hne2⟩, x, c, hx, hc, h1, h2⟩
+      rcases mem_shiftFam_iff.mp hpF with ⟨⟨hne1, _⟩, x, hx, c, hc, h1, h2⟩
+      refine ⟨⟨hne1, hne2'⟩, x, hx, c, by omega, h1, ?_⟩
+      rw [show k + 1 - c = (k - c) + 1 by omega, dropSeqIter_succ, ← h2]
+  · rintro ⟨⟨hne1, hne2⟩, x, hx, c, hc, h1, h2⟩
     by_cases hc0 : 1 ≤ c
     · left
       let p : List ℕ × List ℕ := (dropSeqIter (n.drop x) (c - 1), dropSeqIter (m.drop (d - x)) (k - (c - 1)))
-      have hdrop : dropSeq p.1 = q.1 := by
-        rw [h1]; dsimp [p]; rw [← dropSeqIter_succ]; congr 1; omega
-      have hpne1 : p.1 ≠ [] := by
-        intro hemp; rw [hemp] at hdrop; simp [dropSeq] at hdrop; exact hne1 hdrop
+      have hdrop : dropSeq p.1 = q.1 := by rw [h1]; dsimp [p]; rw [← dropSeqIter_succ]; congr 1; omega
       have hp2eq : p.2 = q.2 := by rw [h2]; dsimp [p]; congr 1; omega
-      have hpF : p ∈ dkFam n m d k :=
-        mem_dkFam_iff.mpr ⟨⟨hpne1, hp2eq ▸ hne2⟩, x, c - 1, hx, by omega, rfl, rfl⟩
+      have hpF : p ∈ shiftFam n m d S k :=
+        mem_shiftFam_iff.mpr ⟨⟨fun hemp => hne1 (by rw [← hdrop, hemp]; rfl), hp2eq ▸ hne2⟩,
+          x, hx, c - 1, by omega, rfl, rfl⟩
       exact Finset.mem_image.mpr ⟨p, Finset.mem_filter.mpr ⟨hpF, hdrop.symm ▸ hne1⟩, Prod.ext hdrop hp2eq⟩
     · right
       have hc_eq : c = 0 := by omega
       subst hc_eq
       let p : List ℕ × List ℕ := (dropSeqIter (n.drop x) 0, dropSeqIter (m.drop (d - x)) k)
-      have hdrop : dropSeq p.2 = q.2 := by
-        rw [h2]; dsimp [p]; rw [← dropSeqIter_succ]
-      have hpne2 : p.2 ≠ [] := by
-        intro hemp; rw [hemp] at hdrop; simp [dropSeq] at hdrop; exact hne2 hdrop
+      have hdrop : dropSeq p.2 = q.2 := by rw [h2]; dsimp [p]; rw [← dropSeqIter_succ]
       have hp1eq : p.1 = q.1 := h1.symm
-      have hpF : p ∈ dkFam n m d k :=
-        mem_dkFam_iff.mpr ⟨⟨hp1eq.symm ▸ hne1, hpne2⟩, x, 0, hx, Nat.zero_le _, rfl, by simp [p]⟩
+      have hpF : p ∈ shiftFam n m d S k :=
+        mem_shiftFam_iff.mpr ⟨⟨hp1eq.symm ▸ hne1, fun hemp => hne2 (by rw [← hdrop, hemp]; rfl)⟩,
+          x, hx, 0, Nat.zero_le _, rfl, by simp [p]⟩
       exact Finset.mem_image.mpr ⟨p, Finset.mem_filter.mpr ⟨hpF, hdrop.symm ▸ hne2⟩, Prod.ext hp1eq hdrop⟩
 
-/-- If `G → (starForestL a, starForestL b)` and `Δ(G) ≤ D`, then `a[0] ≤ D` and `b[0] ≤ D`. -/
-lemma head_le_of_arrows_deg_le {N D : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
-    {a b : List ℕ} (ha : IsValidSeq a) (hb : IsValidSeq b)
-    (hdeg : ∀ v : Fin N, G.degree v ≤ D)
-    (hArr : Arrows G (starForestL a) (starForestL b)) :
-    a[0]'(isValidSeq_length_pos ha) ≤ D ∧ b[0]'(isValidSeq_length_pos hb) ≤ D := by
-  have h01 := isValidSeq_length_pos ha
-  have h02 := isValidSeq_length_pos hb
-  constructor
-  · by_contra hgt; push Not at hgt
-    rcases hArr G le_rfl with hred | hblue
-    · obtain ⟨c⟩ := hred
-      have hdeg_ge : a[0]'h01 ≤ G.degree (c ⟨⟨0, h01⟩, 0⟩) := by
-        let S : Finset (Fin N) := (Finset.univ : Finset (Fin (a[0]'h01))).image
-          (fun l => c ⟨⟨0, h01⟩, l.succ⟩)
-        have hsub : S ⊆ G.neighborFinset (c ⟨⟨0, h01⟩, 0⟩) := by
-          intro w hw
-          rcases Finset.mem_image.mp hw with ⟨l, _, rfl⟩
-          rw [mem_neighborFinset]
-          exact c.toHom.map_rel (starForest_adj_center_leaf (s := a.length) (n := fun r => a[r]) ⟨0, h01⟩ l)
-        have hcard : S.card = a[0]'h01 := by
-          have hinj : Function.Injective (fun l : Fin (a[0]'h01) => c ⟨⟨0, h01⟩, l.succ⟩) :=
-            fun l₁ l₂ h => Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (c.injective h)).2)
-          dsimp only [S]
-          rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin]
-        have hle := Finset.card_le_card hsub
-        rw [hcard, G.card_neighborFinset_eq_degree] at hle; exact hle
-      have := hdeg (c ⟨⟨0, h01⟩, 0⟩); omega
-    · obtain ⟨c⟩ := hblue
-      have h1 := isValidSeq_pos hb ⟨0, h02⟩
-      have hadj := c.toHom.map_rel (starForest_adj_center_leaf (s := b.length) (n := fun r => b[r]) ⟨0, h02⟩ ⟨0, h1⟩)
-      exact hadj.2 hadj.1
-  · by_contra hgt; push Not at hgt
-    rcases hArr ⊥ bot_le with hred | hblue
-    · obtain ⟨c⟩ := hred
-      have h1 := isValidSeq_pos ha ⟨0, h01⟩
-      exact c.toHom.map_rel (starForest_adj_center_leaf (s := a.length) (n := fun r => a[r]) ⟨0, h01⟩ ⟨0, h1⟩)
-    · obtain ⟨c⟩ := hblue
-      have hdeg_ge : b[0]'h02 ≤ G.degree (c ⟨⟨0, h02⟩, 0⟩) := by
-        let S : Finset (Fin N) := (Finset.univ : Finset (Fin (b[0]'h02))).image
-          (fun l => c ⟨⟨0, h02⟩, l.succ⟩)
-        have hsub : S ⊆ G.neighborFinset (c ⟨⟨0, h02⟩, 0⟩) := by
-          intro w hw
-          rcases Finset.mem_image.mp hw with ⟨l, _, rfl⟩
-          rw [mem_neighborFinset]
-          exact (c.toHom.map_rel (starForest_adj_center_leaf (s := b.length) (n := fun r => b[r]) ⟨0, h02⟩ l)).1
-        have hcard : S.card = b[0]'h02 := by
-          have hinj : Function.Injective (fun l : Fin (b[0]'h02) => c ⟨⟨0, h02⟩, l.succ⟩) :=
-            fun l₁ l₂ h => Fin.succ_injective _ (eq_of_heq (Sigma.ext_iff.mp (c.injective h)).2)
-          dsimp only [S]
-          rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_fin]
-        have hle := Finset.card_le_card hsub
-        rw [hcard, G.card_neighborFinset_eq_degree] at hle; exact hle
-      have := hdeg (c ⟨⟨0, h02⟩, 0⟩); omega
+theorem step1Fam_dkFam {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) (d k : ℕ) :
+    step1Fam (dkFam n m d k) = dkFam n m (d + 1) k := by
+  unfold dkFam
+  rw [step1Fam_shiftFam hn hm (fun _ hx => Nat.lt_succ_iff.mp (Finset.mem_range.mp hx))]
+  congr 1
+  ext x
+  cases x <;> simp [Finset.mem_range]
+  omega
 
-set_option maxHeartbeats 400000 in
-/-- **3-Line No-Drop Lemma + Base Case `D = 2` for `dkFam`**:
-If `F = dkFam n m d k` has `ellFam F 2 = 3`, `Δ(G) ≤ 2`, and `ArrowsFam G F`, then:
-1. `k = 0` (any `k ≥ 1` creates a pair with a `3`-star, contradicting `Δ(G) ≤ 2`!),
-2. A single achieving pair `(a₀, b₀) ∈ dkFam n m d 0` has `targetLFam F = targetL a₀ b₀`,
-3. `erdos_561_universal_D2_deg_le_two` immediately gives `targetLFam F ≤ G.edgeSet.ncard`! -/
-theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
-    {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) (d k : ℕ)
-    (hG : ArrowsFam G (dkFam n m d k))
-    (h3 : ellFam (dkFam n m d k) 2 = 3)
+theorem step2Fam_dkFam {n m : List ℕ} (d k : ℕ) :
+    step2Fam (dkFam n m d k) = dkFam n m d (k + 1) :=
+  step2Fam_shiftFam d _ k
+
+/-- At maximum degree two, the pair attaining the top row realizes the target of the whole shift family. -/
+theorem base_ell2_eq_three_shiftFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
+    {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) {d k : ℕ}
+    {S : Finset ℕ} (hS : ∀ x ∈ S, x ≤ d)
+    (hG : ArrowsFam G (shiftFam n m d S k))
+    (h3 : ellFam (shiftFam n m d S k) 2 = 3)
     (hdeg : ∀ v : Fin N, G.degree v ≤ 2) :
-    targetLFam (dkFam n m d k) ≤ G.edgeSet.ncard := by
-  set F := dkFam n m d k
-  have hF : IsValidFam F := isValidFam_dkFam hn hm d k
+    targetLFam (shiftFam n m d S k) ≤ G.edgeSet.ncard := by
+  set F := shiftFam n m d S k
+  have hF : IsValidFam F := isValidFam_shiftFam hn hm d S k
   have hne : F.Nonempty := by
     by_contra hemp; rw [Finset.not_nonempty_iff_eq_empty] at hemp
     simp [hemp, ellFam] at h3
@@ -1337,55 +1211,40 @@ theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableR
   have hp₀1 := (hF p₀ hp₀).1; have hp₀2 := (hF p₀ hp₀).2
   have h01 := isValidSeq_length_pos hp₀1; have h02 := isValidSeq_length_pos hp₀2
   obtain ⟨hhead1, hhead2⟩ := head_le_of_arrows_deg_le hp₀1 hp₀2 hdeg (hG p₀ hp₀)
-  obtain ⟨i, j, hij, heq⟩ := ell_achieved h01 h02 (n := fun r => p₀.1[r]) (m := fun r => p₀.2[r]) le_rfl (by omega)
-  have hi0 : i = ⟨0, h01⟩ := Fin.ext (show i.val = 0 by omega)
-  have hj0 : j = ⟨0, h02⟩ := Fin.ext (show j.val = 0 by omega)
-  have hsum3 : p₀.1[0]'h01 + p₀.2[0]'h02 - 1 = 3 := by
-    change ell p₀.1.length p₀.2.length (fun r => p₀.1[r]) (fun r => p₀.2[r]) 2 = 3 at hval₀
-    rw [heq, hi0, hj0] at hval₀; exact hval₀
+  rw [ellPair_two h01 h02] at hval₀
   have ha0_eq2 : p₀.1[0]'h01 = 2 := by omega
   have hb0_eq2 : p₀.2[0]'h02 = 2 := by omega
-  rcases mem_dkFam_iff.mp hp₀ with ⟨_, x₀, c₀, hx₀, hc₀, hp1eq, hp2eq⟩
-  -- Step A: 3-Line No-Drop Lemma: `k = 0`!
+  rcases mem_shiftFam_iff.mp hp₀ with ⟨_, x₀, hx₀S, c₀, hc₀, hp1eq, hp2eq⟩
+  have hx₀ := hS x₀ hx₀S
   have hk0 : k = 0 := by
     have hnx₀_len : 0 < (n.drop x₀).length := lt_of_lt_of_le (by rw [← hp1eq]; exact h01) (dropSeqIter_length_le _ _)
     have hmy₀_len : 0 < (m.drop (d - x₀)).length := lt_of_lt_of_le (by rw [← hp2eq]; exact h02) (dropSeqIter_length_le _ _)
     have hnx₀_eq : (n.drop x₀)[0]'hnx₀_len = c₀ + 2 := by
       have hget := dropSeqIter_getElem_eq hn.2.2.drop c₀ 0 (by rw [← hp1eq]; exact h01)
-      have h0eq : (dropSeqIter (n.drop x₀) c₀)[0]'(by rw [← hp1eq]; exact h01) = 2 := by
-        simpa [hp1eq] using ha0_eq2
+      have h0eq : (dropSeqIter (n.drop x₀) c₀)[0]'(by rw [← hp1eq]; exact h01) = 2 := by simpa [hp1eq] using ha0_eq2
       omega
     have hmy₀_eq : (m.drop (d - x₀))[0]'hmy₀_len = (k - c₀) + 2 := by
       have hget := dropSeqIter_getElem_eq hm.2.2.drop (k - c₀) 0 (by rw [← hp2eq]; exact h02)
-      have h0eq : (dropSeqIter (m.drop (d - x₀)) (k - c₀))[0]'(by rw [← hp2eq]; exact h02) = 2 := by
-        simpa [hp2eq] using hb0_eq2
+      have h0eq : (dropSeqIter (m.drop (d - x₀)) (k - c₀))[0]'(by rw [← hp2eq]; exact h02) = 2 := by simpa [hp2eq] using hb0_eq2
       omega
     by_contra hk_ne
     by_cases hc₀_pos : 1 ≤ c₀
-    · have hlenA : 0 < (dropSeqIter (n.drop x₀) (c₀ - 1)).length :=
-        dropSeqIter_getElem_of_ge hn.2.2.drop (c₀ - 1) 0 hnx₀_len (by omega)
-      have hlenB : 0 < (dropSeqIter (m.drop (d - x₀)) (k - (c₀ - 1))).length :=
-        dropSeqIter_getElem_of_ge hm.2.2.drop (k - (c₀ - 1)) 0 hmy₀_len (by omega)
-      let q : List ℕ × List ℕ := (dropSeqIter (n.drop x₀) (c₀ - 1), dropSeqIter (m.drop (d - x₀)) (k - (c₀ - 1)))
-      have hqF : q ∈ F := mem_dkFam_iff.mpr ⟨⟨List.length_pos_iff.mp hlenA, List.length_pos_iff.mp hlenB⟩,
-        x₀, c₀ - 1, hx₀, by omega, rfl, rfl⟩
+    · have hlenA := dropSeqIter_getElem_of_ge hn.2.2.drop (c₀ - 1) 0 hnx₀_len (by omega)
+      have hlenB := dropSeqIter_getElem_of_ge hm.2.2.drop (k - (c₀ - 1)) 0 hmy₀_len (by omega)
+      let q := (dropSeqIter (n.drop x₀) (c₀ - 1), dropSeqIter (m.drop (d - x₀)) (k - (c₀ - 1)))
+      have hqF : q ∈ F := mem_shiftFam_iff.mpr ⟨⟨List.length_pos_iff.mp hlenA, List.length_pos_iff.mp hlenB⟩,
+        x₀, hx₀S, c₀ - 1, by omega, rfl, rfl⟩
       have hqhead := (head_le_of_arrows_deg_le (hF q hqF).1 (hF q hqF).2 hdeg (hG q hqF)).1
       have hqget := (dropSeqIter_getElem_eq hn.2.2.drop (c₀ - 1) 0 hlenA).1
-      change q.1[0]'hlenA ≤ 2 at hqhead
-      dsimp only [q] at hqhead
-      omega
-    · have hlenA : 0 < (dropSeqIter (n.drop x₀) (c₀ + 1)).length :=
-        dropSeqIter_getElem_of_ge hn.2.2.drop (c₀ + 1) 0 hnx₀_len (by omega)
-      have hlenB : 0 < (dropSeqIter (m.drop (d - x₀)) (k - (c₀ + 1))).length :=
-        dropSeqIter_getElem_of_ge hm.2.2.drop (k - (c₀ + 1)) 0 hmy₀_len (by omega)
-      let q : List ℕ × List ℕ := (dropSeqIter (n.drop x₀) (c₀ + 1), dropSeqIter (m.drop (d - x₀)) (k - (c₀ + 1)))
-      have hqF : q ∈ F := mem_dkFam_iff.mpr ⟨⟨List.length_pos_iff.mp hlenA, List.length_pos_iff.mp hlenB⟩,
-        x₀, c₀ + 1, hx₀, by omega, rfl, rfl⟩
+      change q.1[0]'hlenA ≤ 2 at hqhead; dsimp only [q] at hqhead; omega
+    · have hlenA := dropSeqIter_getElem_of_ge hn.2.2.drop (c₀ + 1) 0 hnx₀_len (by omega)
+      have hlenB := dropSeqIter_getElem_of_ge hm.2.2.drop (k - (c₀ + 1)) 0 hmy₀_len (by omega)
+      let q := (dropSeqIter (n.drop x₀) (c₀ + 1), dropSeqIter (m.drop (d - x₀)) (k - (c₀ + 1)))
+      have hqF : q ∈ F := mem_shiftFam_iff.mpr ⟨⟨List.length_pos_iff.mp hlenA, List.length_pos_iff.mp hlenB⟩,
+        x₀, hx₀S, c₀ + 1, by omega, rfl, rfl⟩
       have hqhead := (head_le_of_arrows_deg_le (hF q hqF).1 (hF q hqF).2 hdeg (hG q hqF)).2
       have hqget := (dropSeqIter_getElem_eq hm.2.2.drop (k - (c₀ + 1)) 0 hlenB).1
-      change q.2[0]'hlenB ≤ 2 at hqhead
-      dsimp only [q] at hqhead
-      omega
+      change q.2[0]'hlenB ≤ 2 at hqhead; dsimp only [q] at hqhead; omega
   subst hk0
   have hc₀0 : c₀ = 0 := by omega
   subst hc₀0
@@ -1393,46 +1252,37 @@ theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableR
     rw [hp1eq, dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))]
   have hp2_drop : p₀.2 = m.drop (d - x₀) := by
     rw [hp2eq, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))]
-  have hx₀_lt : x₀ < n.length := by
-    have := List.length_drop (l := n) (i := x₀); rw [← hp1_drop] at this; omega
-  have hy₀_lt : d - x₀ < m.length := by
-    have := List.length_drop (l := m) (i := d - x₀); rw [← hp2_drop] at this; omega
   have hp1_len : p₀.1.length = n.length - x₀ := by rw [hp1_drop, List.length_drop]
   have hp2_len : p₀.2.length = m.length - (d - x₀) := by rw [hp2_drop, List.length_drop]
   have hlen_eq : lenFam F = p₀.1.length + p₀.2.length - 1 := by
     apply le_antisymm
-    · unfold lenFam
-      refine Finset.sup_le (fun q hq => ?_)
-      rcases mem_dkFam_iff.mp hq with ⟨⟨hne1, hne2⟩, x, c, hx, hc, hq1, hq2⟩
+    · unfold lenFam; refine Finset.sup_le (fun q hq => ?_)
+      rcases mem_shiftFam_iff.mp hq with ⟨⟨hne1, hne2⟩, x, hxS, c, hc, hq1, hq2⟩
       have hc0 : c = 0 := by omega
-      subst hc0
-      have hq1_d : q.1 = n.drop x := by rw [hq1, dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))]
-      have hq2_d : q.2 = m.drop (d - x) := by rw [hq2, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))]
+      have hx := hS x hxS
+      have hq1_l : q.1.length = n.length - x := by
+        rw [hq1, hc0, dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy)), List.length_drop]
+      have hq2_l : q.2.length = m.length - (d - x) := by
+        rw [hq2, hc0, Nat.sub_zero, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy)), List.length_drop]
       have h1len : 1 ≤ q.1.length := List.length_pos_iff.mpr hne1
       have h2len : 1 ≤ q.2.length := List.length_pos_iff.mpr hne2
-      have hq1_l : q.1.length = n.length - x := by rw [hq1_d, List.length_drop]
-      have hq2_l : q.2.length = m.length - (d - x) := by rw [hq2_d, List.length_drop]
       omega
     · exact Finset.le_sup (f := fun q : List ℕ × List ℕ => q.1.length + q.2.length - 1) hp₀
   have hell_eq : ∀ r, 2 ≤ r → ellFam F r = ellPair p₀.1 p₀.2 r := by
-    intro r hr
-    apply le_antisymm
-    · unfold ellFam
-      refine Finset.sup_le (fun q hq => ?_)
-      rcases mem_dkFam_iff.mp hq with ⟨⟨hne1, hne2⟩, x, c, hx, hc, hq1, hq2⟩
+    intro r hr; apply le_antisymm
+    · unfold ellFam; refine Finset.sup_le (fun q hq => ?_)
+      rcases mem_shiftFam_iff.mp hq with ⟨⟨hne1, hne2⟩, x, hxS, c, hc, hq1, hq2⟩
       have hc0 : c = 0 := by omega
-      subst hc0
+      have hx := hS x hxS
       have hq1_drop : q.1 = n.drop x := by
-        rw [hq1, dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))]
+        rw [hq1, hc0, dropSeqIter_zero (fun y hy => hn.2.1 y (List.mem_of_mem_drop hy))]
       have hq2_drop : q.2 = m.drop (d - x) := by
-        rw [hq2, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))]
+        rw [hq2, hc0, Nat.sub_zero, dropSeqIter_zero (fun y hy => hm.2.1 y (List.mem_of_mem_drop hy))]
       have hq1_len : q.1.length = n.length - x := by rw [hq1_drop, List.length_drop]
       have hq2_len : q.2.length = m.length - (d - x) := by rw [hq2_drop, List.length_drop]
       obtain ⟨hqh1, hqh2⟩ := head_le_of_arrows_deg_le (hF q hq).1 (hF q hq).2 hdeg (hG q hq)
-      have hq01 := isValidSeq_length_pos (hF q hq).1
-      have hq02 := isValidSeq_length_pos (hF q hq).2
-      unfold ellPair ell
-      refine Finset.sup_le (fun ⟨a, b⟩ hab => ?_)
+      have hq01 := isValidSeq_length_pos (hF q hq).1; have hq02 := isValidSeq_length_pos (hF q hq).2
+      unfold ellPair ell; refine Finset.sup_le (fun ⟨a, b⟩ hab => ?_)
       have hsum : (a.val + 1) + (b.val + 1) = r := (Finset.mem_filter.mp hab).2
       have hqa_le2 : q.1[a] ≤ 2 :=
         le_trans (isValidSeq_antitone (hF q hq).1 (show (⟨0, hq01⟩ : Fin q.1.length) ≤ a from Fin.mk_le_mk.mpr (Nat.zero_le a.val))) hqh1
@@ -1440,25 +1290,21 @@ theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableR
         le_trans (isValidSeq_antitone (hF q hq).2 (show (⟨0, hq02⟩ : Fin q.2.length) ≤ b from Fin.mk_le_mk.mpr (Nat.zero_le b.val))) hqh2
       have hu_lt : x + a.val < n.length := by have := a.isLt; omega
       have hv_lt : (d - x) + b.val < m.length := by have := b.isLt; omega
-      have hqa_eq : q.1[a] = n[x + a.val]'hu_lt := by
-        have h1' : (n.drop x)[a.val]'(by rw [← hq1_drop]; exact a.isLt) = n[x + a.val]'hu_lt := List.getElem_drop
-        exact Eq.trans (by congr 1) h1'
-      have hqb_eq : q.2[b] = m[(d - x) + b.val]'hv_lt := by
-        have h2' : (m.drop (d - x))[b.val]'(by rw [← hq2_drop]; exact b.isLt) = m[(d - x) + b.val]'hv_lt := List.getElem_drop
-        exact Eq.trans (by congr 1) h2'
+      have hqa_eq : q.1[a] = n[x + a.val]'hu_lt :=
+        Eq.trans (by congr 1) (List.getElem_drop (xs := n) (i := x) (j := a.val) (h := by rw [← hq1_drop]; exact a.isLt))
+      have hqb_eq : q.2[b] = m[(d - x) + b.val]'hv_lt :=
+        Eq.trans (by congr 1) (List.getElem_drop (xs := m) (i := d - x) (j := b.val) (h := by rw [← hq2_drop]; exact b.isLt))
       change q.1[a] + q.2[b] - 1 ≤ ellPair p₀.1 p₀.2 r
       by_cases hu : x₀ ≤ x + a.val
       · by_cases hv : d - x₀ ≤ (d - x) + b.val
         · let a' : Fin p₀.1.length := ⟨x + a.val - x₀, by omega⟩
           let b' : Fin p₀.2.length := ⟨(d - x) + b.val - (d - x₀), by omega⟩
-          have ha'_eq : p₀.1[a'] = n[x + a.val]'hu_lt := by
-            have h1' : (n.drop x₀)[a'.val]'(by rw [← hp1_drop]; exact a'.isLt) = n[x₀ + a'.val]'(by dsimp [a']; omega) := List.getElem_drop
-            have h1'' : p₀.1[a'] = n[x₀ + a'.val]'(by dsimp [a']; omega) := Eq.trans (by congr 1) h1'
-            exact h1''.trans (by congr 1; dsimp [a']; omega)
-          have hb'_eq : p₀.2[b'] = m[(d - x) + b.val]'hv_lt := by
-            have h2' : (m.drop (d - x₀))[b'.val]'(by rw [← hp2_drop]; exact b'.isLt) = m[(d - x₀) + b'.val]'(by dsimp [b']; omega) := List.getElem_drop
-            have h2'' : p₀.2[b'] = m[(d - x₀) + b'.val]'(by dsimp [b']; omega) := Eq.trans (by congr 1) h2'
-            exact h2''.trans (by congr 1; dsimp [b']; omega)
+          have ha'_eq : p₀.1[a'] = n[x + a.val]'hu_lt :=
+            (Eq.trans (by congr 1) (List.getElem_drop (xs := n) (i := x₀) (j := a'.val) (h := by rw [← hp1_drop]; exact a'.isLt))).trans
+              (by congr 1; dsimp [a']; omega)
+          have hb'_eq : p₀.2[b'] = m[(d - x) + b.val]'hv_lt :=
+            (Eq.trans (by congr 1) (List.getElem_drop (xs := m) (i := d - x₀) (j := b'.val) (h := by rw [← hp2_drop]; exact b'.isLt))).trans
+              (by congr 1; dsimp [b']; omega)
           have hsum' : (a'.val + 1) + (b'.val + 1) = r := by dsimp [a', b']; omega
           have hle := le_ell_of_add (n := fun t => p₀.1[t]) (m := fun t => p₀.2[t]) a' b' hsum'
           change p₀.1[a'] + p₀.2[b'] - 1 ≤ ellPair p₀.1 p₀.2 r at hle
@@ -1466,37 +1312,28 @@ theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableR
         · let a' : Fin p₀.1.length := ⟨r - 2, by omega⟩
           let b' : Fin p₀.2.length := ⟨0, h02⟩
           have ha'_ge : n[x + a.val]'hu_lt ≤ p₀.1[a'] := by
-            have h1' : (n.drop x₀)[a'.val]'(by rw [← hp1_drop]; exact a'.isLt) = n[x₀ + a'.val]'(by dsimp [a']; omega) := List.getElem_drop
-            have h1'' : p₀.1[a'] = n[x₀ + a'.val]'(by dsimp [a']; omega) := Eq.trans (by congr 1) h1'
+            have h1'' : p₀.1[a'] = n[x₀ + a'.val]'(by dsimp [a']; omega) :=
+              Eq.trans (by congr 1) (List.getElem_drop (xs := n) (i := x₀) (j := a'.val) (h := by rw [← hp1_drop]; exact a'.isLt))
             rw [h1'']
-            have hidx : (⟨x₀ + a'.val, by dsimp [a']; omega⟩ : Fin n.length) ≤ ⟨x + a.val, hu_lt⟩ :=
-              Fin.mk_le_mk.mpr (by dsimp [a']; omega)
-            exact isValidSeq_antitone hn hidx
-          have hb'_ge : m[(d - x) + b.val]'hv_lt ≤ p₀.2[b'] := by
-            have : p₀.2[b'] = 2 := hb0_eq2
-            rw [this, ← hqb_eq]; exact hqb_le2
+            exact isValidSeq_antitone hn (show (⟨x₀ + a'.val, by dsimp [a']; omega⟩ : Fin n.length) ≤ ⟨x + a.val, hu_lt⟩ from Fin.mk_le_mk.mpr (by dsimp [a']; omega))
           have hsum' : (a'.val + 1) + (b'.val + 1) = r := by dsimp [a', b']; omega
           have hle := le_ell_of_add (n := fun t => p₀.1[t]) (m := fun t => p₀.2[t]) a' b' hsum'
           change p₀.1[a'] + p₀.2[b'] - 1 ≤ ellPair p₀.1 p₀.2 r at hle
+          have : p₀.2[b'] = 2 := hb0_eq2
           rw [hqa_eq, hqb_eq]; omega
       · let a' : Fin p₀.1.length := ⟨0, h01⟩
         let b' : Fin p₀.2.length := ⟨r - 2, by omega⟩
-        have ha'_ge : n[x + a.val]'hu_lt ≤ p₀.1[a'] := by
-          have : p₀.1[a'] = 2 := ha0_eq2
-          rw [this, ← hqa_eq]; exact hqa_le2
         have hb'_ge : m[(d - x) + b.val]'hv_lt ≤ p₀.2[b'] := by
-          have h2' : (m.drop (d - x₀))[b'.val]'(by rw [← hp2_drop]; exact b'.isLt) = m[(d - x₀) + b'.val]'(by dsimp [b']; omega) := List.getElem_drop
-          have h2'' : p₀.2[b'] = m[(d - x₀) + b'.val]'(by dsimp [b']; omega) := Eq.trans (by congr 1) h2'
+          have h2'' : p₀.2[b'] = m[(d - x₀) + b'.val]'(by dsimp [b']; omega) :=
+            Eq.trans (by congr 1) (List.getElem_drop (xs := m) (i := d - x₀) (j := b'.val) (h := by rw [← hp2_drop]; exact b'.isLt))
           rw [h2'']
-          have hidx : (⟨(d - x₀) + b'.val, by dsimp [b']; omega⟩ : Fin m.length) ≤ ⟨(d - x) + b.val, hv_lt⟩ :=
-            Fin.mk_le_mk.mpr (by dsimp [b']; omega)
-          exact isValidSeq_antitone hm hidx
+          exact isValidSeq_antitone hm (show (⟨(d - x₀) + b'.val, by dsimp [b']; omega⟩ : Fin m.length) ≤ ⟨(d - x) + b.val, hv_lt⟩ from Fin.mk_le_mk.mpr (by dsimp [b']; omega))
         have hsum' : (a'.val + 1) + (b'.val + 1) = r := by dsimp [a', b']; omega
         have hle := le_ell_of_add (n := fun t => p₀.1[t]) (m := fun t => p₀.2[t]) a' b' hsum'
         change p₀.1[a'] + p₀.2[b'] - 1 ≤ ellPair p₀.1 p₀.2 r at hle
+        have : p₀.1[a'] = 2 := ha0_eq2
         rw [hqa_eq, hqb_eq]; omega
     · exact Finset.le_sup (f := fun q : List ℕ × List ℕ => ellPair q.1 q.2 r) hp₀
-  -- Step C: `targetLFam F = targetL p₀.1 p₀.2 0 ≤ G.edgeSet.ncard` by `erdos_561_universal_D2_deg_le_two`!
   have htarget : targetLFam F = targetL p₀.1.length p₀.2.length (fun r => p₀.1[r]) (fun r => p₀.2[r]) 0 := by
     unfold targetLFam targetL
     rw [hlen_eq, show p₀.1.length + p₀.2.length - 1 + 1 = p₀.1.length + p₀.2.length by omega, zero_add]
@@ -1505,6 +1342,14 @@ theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableR
   exact erdos_561_universal_D2_deg_le_two h01 h02 G (fun r => p₀.1[r]) (fun r => p₀.2[r])
     (isValidSeq_antitone hp₀1) (isValidSeq_antitone hp₀2)
     (isValidSeq_pos hp₀1) (isValidSeq_pos hp₀2) ha0_eq2 hb0_eq2 hdeg (hG p₀ hp₀)
+
+theorem base_ell2_eq_three_dkFam {N : ℕ} {G : SimpleGraph (Fin N)} [DecidableRel G.Adj]
+    {n m : List ℕ} (hn : IsValidSeq n) (hm : IsValidSeq m) (d k : ℕ)
+    (hG : ArrowsFam G (dkFam n m d k))
+    (h3 : ellFam (dkFam n m d k) 2 = 3)
+    (hdeg : ∀ v : Fin N, G.degree v ≤ 2) :
+    targetLFam (dkFam n m d k) ≤ G.edgeSet.ncard :=
+  base_ell2_eq_three_shiftFam hn hm (fun _ hx => Nat.lt_succ_iff.mp (Finset.mem_range.mp hx)) hG h3 hdeg
 
 /-! ### 1-Line Concentrated Parity-Waste (CPW) Theorem -/
 

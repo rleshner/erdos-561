@@ -87,6 +87,12 @@ lemma starForest_noniso_card_le {N s : ℕ} {R : SimpleGraph (Fin N)} [Decidable
   rw [Finset.card_image_of_injective _ hinj, Finset.card_univ, Fintype.card_sigma] at hcard
   simpa using hcard
 
+/-- A subgraph and its complement in the host partition the edges. -/
+lemma edgeSet_ncard_add_sdiff {N : ℕ} {H_2 M_H : SimpleGraph (Fin N)} (hle : M_H ≤ H_2) :
+    M_H.edgeSet.ncard + (H_2 \ M_H).edgeSet.ncard = H_2.edgeSet.ncard := by
+  rw [edgeSet_sdiff, Nat.add_comm]
+  exact Set.ncard_sdiff_add_ncard_of_subset (edgeSet_mono hle)
+
 /-- Subgraph of `G` supported on a set of components `S : Finset G.ConnectedComponent`. -/
 def compSubgraph {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset G.ConnectedComponent) :
     SimpleGraph (Fin N) where
@@ -146,7 +152,7 @@ lemma compSubgraph_edgeSet_ncard {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset
 
 lemma compSubgraph_edge_partition {N : ℕ} (G : SimpleGraph (Fin N)) (S : Finset G.ConnectedComponent) :
     (compSubgraph G S).edgeSet.ncard + (compSubgraph G (Finset.univ \ S)).edgeSet.ncard = G.edgeSet.ncard := by
-  rw [← compSubgraph_sdiff, edgeSet_sdiff, Nat.add_comm]
-  exact Set.ncard_sdiff_add_ncard_of_subset (edgeSet_mono (compSubgraph_le G S))
+  rw [← compSubgraph_sdiff]
+  exact edgeSet_ncard_add_sdiff (compSubgraph_le G S)
 
 end Erdos561

@@ -1,11 +1,6 @@
 module
 
-public import Mathlib.Algebra.Group.Action.Defs
-public import Mathlib.Order.Interval.Finset.Nat
-public import Mathlib.Algebra.BigOperators.Ring.Finset
-public import Mathlib.Tactic.Linarith
-public import Mathlib.Tactic.Ring
-public import Mathlib.Tactic.Positivity
+public import Erdos561.Gap2.Core.Gap2LPDual
 public import Mathlib.Tactic.IntervalCases
 public import Mathlib.Tactic.FinCases
 
@@ -15,103 +10,15 @@ namespace Erdos561
 
 /-- Tight `+ 3` Theorem 3.3 at `D - 1 ≥ 4`: `Ma * s + Mb * t + Sa + Sb ≤ (D - 1) * w + e + 3`. -/
 lemma gap2_thm33_tight_Dsub1 {D w s t Sa Sb e Ma Mb : ℕ}
-    (hD : 5 ≤ D) (hs : s ≤ w) (ht : t ≤ w) (hst : w + 2 ≤ s + t)
-    (hSa : Sa + s ≤ 2 * w + 1) (hSb : Sb + t ≤ 2 * w + 1)
-    (hSa_e : Sa + s + t ≤ 2 * w + 2 + e) (hSb_e : Sb + s + t ≤ 2 * w + 2 + e)
-    (hMa : Ma ≤ D - 3) (hMb : Mb ≤ D - 3) (hMsum : Ma + Mb ≤ D - 2) :
+    (hD : 5 ≤ D) (hs : s ≤ w) (ht : t ≤ w) :
+    (hst : w + 2 ≤ s + t) →
+    (hSa : Sa + s ≤ 2 * w + 1) → (hSb : Sb + t ≤ 2 * w + 1) →
+    (hSa_e : Sa + s + t ≤ 2 * w + 2 + e) → (hSb_e : Sb + s + t ≤ 2 * w + 2 + e) →
+    (hMa : Ma ≤ D - 3) → (hMb : Mb ≤ D - 3) → (hMsum : Ma + Mb ≤ D - 2) →
     Ma * s + Mb * t + Sa + Sb ≤ (D - 1) * w + e + 3 := by
-  set D' := D - 1
-  have hD'4 : 4 ≤ D' := by omega
-  have hMa' : Ma ≤ D' - 2 := by omega
-  have hMb' : Mb ≤ D' - 2 := by omega
-  have hMsum' : Ma + Mb ≤ D' - 1 := by omega
-  by_cases hew : w ≤ e
-  · by_cases hMa0 : Ma = 0
-    · subst hMa0
-      have h1 : Mb * t ≤ (D' - 2) * w := Nat.mul_le_mul hMb' ht
-      have h2 : (D' - 2) * w + 2 * w = D' * w := by
-        calc (D' - 2) * w + 2 * w = (D' - 2 + 2) * w := (Nat.add_mul ..).symm
-          _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-      nlinarith
-    · by_cases hMb0 : Mb = 0
-      · subst hMb0
-        have h1 : Ma * s ≤ (D' - 2) * w := Nat.mul_le_mul hMa' hs
-        have h2 : (D' - 2) * w + 2 * w = D' * w := by
-          calc (D' - 2) * w + 2 * w = (D' - 2 + 2) * w := (Nat.add_mul ..).symm
-            _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-        nlinarith
-      · have h1 : (Ma - 1) * s + (Mb - 1) * t ≤ (D' - 3) * w := by
-          calc (Ma - 1) * s + (Mb - 1) * t ≤ (Ma - 1) * w + (Mb - 1) * w :=
-                Nat.add_le_add (Nat.mul_le_mul_left _ hs) (Nat.mul_le_mul_left _ ht)
-            _ = ((Ma - 1) + (Mb - 1)) * w := (Nat.add_mul ..).symm
-            _ ≤ (D' - 3) * w := Nat.mul_le_mul_right _ (by omega)
-        have hMs : Ma * s = (Ma - 1) * s + s := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Ma by omega), Nat.add_mul, one_mul]
-        have hMt : Mb * t = (Mb - 1) * t + t := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Mb by omega), Nat.add_mul, one_mul]
-        have hDw : (D' - 3) * w + 3 * w = D' * w := by
-          calc (D' - 3) * w + 3 * w = (D' - 3 + 3) * w := (Nat.add_mul ..).symm
-            _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-        omega
-  · push Not at hew
-    by_cases hMa0 : Ma = 0
-    · subst hMa0
-      by_cases hMb0 : Mb = 0
-      · subst hMb0
-        have : 3 * w ≤ D' * w := Nat.mul_le_mul_right w (by omega)
-        omega
-      · have hMt : Mb * t = (Mb - 1) * t + t := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Mb by omega), Nat.add_mul, one_mul]
-        have h1 : (Mb - 1) * t ≤ (D' - 3) * w := Nat.mul_le_mul (by omega) ht
-        have hDw : (D' - 3) * w + 3 * w = D' * w := by
-          calc (D' - 3) * w + 3 * w = (D' - 3 + 3) * w := (Nat.add_mul ..).symm
-            _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-        omega
-    · by_cases hMb0 : Mb = 0
-      · subst hMb0
-        have hMs : Ma * s = (Ma - 1) * s + s := by
-          conv_lhs => rw [← Nat.sub_add_cancel (show 1 ≤ Ma by omega), Nat.add_mul, one_mul]
-        have h1 : (Ma - 1) * s ≤ (D' - 3) * w := Nat.mul_le_mul (by omega) hs
-        have hDw : (D' - 3) * w + 3 * w = D' * w := by
-          calc (D' - 3) * w + 3 * w = (D' - 3 + 3) * w := (Nat.add_mul ..).symm
-            _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-        omega
-      · by_cases hMa1 : Ma = 1
-        · subst hMa1
-          by_cases hMb1 : Mb = 1
-          · subst hMb1
-            have : 4 * w ≤ D' * w := Nat.mul_le_mul_right w (by omega)
-            omega
-          · have hMt : Mb * t = (Mb - 2) * t + 2 * t := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Mb by omega), Nat.add_mul]
-            have h1 : (Mb - 2) * t ≤ (D' - 4) * w := Nat.mul_le_mul (by omega) ht
-            have hDw : (D' - 4) * w + 4 * w = D' * w := by
-              calc (D' - 4) * w + 4 * w = (D' - 4 + 4) * w := (Nat.add_mul ..).symm
-                _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-            omega
-        · by_cases hMb1 : Mb = 1
-          · subst hMb1
-            have hMs : Ma * s = (Ma - 2) * s + 2 * s := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Ma by omega), Nat.add_mul]
-            have h1 : (Ma - 2) * s ≤ (D' - 4) * w := Nat.mul_le_mul (by omega) hs
-            have hDw : (D' - 4) * w + 4 * w = D' * w := by
-              calc (D' - 4) * w + 4 * w = (D' - 4 + 4) * w := (Nat.add_mul ..).symm
-                _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-            omega
-          · have hD'5 : 5 ≤ D' := by omega
-            have hMs : Ma * s = (Ma - 2) * s + 2 * s := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Ma by omega), Nat.add_mul]
-            have hMt : Mb * t = (Mb - 2) * t + 2 * t := by
-              conv_lhs => rw [← Nat.sub_add_cancel (show 2 ≤ Mb by omega), Nat.add_mul]
-            have h1 : (Ma - 2) * s + (Mb - 2) * t ≤ (D' - 5) * w := by
-              calc (Ma - 2) * s + (Mb - 2) * t ≤ (Ma - 2) * w + (Mb - 2) * w :=
-                    Nat.add_le_add (Nat.mul_le_mul_left _ hs) (Nat.mul_le_mul_left _ ht)
-                _ = ((Ma - 2) + (Mb - 2)) * w := (Nat.add_mul ..).symm
-                _ ≤ (D' - 5) * w := Nat.mul_le_mul_right _ (by omega)
-            have hDw : (D' - 5) * w + 5 * w = D' * w := by
-              calc (D' - 5) * w + 5 * w = (D' - 5 + 5) * w := (Nat.add_mul ..).symm
-                _ = D' * w := by rw [Nat.sub_add_cancel (by omega)]
-            omega
+  intro _ hSa hSb hSa_e hSb_e hMa hMb hMsum
+  exact gap2_thm33_of_four_le (D := D - 1) (by omega) hs ht hSa hSb hSa_e hSb_e
+    (by omega) (by omega) (by omega)
 
 /-- Arithmetic closure for `k = 0, bothFit, 1 ≤ W_D ≤ Δ, u_h = 1 (∀ h ∈ Icc 1 D)` when `1 ≤ y_D`.
 Combines `Fin 7` full dominating set + 4-threshold partial dominating set + max-cut + vertex packing. -/

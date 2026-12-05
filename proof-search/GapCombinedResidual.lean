@@ -109,6 +109,37 @@ private def cellWidth (A B : Nat → Nat) (d : Nat) (S : Finset Nat) (h : Nat) :
     let v := h + 1 - u
     if x < A u ∧ d - x < B v then A u + B v - d - 1 else 0
 
+/-- For each layer, a legal combined shift draws its width from one of the
+two monochromatic residuals. The choice may depend on the layer. -/
+private theorem clipped_cell_le_max (A B R Q : Nat → Nat) {d e p q h : Nat} {S T : Finset Nat}
+    (hS : ∀ x ∈ S, x ≤ d) (hT : ∀ y ∈ T, y ≤ e) (cover : ∀ y ∈ T, p ≤ y ∨ q ≤ e-y) :
+    cellWidth (fun u => min (A u) (R u+p)) (fun v => min (B v) (Q v+q))
+      (d+e) (finsetAdd S T) h ≤ max (cellWidth R B d S h) (cellWidth A Q d S h) := by
+  unfold cellWidth
+  refine Finset.sup_le fun u hu => Finset.sup_le fun z hz => ?_
+  obtain ⟨x,hx,y,hy,rfl⟩ := mem_finsetAdd_iff.mp hz
+  let v := h+1-u
+  change (if x+y < min (A u) (R u+p) ∧ d+e-(x+y) < min (B v) (Q v+q)
+    then min (A u) (R u+p) + min (B v) (Q v+q) - (d+e) - 1 else 0) ≤ _
+  split
+  · rename_i hits
+    have dx := hS x hx
+    have ey := hT y hy
+    have lower (P M : Nat → Nat) (red : x < P u) (blue : d-x < M v) :
+        P u + M v - d - 1 ≤ cellWidth P M d S h := by
+      let f (i z : Nat) := if z < P i ∧ d-z < M (h+1-i) then P i + M (h+1-i) - d - 1 else 0
+      have at₁ : f u x ≤ S.sup (f u) := Finset.le_sup hx
+      have at₂ : S.sup (f u) ≤ (Icc 1 h).sup (fun i => S.sup (f i)) := Finset.le_sup (f := fun i => S.sup (f i)) hu
+      simpa [f,v,cellWidth,red,blue] using at₁.trans at₂
+    rcases cover y hy with left | right
+    · apply le_trans _ (le_max_left _ _)
+      apply le_trans _ (lower R B (by omega) (by omega))
+      omega
+    · apply le_trans _ (le_max_right _ _)
+      apply le_trans _ (lower A Q (by omega) (by omega))
+      omega
+  · exact Nat.zero_le _
+
 private lemma cell_width_eq {a b : List Nat} (ha : IsValidSeq a) (hb : IsValidSeq b)
     {A B : Nat → Nat} (ca : ∀ j, 1 ≤ j → countGe a j = A j)
     (cb : ∀ j, 1 ≤ j → countGe b j = B j) {d h : Nat} (hh : 1 ≤ h)
@@ -170,6 +201,24 @@ private lemma target_from_counts {a b : List Nat} (ha : IsValidSeq a) (hb : IsVa
            by_contra! he; exact ho (mem_Icc.mpr ⟨hp,he⟩)
          · intro _ _ _; rfl
        _ = _ := sum_congr rfl (fun h hh => cell_width_eq ha hb ca cb (mem_Icc.mp hh).1 hS)
+
+/-- Add the larger of the two monochromatic widths at each height to bound
+every legal combined family, even when a monochromatic remainder is empty. -/
+private theorem clipped_target_ceiling {a b r s : List Nat} (ha : IsValidSeq a) (hb : IsValidSeq b)
+    {d e p q m n : Nat} {S T : Finset Nat} (pp : 1 ≤ p) (qq : 1 ≤ q)
+    (hS : ∀ x ∈ S, x ≤ d) (hT : ∀ y ∈ T, y ≤ e) (cover : ∀ y ∈ T, p ≤ y ∨ q ≤ e-y)
+    (za : ∀ j, m < j → countGe a j = 0) (zb : ∀ j, n < j → countGe b j = 0) :
+    targetLFam (shiftFam (clippedSeq a r p) (clippedSeq b s q) (d+e) (finsetAdd S T) 0) ≤
+      ∑ h ∈ Icc 1 (m+n-1), max (cellWidth (countGe r) (countGe b) d S h)
+        (cellWidth (countGe a) (countGe s) d S h) := by
+  obtain ⟨va,ca⟩ := clip_spec_pos (r := r) ha p (by omega)
+  obtain ⟨vb,cb⟩ := clip_spec_pos (r := s) hb q (by omega)
+  have bound (z) (hz : z ∈ finsetAdd S T) : z ≤ d+e := by
+    obtain ⟨x,hx,y,hy,rfl⟩ := mem_finsetAdd_iff.mp hz
+    exact Nat.add_le_add (hS x hx) (hT y hy)
+  rw [target_from_counts va vb ca cb bound (m := m) (n := n)
+    (fun j hj => by simp [clippedCount,za j hj]) (fun j hj => by simp [clippedCount,zb j hj])]
+  exact sum_le_sum (fun h _ => clipped_cell_le_max _ _ _ _ hS hT cover)
 
 private theorem transfer_shift {N d e x y : Nat} {H : SimpleGraph (Fin N)} {S : Finset Nat}
     {n m a b : List Nat} (hn : IsValidSeq n) (hm : IsValidSeq m) (ha : IsValidSeq a) (hb : IsValidSeq b)
@@ -319,6 +368,105 @@ theorem clipped_extraction_bound {N D d : Nat} {G : SimpleGraph (Fin N)} {n m : 
 
 #print axioms clipped_extraction_bound
 
+/-- All legal offsets for the two certified monochromatic remainders. -/
+def clipOffsets (p q e : Nat) : Finset Nat :=
+  (range (e+1)).filter fun y => p ≤ y ∨ q ≤ e-y
+
+private lemma clipOffsets_spec {p q e y : Nat} :
+    y ∈ clipOffsets p q e ↔ y ≤ e ∧ (p ≤ y ∨ q ≤ e-y) := by
+  simp [clipOffsets]
+
+private lemma normalize_offsets (p q e : Nat) :
+    ∃ f, (f=p ∨ f=q) ∧ ∀ y, y ≤ e → (p ≤ y ∨ q ≤ e-y) →
+      ∃ z ∈ clipOffsets p q f, z ≤ y ∧ f-z ≤ e-y := by
+  let f := if max p q ≤ e then max p q else if p ≤ e then p else q
+  refine ⟨f, by dsimp [f]; split_ifs <;> omega, ?_⟩
+  intro y hy h
+  rcases h with red | blue
+  · refine ⟨min y f, clipOffsets_spec.mpr ⟨min_le_right .., Or.inl ?_⟩, min_le_left .., ?_⟩ <;>
+      dsimp [f] <;> split_ifs <;> omega
+  · refine ⟨min y (f-q), clipOffsets_spec.mpr ⟨?_, Or.inr ?_⟩, min_le_left .., ?_⟩ <;>
+      dsimp [f] <;> split_ifs <;> omega
+
+private lemma target_mono_offsets {n m a b : List Nat} {d f : Nat} {S T : Finset Nat}
+    (hn : IsValidSeq n) (hm : IsValidSeq m) (ha : IsValidSeq a) (hb : IsValidSeq b)
+    (red : ∀ j, 1 ≤ j → countGe n j ≤ countGe a j)
+    (blue : ∀ j, 1 ≤ j → countGe m j ≤ countGe b j)
+    (hS : ∀ x ∈ S, x ≤ d) (hT : ∀ y ∈ T, y ≤ f)
+    (covers : ∀ x ∈ S, ∃ y ∈ T, y ≤ x ∧ f-y ≤ d-x) :
+    targetLFam (shiftFam n m d S 0) ≤ targetLFam (shiftFam a b f T 0) := by
+  rw [targetLFam_eq_sum_layerW (isValidFam_shiftFam hn hm _ _ _)]
+  refine le_trans ?_ (sum_layerW_Icc_le_targetLFam (isValidFam_shiftFam ha hb f T 0) (ellFam (shiftFam n m d S 0) 2))
+  apply sum_le_sum
+  intro h hh
+  have pos := (mem_Icc.mp hh).1
+  by_cases wide : 1 ≤ layerW (shiftFam n m d S 0) h
+  · obtain ⟨x,hx,u,v,hu,hv,eq,r,s,width⟩ := layerW_shiftFam_achieved_UV hn hm hS pos wide
+    obtain ⟨y,hy,yr,yb⟩ := covers x hx
+    have ru := red u hu
+    have bv := blue v hv
+    have w := layerW_shiftFam_ge_of_UV (k := 0) ha hb hT hy pos hu hv eq (by omega) (by omega)
+    have := hS x hx
+    have := hT y hy
+    omega
+  · omega
+
+private lemma cap_counts {n : List Nat} (hn : IsValidSeq n) (w b p j : Nat) (hj : 1 ≤ j) :
+    clippedCount n (exactRemQK n w b 0) p j =
+    clippedCount n (exactRemQK n w b 0) (min p w) j := by
+  have keep := exactRemQKCount_ge_drop n hn w b 0 (v := j)
+  rw [ns_countGe_drop_antitone hn.2.2, ←countGe_exactRemQK n w b 0 hj] at keep
+  unfold clippedCount
+  omega
+
+/-- For each component of half-size (w), at most (2w^2) choices suffice:
+cap both thresholds at (w), choose one of them as the total shift, and use
+all allowed offsets. This dominates every legal choice, for all layers together. -/
+theorem clipped_extraction_normal_form {N D d : Nat} {G : SimpleGraph (Fin N)}
+    {n m : List Nat} (hn : IsValidSeq n) (hm : IsValidSeq m) {S : Finset Nat} (hS : ∀ x ∈ S, x ≤ d)
+    {Ks : List (Finset (Fin N))} (nd : Ks.Nodup) {K X : Finset (Fin N)} (hw : 1 ≤ K.card/2)
+    {p q e : Nat} (pp : 1 ≤ p) (qq : 1 ≤ q) {T : Finset Nat}
+    (cap : ∀ y ∈ T, y ≤ e) (cover : ∀ y ∈ T, p ≤ y ∨ q ≤ e-y) :
+    let P := min p (K.card/2)
+    let Q := min q (K.card/2)
+    ∃ f, (f=P ∨ f=Q) ∧ targetLFam (clippedExtraction G D n m d S Ks K X p q e T) ≤
+      targetLFam (clippedExtraction G D n m d S Ks K X P Q f (clipOffsets P Q f)) := by
+  intro P Q
+  let w := K.card/2
+  let b := bdryDef G D K
+  obtain ⟨f,choice,reduce⟩ := normalize_offsets P Q e
+  refine ⟨f,choice,?_⟩
+  have compare {a : List Nat} (ha : IsValidSeq a) {s : Nat} (hs : 1 ≤ s) :
+      let A := exactRemQK a w b 0
+      IsValidSeq (clippedSeq a A s) ∧ IsValidSeq (clippedSeq a A (min s w)) ∧
+      ∀ j, 1 ≤ j → countGe (clippedSeq a A s) j ≤ countGe (clippedSeq a A (min s w)) j := by
+    intro A
+    obtain ⟨ok,h⟩ := clip_spec_pos (r:=A) ha s (by omega)
+    obtain ⟨ok',h'⟩ := clip_spec_pos (r:=A) ha (min s w) (by dsimp [w]; omega)
+    exact ⟨ok,ok',fun j hj => (h j hj).le.trans ((cap_counts ha w b s j hj).trans (h' j hj).symm).le⟩
+  obtain ⟨vn,va,cr⟩ := compare hn pp
+  obtain ⟨vm,vb,cb⟩ := compare hm qq
+  let U := finsetAdd S (achievableSet (Ks.erase K) X)
+  have base (a) (ha : a ∈ U) : a ≤ d + (((Ks.erase K).map (fun C => C.card/2)).sum + X.card) := by
+    obtain ⟨x,hx,t,ht,rfl⟩ := mem_finsetAdd_iff.mp ha
+    exact Nat.add_le_add (hS x hx) (achievableSet_le_delta (nd.erase K) ht)
+  have total {g : Nat} {V : Finset Nat} (bounds : ∀ y ∈ V, y ≤ g) (z) (hz : z ∈ finsetAdd U V) :
+      z ≤ d + (((Ks.erase K).map (fun C => C.card/2)).sum + X.card) + g := by
+    obtain ⟨a,ha,y,hy,rfl⟩ := mem_finsetAdd_iff.mp hz
+    exact Nat.add_le_add (base a ha) (bounds y hy)
+  apply target_mono_offsets vn vm va vb cr cb (total cap) (total (fun _ hy => (clipOffsets_spec.mp hy).1))
+  intro z hz
+  obtain ⟨a,ha,y,hy,rfl⟩ := mem_finsetAdd_iff.mp hz
+  have legal : P ≤ y ∨ Q ≤ e-y := (cover y hy).imp ((min_le_left ..).trans ·) ((min_le_left ..).trans ·)
+  obtain ⟨v,hv,leR,leB⟩ := reduce y (cap y hy) legal
+  refine ⟨a+v,mem_finsetAdd_iff.mpr ⟨a,ha,v,hv,rfl⟩, Nat.add_le_add_left leR a,?_⟩
+  have := base a ha
+  have := cap y hy
+  have := (clipOffsets_spec.mp hv).1
+  omega
+
+#print axioms clipped_extraction_normal_form
+
 private def thresholds (f : Fin 6 → Nat) (j : Nat) : Nat :=
   if hj : j-1 < 6 then f ⟨j-1,hj⟩ else 0
 
@@ -372,5 +520,98 @@ private theorem degree_ten_example {N : Nat} {H : SimpleGraph (Fin N)} (ih : IH_
   rwa [price] at lower
 
 #print axioms degree_ten_example
+
+private lemma validSeq_of_checks {a : List Nat}
+    (checks : a ≠ [] ∧ a.all (fun j => decide (1 ≤ j)) ∧ a.Pairwise (· ≥ ·)) : IsValidSeq a :=
+  ⟨checks.1,fun j hj => of_decide_eq_true (List.all_eq_true.mp checks.2.1 j hj),checks.2.2⟩
+
+namespace TwoComponentExample
+
+private def redStars := [8,8,7,3,3] ++ List.replicate 47 1
+private def blueStars := [10,6,5,5,4,4,2,2,2,2,2] ++ List.replicate 41 1
+
+private theorem redValid : IsValidSeq redStars := validSeq_of_checks (by decide)
+private theorem blueValid : IsValidSeq blueStars := validSeq_of_checks (by decide)
+
+private lemma above {a : List Nat} (ha : IsValidSeq a)
+    {H : Nat} (head : a[0]'(isValidSeq_length_pos ha) = H) {j : Nat} (hj : H < j) :
+    countGe a j = 0 := countGe_eq_zero_of_head_lt ha (head ▸ hj)
+
+/-- For either component, every legal clip has residual target at most 71.
+The original forest pair attaining height eleven has heads eight and four. -/
+private theorem every_clip {w k p q e : Nat} {T : Finset Nat}
+    (components : w=27 ∧ k=20 ∨ w=20 ∧ k=27) (pp : 1 ≤ p) (qq : 1 ≤ q)
+    (hT : ∀ y ∈ T, y ≤ e) (cover : ∀ y ∈ T, p ≤ y ∨ q ≤ e-y) :
+    let S := finsetAdd ({0,5} : Finset Nat) {0,k}
+    let r := exactRemQK redStars w 2 0
+    let s := exactRemQK blueStars w 2 0
+    targetLFam (shiftFam (clippedSeq redStars r p) (clippedSeq blueStars s q)
+      (5+k+e) (finsetAdd S T) 0) ≤ 71 := by
+  intro S r s
+  have bound (x) (hx : x ∈ S) : x ≤ 5+k := by
+    obtain ⟨i,hi,j,hj,rfl⟩ := mem_finsetAdd_iff.mp hx
+    simp only [mem_insert,mem_singleton] at hi hj
+    omega
+  apply (clipped_target_ceiling (r:=r) (s:=s) redValid blueValid pp qq bound hT cover
+    (fun _ => above redValid (H:=8) rfl) (fun _ => above blueValid (H:=10) rfl)).trans
+  rcases components with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> decide +revert
+
+/-- The source target is 551. Removing both components pays 478. Removing
+only the half-size 27 component pays 274 and leaves an ordinary target of 279. -/
+private theorem costs :
+    targetLFam (shiftFam redStars blueStars 5 {0,5} 0) = 551 ∧
+    10*27+(10-2)/2 + (10*20+(10-2)/2) = 478 ∧
+    targetLFam (shiftFam redStars blueStars 32 {0,5,27,32} 0) = 279 := by
+  have table {d : Nat} {S : Finset Nat} (cap : ∀ x ∈ S, x ≤ d) :=
+    target_from_counts redValid blueValid (fun _ _ => rfl) (fun _ _ => rfl) cap
+      (m:=8) (n:=10) (fun _ => above redValid (H:=8) rfl) (fun _ => above blueValid (H:=10) rfl)
+  rw [table (fun x hx => by simp only [mem_insert,mem_singleton] at hx; omega),
+    table (fun x hx => by simp only [mem_insert,mem_singleton] at hx; omega)]
+  decide
+
+#print axioms every_clip
+#print axioms costs
+
+end TwoComponentExample
+
+namespace PaidExample
+
+set_option maxRecDepth 16384
+
+private def reds := List.replicate 22 9 ++ List.replicate 2 4 ++
+  List.replicate 14 2 ++ List.replicate 204 1
+private def blues := [8] ++ List.replicate 21 5 ++ List.replicate 107 2 ++ List.replicate 113 1
+private def blueClip := [8] ++ List.replicate 55 2 ++ List.replicate 77 1
+
+private theorem validR : IsValidSeq reds := validSeq_of_checks (by decide)
+private theorem validB : IsValidSeq blues := validSeq_of_checks (by decide)
+private theorem validC : IsValidSeq blueClip := validSeq_of_checks (by decide)
+
+/-- At degree ten, two components of half-size 110 and defect two remove 2208
+edges. The two equal singleton cuts and the full ordinary cut miss. A legal
+blue remainder supplies the missing edges. All four numbers are family targets. -/
+private theorem paid :
+    targetLFam (shiftFam reds blues 22 {0,22} 0) = 2630 ∧
+    targetLFam (shiftFam reds blues 132 {0,22,110,132} 0) = 1510 ∧
+    targetLFam (shiftFam reds blues 242 {0,22,110,132,220,242} 0) = 415 ∧
+    targetLFam (shiftFam (clippedSeq reds (exactRemQK reds 110 2 0) 110)
+      (clippedSeq blues (exactRemQK blues 110 2 0) 1) 133 {0,22,110,132} 0) = 451 := by
+  have red_eq : clippedSeq reds (exactRemQK reds 110 2 0) 110 = reds := by decide
+  have blue_eq : clippedSeq blues (exactRemQK blues 110 2 0) 1 = blueClip := by decide
+  rw [red_eq,blue_eq]
+  have table {b : List Nat} (hb : IsValidSeq b) (head : b[0]'(isValidSeq_length_pos hb) = 8)
+      {d : Nat} {S : Finset Nat} (cap : ∀ x ∈ S, x ≤ d) :=
+    target_from_counts validR hb (fun _ _ => rfl) (fun _ _ => rfl) cap (m:=9) (n:=8)
+      (fun _ hj => countGe_eq_zero_of_head_lt validR hj)
+      (fun _ hj => countGe_eq_zero_of_head_lt hb (head ▸ hj))
+  rw [table validB rfl (d:=22) (fun x hx => by simp only [mem_insert,mem_singleton] at hx; omega),
+      table validB rfl (d:=132) (fun x hx => by simp only [mem_insert,mem_singleton] at hx; omega),
+      table validB rfl (d:=242) (fun x hx => by simp only [mem_insert,mem_singleton] at hx; omega),
+      table validC rfl (d:=133) (fun x hx => by simp only [mem_insert,mem_singleton] at hx; omega)]
+  decide
+
+#print axioms paid
+
+end PaidExample
 
 end GapClosure
